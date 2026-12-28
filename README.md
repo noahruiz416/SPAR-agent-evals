@@ -135,4 +135,4 @@ If a suite should never change, such as a benchmark, use `suite.fixed("v1")`. `c
 
 ## Contributing
 
-See the [contributor guide](CONTRIBUTING.md) for setup, examples and file checks. Follow [the security policy](SECURITY.md) for private reports.
+See the [contributor guide](.github/CONTRIBUTING.md) for setup, examples and file checks. Follow [the security policy](.github/SECURITY.md) for private reports.
