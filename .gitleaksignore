@@ -1,0 +1,2 @@
+# Synthetic fixture for the private data redaction test. Only this historical finding is excluded.
+4ae7f49b39af004086e4d6908f7c0076ddf6eec3:tests/test_sources.py:aws-access-token:76
