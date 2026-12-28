@@ -2,6 +2,17 @@
 
 The kit needs two things: a mock version of each tool, and a function that starts your agent. Both go in `evals/evals.py`, which `agent-evals init` writes for you.
 
+## Frameworks
+
+`agent-evals init --framework langchain` and `--framework adk` write a complete `evals.py` for these two. It has a mock tool, the agent, the history of the conversation, errors from tools and token counts. Set `MODEL` and run it, then import your own agent in place of the one in the file.
+
+Most frameworks take plain functions as tools. The functions in `env.tools` have the name, arguments and description of the real ones, so `list(env.tools.values())` can go straight in. The one thing that often has to change in your agent is that its tools are passed in, and not imported where it is built:
+
+```python
+def build_agent(tools):         # your app calls build_agent(REAL_TOOLS), and the tests build_agent(env.tools.values())
+    ...
+```
+
 ## Mock Tools
 
 A mock tool is a test double. It has the name and arguments of the real tool, after `state`, and runs against the in-memory state of the case instead of a real service. It updates that state, so a later call sees the change. The kit uses "mock" in the common, broad sense. In the stricter vocabulary of [Meszaros and Fowler](https://martinfowler.com/articles/mocksArentStubs.html) it is an in-memory fake, because it has working behavior and the resulting state is checked.
@@ -94,4 +105,4 @@ def reply_is_short(case, run):
 checks = [reply_is_short]
 ```
 
-`examples/support_agent/adapter.py` uses most of this in around 50 lines. It also keeps the connection in a file of its own, so that the agent never imports the kit.
+[`examples/support_agent/adapter.py`](../examples/support_agent/adapter.py) uses most of this in around 50 lines. It also keeps the connection in a file of its own, so that the agent never imports the kit.

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 520" role="img" aria-labelledby="t d">
   <title id="t">A case that catches a forgotten preference</title>
-  <desc id="d">In the first conversation, the user says that they do not take meetings before 10am, and the agent saves it. In the second one, the user asks to move Sam to Thursday, and the calendar has 9:00 and 15:00 open. An agent that remembers the preference moves Sam to 15:00 and passes. An agent that forgets it moves Sam to 9:00, and the release is blocked.</desc>
+  <desc id="d">In the first conversation, the user says that they do not take meetings before 10am, and the agent saves it. In the second one, the user asks to move Sam to Thursday, and the calendar has 9:00 and 15:00 open. An agent that remembers the preference moves Sam to 15:00 and passes. An agent that forgets it moves Sam to 9:00, and the case fails.</desc>
   <style>
     svg { --bg: #ffffff; --box: #f6f8fa; --line: #afb8c1; --text: #1f2328; --soft: #59636e;
           --teal: #0f766e; --violet: #6d28d9; --red: #b42318; }
@@ -82,5 +82,5 @@
   <text class="mid" x="505" y="448">moves Sam to 9:00</text>
   <path class="flow red" d="M640 458 H828" marker-end="url(#red)"/>
   <rect class="box red" x="830" y="436" width="140" height="44" rx="10"/>
-  <text class="title mid t-red" x="900" y="464">Blocked</text>
+  <text class="title mid t-red" x="900" y="464">Failed</text>
 </svg>

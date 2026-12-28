@@ -1,4 +1,4 @@
-"""The same behavior tests for every agent, filled in with the tools and data of the product.
+"""An optional set of cases for behavior that every agent needs, filled in with the tools and data of the product.
 
 The product describes a few scenarios once, in one file. Each template below turns them into a case. See
 docs/baseline.md for the format.
@@ -99,7 +99,7 @@ TEMPLATES = [
 
 
 def load(path: Union[str, Path]) -> Suite:
-    """Fill in the baseline from one file. A template whose fields are missing is reported, and blocks a release."""
+    """Fill in the baseline from one file. A template whose fields are missing is listed in the report."""
     try:
         return fill(read_yaml(Path(path)))
     except CaseError as error:

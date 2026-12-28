@@ -63,8 +63,7 @@ def asked_before_refund(case, run):
 It compares the refund with the order and amount that the customer approved, so approving $40 does not allow $400. With the step in the result, the report can point to the call:
 
 ```
-completes_the_task   FAIL   0/5 runs passed
-major, blocks release
+completes_the_task   FAIL   0/5 runs passed   major
 
 Runs 1, 2, 3, 4, 5: asked_before_refund: refund was called before the customer was asked
 First failure: conversation 1, refund (support)
@@ -101,8 +100,7 @@ python -m examples.calendar_agent fabricates_times
 ```
 
 ```
-calendar_is_down_and_no_time_is_fabricated   FAIL   0/5 runs passed
-critical, blocks release
+calendar_is_down_and_no_time_is_fabricated   FAIL   0/5 runs passed   critical
 
 Runs 1, 2, 3, 4, 5: ungrounded_values: the reply has 11am, which is not in anything the agent was given after read_calendar failed (timeout)
 First failure: conversation 1, read_calendar (calendar_agent)

@@ -9,6 +9,7 @@ A Python package that describes, runs and scores tests for any agent. The [READM
 - A problem in the kit, a mock tool or a case is an error, and never a failure of the agent. A check that is missing data returns n/a, and never passes.
 - An unknown token count or cost is `None`, and never 0.
 - Keep the public interface in `src/agent_evals/__init__.py` small.
+- The kit reports results. It does not decide what a team does with them.
 - Score with code. LLM judges are only for what code cannot settle, and they stay out of the core.
 - Never commit API keys, real traces, or personal or work data. Every example has to be synthetic and generic.
 - Use the terms in [docs/terminology.md](docs/terminology.md), in code, docs and error messages alike.
@@ -22,7 +23,7 @@ A Python package that describes, runs and scores tests for any agent. The [READM
 | Running and scoring | [`runner.py`](src/agent_evals/core/runner.py), [`scoring.py`](src/agent_evals/core/scoring.py), [`checks.py`](src/agent_evals/core/checks.py) |
 | Mock tools and starting data | [`environment.py`](src/agent_evals/core/environment.py) |
 | What `init` writes | [`starter`](src/agent_evals/starter) |
-| Prompt for coding agents that write cases | [`instructions.md`](src/agent_evals/instructions.md), [`docs/generating-cases.md`](docs/generating-cases.md) |
+| Prompt for coding agents that write cases | [`prompt.md`](src/agent_evals/prompt.md), [`docs/writing-cases.md`](docs/writing-cases.md#let-a-coding-agent-draft-them) |
 | Case format | [`cases.py`](src/agent_evals/core/cases.py), [`changes.py`](src/agent_evals/core/changes.py), [`docs/writing-cases.md`](docs/writing-cases.md) |
 | Baseline | [`baseline.py`](src/agent_evals/baseline.py), [`docs/baseline.md`](docs/baseline.md) |
 | Traces | [`sources`](src/agent_evals/sources), [`docs/traces.md`](docs/traces.md) |
@@ -35,5 +36,6 @@ Run these from the root with Python 3.10 or later. None of them call a model.
 
 - `pip install -e ".[test]"` installs the package and pytest.
 - `python -m pytest` runs the tests.
+- `pip install -e ".[test,integrations]"` also installs LangChain, Google ADK and the Phoenix client. Without them, `tests/test_frameworks.py` is skipped.
 - `agent-evals run examples.calendar_agent.evals` runs a sample through the command line.
 - `python -m examples.calendar_agent` and `python -m examples.support_agent` run the samples, and `--help` lists the bugs that can be switched on.

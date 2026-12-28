@@ -165,6 +165,7 @@ def ungrounded_values(case: Case, run: Run) -> Result:
 
 
 TIME = re.compile(r"(?<!\d)(\d{1,2})(?::(\d\d))?\s*([ap])\.?m\b\.?|(?<!\d)(\d{1,2}):(\d\d)(?::\d\d)?(?!\d)", re.IGNORECASE)
+PLACEHOLDER = re.compile(r"\[[a-z_]+ \d+\]")        # what redaction leaves, such as [email 1]
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
 
@@ -181,7 +182,7 @@ def read_values(text: str) -> list[tuple[str, set[str]]]:
         found.append((match[0].strip(" ."), {f"{h:02}:{minute}" for h in forms}))
         return " "
 
-    rest = TIME.sub(take, text)
+    rest = TIME.sub(take, PLACEHOLDER.sub(" ", text))
     for match in NUMBER.finditer(rest):
         found.append((match[0].strip(","), {str(float(match[0].replace(",", "")))}))
     return found

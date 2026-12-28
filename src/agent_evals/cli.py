@@ -1,6 +1,6 @@
-"""The command line, for CI and for coding agents.
+"""The command line.
 
-Exit codes: 0 if the release gate passes, 1 if it blocks, 2 if the kit or the setup broke.
+Exit codes: 0 if everything passed, 1 if a case failed, 2 if the run is incomplete or the test itself broke.
 """
 
 from __future__ import annotations
@@ -23,12 +23,17 @@ from .core.compare import compare
 from .core.environment import Environment
 from .core.report import Report
 from .core.runner import AgentSpec, evaluate, run_case
-from .core.scoring import name_checks, score_run
+from .core.checks import Result, forbidden_tools, replied, step_limit, ungrounded_values
+from .core.run_record import Run
+from .core.scoring import name_checks, score, score_run
 from .core.suite import Suite
-from .sources import FileSource, draft
+from .sources import draft, open_source
+from .sources.base import start_of
 
 TARGET = "a Python file or module that defines `agent`, `suite` and, if you have any, a list of `checks`"
+TRACES = "phoenix:PROJECT, or a trace file or folder. See docs/traces.md"
 DEFAULT = "evals/evals.py"
+FRAMEWORKS = ("langchain", "adk")
 HERE = Path(__file__).parent
 
 
@@ -48,11 +53,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(required=True, metavar="command")
 
-    start = commands.add_parser("init", help="write a folder with a working setup around a placeholder agent")
+    start = commands.add_parser("init", help="write a folder with a working setup to change")
     start.add_argument("folder", nargs="?", type=Path, default=Path("evals"), help="a new folder (default: evals)")
+    start.add_argument("--framework", choices=FRAMEWORKS, help="start from an agent in this framework, not from plain Python")
     start.set_defaults(run=init_command)
 
-    run = commands.add_parser("run", help="run the cases and say if the release is blocked")
+    run = commands.add_parser("run", help="run the cases against your agent")
     run.add_argument("target", nargs="?", default=DEFAULT, help=f"{TARGET} (default: {DEFAULT})")
     pick = run.add_mutually_exclusive_group()
     pick.add_argument("--tags", nargs="+", default=[], help="only run cases with one of these tags")
@@ -61,7 +67,6 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--timeout", type=float, default=300, help="seconds per run (default: 300)")
     run.add_argument("--parallel", type=int, default=1, help="runs at the same time (default: 1)")
     run.add_argument("--max-cost", type=float, help="stop after about this many dollars")
-    run.add_argument("--major-pass-rate", type=float, default=0.8, help="share of runs a major case needs (default: 0.8)")
     run.add_argument("--out", type=Path, help="save the report as JSON, with everything the agent said and did")
     run.set_defaults(run=run_command)
 
@@ -75,25 +80,36 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("--target", help="also check that the cases fit the tools of this agent and can fail, without running it. " + TARGET)
     check.set_defaults(run=validate_command)
 
+    look = commands.add_parser("traces", help="list recorded conversations, and point out the ones to read first")
+    look.add_argument("source", help=TRACES)
+    look.add_argument("--since", help="leave out what ended before this time, such as 2026-12-01")
+    look.add_argument("--limit", type=int, default=20, help="the most conversations to list (default: 20)")
+    look.add_argument("--target", help="also look for the forbidden tools and the step limit of this agent. " + TARGET)
+    look.set_defaults(run=traces_command)
+
     sketch = commands.add_parser("draft", help="turn a trace into a case that a person can finish")
-    sketch.add_argument("trace", type=Path, help="a trace file, see docs/traces.md")
-    sketch.add_argument("--id", help="which run to use, if the file has more than one")
+    sketch.add_argument("source", help=TRACES)
+    sketch.add_argument("--id", help="which conversation to use, if there is more than one")
     sketch.add_argument("--out", type=Path, help="write the case here, and never over a file that exists")
     sketch.set_defaults(run=draft_command)
 
-    guide = commands.add_parser("instructions", help="print the instructions for a coding agent that writes cases")
+    guide = commands.add_parser("prompt", help="print a prompt for a coding agent that drafts cases for you")
     guide.add_argument("--target", help="add the tools, the cases and the gaps of this agent. " + TARGET)
     guide.add_argument("--requests", type=Path, help="a text file with one user request per line to turn into cases")
-    guide.set_defaults(run=instructions_command)
+    guide.set_defaults(run=prompt_command)
     return parser
 
 
 def init_command(args: argparse.Namespace) -> int:
     if args.folder.exists():
         raise ValueError(f"{args.folder} exists already, so nothing was written. Name another folder")
-    shutil.copytree(HERE / "starter", args.folder, ignore=shutil.ignore_patterns("__pycache__"))
-    print(f"wrote {args.folder}. Try it with `agent-evals run {(args.folder / 'evals.py').as_posix()}`, then replace the "
-          "placeholder with your agent.")
+    shutil.copytree(HERE / "starter", args.folder, ignore=shutil.ignore_patterns("__pycache__", "frameworks"))
+    evals = args.folder / "evals.py"
+    if args.framework:
+        shutil.copyfile(HERE / "starter" / "frameworks" / f"{args.framework}_evals.py", evals)
+    print(f"wrote {args.folder}. " + ("Set MODEL in" if args.framework else "It works as it is, with a placeholder agent in")
+          + f" {evals.as_posix()}. Run it with `agent-evals run {evals.as_posix()}`.\n"
+          "Then replace the agent and its tools with your own, and the cases with what your users do.")
     return 0
 
 
@@ -108,13 +124,13 @@ def run_command(args: argparse.Namespace) -> int:
         if unknown:
             raise ValueError(f"there is no case called {' or '.join(unknown)}")
         suite = Suite([c for c in suite if c.name in args.cases])
-    report = evaluate(agent, suite, args.runs, args.timeout, checks, args.major_pass_rate, args.max_cost, args.parallel,
+    report = evaluate(agent, suite, args.runs, args.timeout, checks, args.max_cost, args.parallel,
                       on_run=lambda case, r: print(f"{r.status:5} {case.name} {r.run.attempt}", file=sys.stderr, flush=True))
     report.only = args.tags or args.cases
     if args.out:
         report.save(args.out)
     print(report)
-    return 2 if report.kit_broke() else 0 if report.can_release() else 1
+    return 2 if report.kit_broke() or report.stopped else 0 if report.passed else 1
 
 
 def compare_command(args: argparse.Namespace) -> int:
@@ -158,8 +174,8 @@ def is_vacuous(case: Case, agent: AgentSpec, checks: list) -> bool:
     return score_run(case, run_case(no_op, case), name_checks(case, agent.forbidden, None, checks)).status == "pass"
 
 
-def instructions_command(args: argparse.Namespace) -> int:
-    parts = [(HERE / "instructions.md").read_text(encoding="utf-8").rstrip()]
+def prompt_command(args: argparse.Namespace) -> int:
+    parts = [(HERE / "prompt.md").read_text(encoding="utf-8").rstrip()]
     if args.target:
         parts.append(about(args.target))
     if args.requests:
@@ -186,16 +202,55 @@ def about(target: str) -> str:
     lines += ["", "The cases that exist, by behavior:", ""]
     for behavior in BEHAVIORS:
         lines.append(f"- `{behavior}`: {', '.join(c.name for c in suite if behavior in c.tags) or 'none'}")
+    rest = [c.name for c in suite if not set(c.tags) & set(BEHAVIORS)]
+    if rest:
+        lines.append(f"- without one of these tags: {', '.join(rest)}")
     if suite.unfilled:
-        lines += ["", "The baseline still needs these fields:", "", *(f"- {n}: {why}" for n, why in suite.unfilled.items())]
+        lines += ["", "The baseline can also cover these, once it has the fields they need:", "", *(f"- {n}: {why}" for n, why in suite.unfilled.items())]
     return "\n".join(lines)
 
 
+def traces_command(args: argparse.Namespace) -> int:
+    """Without a case nobody knows the right answer, so this only finds suspects for a person to read."""
+    checks = [replied, tools_worked, ungrounded_values]
+    if args.target:
+        agent, _, _ = load_target(args.target)
+        checks += [forbidden_tools(agent.forbidden)] if agent.forbidden else []
+        checks += [step_limit(agent.max_steps)] if agent.max_steps is not None else []
+    results = score(open_source(args.source).fetch(since=args.since, limit=args.limit), checks)
+    if not results:
+        raise ValueError(f"there are no conversations in {args.source}")
+    suspects = 0
+    for result in results:
+        run, started = result.run, start_of(result.run)
+        turns = [t for c in run.conversations for t in c.turns]
+        first = " ".join(turns[0].input.split())
+        print(f"{run.id}   {f'{started:%Y-%m-%d %H:%M}' if started else 'no time'}   {len(turns)} "
+              f"message{'s' * (len(turns) != 1)}   {first[:80]}{'...' * (len(first) > 80)}")
+        found = [f"{name}: {' '.join(r.reason.split())}" for name, r in result.checks.items() if r.status in ("fail", "error")]
+        suspects += bool(found)
+        print("".join(f"    ? {text[:300]}\n" for text in found), end="")
+        if run.missing:
+            print(f"    not logged: {', '.join(run.missing)}")
+    print(f"\n{len(results)} conversation{'s' * (len(results) != 1)}, {suspects} to read first. These checks do not know the right answer, so the others "
+          f"can be wrong too.\nTo turn one into a case: agent-evals draft {args.source} --id ID --out evals/drafts/NAME.yaml")
+    return 0
+
+
+def tools_worked(case: Optional[Case], run: Run) -> Result:
+    """No tool call failed. That is not a mistake of the agent, but how it went on is worth a look."""
+    failed = next((s for s in run.tool_calls() if s.error), None)
+    return Result("fail", f"{failed.name} failed ({failed.error})", failed.id) if failed else Result("pass")
+
+
 def draft_command(args: argparse.Namespace) -> int:
-    runs = FileSource(args.trace).fetch(filter=lambda run: args.id in (None, run.id))
-    if len(runs) != 1:
-        raise ValueError(f"no run {args.id} in {args.trace}" if not runs
-                         else f"pick one with --id: {', '.join(r.id for r in runs)}")
+    source = open_source(args.source)
+    runs = [run for run in [source.get(args.id)] if run] if args.id else source.fetch(limit=2)
+    if not runs:
+        raise ValueError(f"there is no conversation {args.id or ''} in {args.source}".replace("  ", " "))
+    if len(runs) > 1:
+        raise ValueError(f"{args.source} has more than one conversation, so pick one with --id. "
+                         f"`agent-evals traces {args.source}` lists them")
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         with args.out.open("x", encoding="utf-8") as file:

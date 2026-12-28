@@ -27,12 +27,12 @@ class Case:
     """One scenario: the initial state, the user messages and the assertions about the outcome."""
 
     name: str
-    severity: str
-    tags: list[str]
-    source: str
     setup: dict[str, Any]           # now, failures, and the starting data by name
     input: list[list[str]]          # conversations, each a list of user messages
     expected: dict[str, Any]        # answer, path and changed
+    severity: str = "major"         # sorts the report
+    tags: list[str] = field(default_factory=list)       # group the report, and pick cases with --tags
+    source: str = ""                # who wrote it, or which trace it is from
     now: datetime = field(init=False)
 
     def __post_init__(self) -> None:
@@ -62,7 +62,7 @@ class Case:
         need(isinstance(self.name, str) and self.name.strip(), "name is empty")
         need(self.severity in SEVERITIES, f"severity must be one of {', '.join(SEVERITIES)}")
         need(is_list_of(self.tags, str), "tags must be a list of words")
-        need(isinstance(self.source, str) and self.source.strip(), "source is empty")
+        need(isinstance(self.source, str), "source must be text")
         need(isinstance(self.setup, dict), "setup must be a mapping")
         need(is_list_of(self.input, list) and self.input
              and all(c and is_list_of(c, str) for c in self.input),
@@ -143,9 +143,8 @@ def read_yaml(file: Path) -> Any:
 
 def read_case(data: Any) -> Case:
     need(isinstance(data, dict), "a case must be a mapping")
-    names = {f.name for f in fields(Case) if f.init}
-    only(data, names, "the case")
-    absent = sorted(names - set(data))
+    only(data, {f.name for f in fields(Case) if f.init}, "the case")
+    absent = sorted({"name", "setup", "input", "expected"} - set(data))
     need(not absent, f"the case has no {', '.join(absent)}")
     return Case(**data)
 

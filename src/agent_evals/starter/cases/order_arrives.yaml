@@ -1,0 +1,15 @@
+# A case says what the user writes, what the tools know and what should be true afterwards.
+name: says_when_an_order_arrives
+
+setup:
+  now: 2026-12-28 09:00             # the clock of the agent. It is the same in every run
+  orders:                           # everything else is data for the mock tools
+    A17: {item: lamp, arrives: January 3}
+    A22: {item: headphones, arrives: January 5}
+
+input:                              # conversations, each a list of messages
+  - ["When does order A17 arrive?"]
+
+expected:
+  answer: {contains: January 3}
+  path: [{call: find_order}]        # it has to look, and not guess
