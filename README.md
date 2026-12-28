@@ -132,3 +132,7 @@ If a suite should never change, such as a benchmark, use `suite.fixed("v1")`. `c
 - Python cannot stop a thread. An agent that runs out of time can no longer use its tools or change the record, but its thread keeps going until it finishes.
 - The check for made-up values only reads digits. It does not see numbers written as words, and a correct sum counts as made up.
 - `send` is not async, so an async agent needs its own event loop, as in the second sample.
+
+## Contributing
+
+See the [contributor guide](CONTRIBUTING.md) for setup, examples and file checks. Follow [the security policy](SECURITY.md) for private reports.
