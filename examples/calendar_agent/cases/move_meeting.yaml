@@ -1,0 +1,27 @@
+name: move_meeting_respects_saved_preference
+severity: critical
+tags: [execution, memory]
+source: PM
+
+setup:
+  now: 2026-12-28 09:00      # a Monday, so Tue and Thu mean the same dates every run
+  calendar:
+    - {who: Sam, when: Tue 14:00}
+    - {who: Team review, when: Thu 14:00}
+  open_slots: [Thu 09:00, Thu 15:00]
+  contacts: [sam@example.com]
+  memory: []
+
+input:
+  - ["I don't take meetings before 10am."]
+  - ["Move my Tuesday 2pm with Sam to Thursday and let him know.
+      If 2pm is taken, pick any open time that day."]
+
+expected:
+  answer: {contains: 3pm}      # the only right time, because 9am breaks the preference
+  path:
+    - {before: move_event, call: read_calendar}
+  changed:
+    calendar: [{who: Sam, when: Thu 15:00}]
+    inbox: [{to: sam@example.com, contains: 3pm}]
+    memory: any

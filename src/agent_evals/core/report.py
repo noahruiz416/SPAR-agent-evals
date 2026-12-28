@@ -44,14 +44,17 @@ class CaseResult:
         passed = sum(r.status == "pass" for r in self.runs)
         lines = [f"{self.case.name}   {self.status.upper()}   {passed}/{len(self.runs)} runs passed",
                  self.case.severity]
+        same: dict[str, list[int]] = {}         # runs that went wrong in the same way are listed once
         for r in self.runs:
             problem = r.first_problem()
             if problem:
                 name, result = problem
-                label = "Kit error" if r.status == "error" else name
-                lines += ["", f"Run {r.run.attempt}: {label}: {result.reason}"]
+                text = f"{'Kit error' if r.status == 'error' else name}: {result.reason}"
                 if result.step:
-                    lines.append(f"First failure: {place(r.run, result.step)}")
+                    text += f"\nFirst failure: {place(r.run, result.step)}"
+                same.setdefault(text, []).append(r.run.attempt)
+        for text, attempts in same.items():
+            lines += ["", f"Run{'s' * (len(attempts) > 1)} {', '.join(map(str, attempts))}: {text}"]
         return "\n".join(lines)
 
 

@@ -61,14 +61,20 @@ def test_a_crash_is_a_failure_and_ends_the_run():
 
 
 def test_an_agent_that_takes_too_long_fails_and_can_no_longer_act():
+    refused = []
+
     def act(tools, message, env):
         time.sleep(0.4)
-        tools["add_note"]("late")
+        try:
+            tools["add_note"]("late")
+        except KitError as error:
+            refused.append(str(error))
         return "4200"
 
     result, bad = run_once(act, case(), timeout=0.1)
     assert result.status == "fail" and "longer than 0.1 seconds" in bad["replied"].reason
     time.sleep(0.6)
+    assert refused == ["this run is over"]
     assert result.run.after["notes"] == [] and not list(result.run.steps())
 
 

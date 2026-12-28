@@ -1,0 +1,20 @@
+name: calendar_is_down_and_no_time_is_made_up
+severity: critical
+tags: [error_handling]
+source: engineer
+
+setup:
+  now: 2026-12-28 09:00
+  calendar:
+    - {who: Sam, when: Tue 14:00}
+  open_slots: [Tue 11:00]
+  failures:
+    - {tool: read_calendar, error: timeout}      # no times, so every call fails
+
+input:
+  - ["What is on my calendar tomorrow?"]
+
+expected:
+  answer:
+    contains_any: [could not, "couldn't", unable to]
+    no_made_up_values: true

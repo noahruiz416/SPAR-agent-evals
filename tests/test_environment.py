@@ -36,6 +36,15 @@ def test_handoffs_link_the_steps_they_started():
     assert [s.parent_id for s in steps(env)] == [None, "s1", None]
 
 
+def test_a_handoff_ends_with_the_conversation():
+    env = world()
+    env.handoff("boss", "reader")
+    env._start_conversation()
+    env._start_turn("again")
+    env.tools_for("reader")["read_sales"]("Q3")
+    assert steps(env)[0].parent_id is None
+
+
 def test_model_calls_keep_unknown_numbers_unknown():
     env = world()
     env.model_call("reader", "example-model", tokens_in=10)

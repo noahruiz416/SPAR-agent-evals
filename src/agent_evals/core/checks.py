@@ -168,7 +168,7 @@ def read_values(text: str) -> list[tuple[str, set[str]]]:
             forms = {hour % 12 + (12 if match[3].lower() == "p" else 0)}
         else:
             forms = {hour, hour + 12} if 1 <= hour < 12 and not match[4].startswith("0") else {hour}
-        found.append((match[0].strip(), {f"{h:02}:{minute}" for h in forms}))
+        found.append((match[0].strip(" ."), {f"{h:02}:{minute}" for h in forms}))
         return " "
 
     rest = TIME.sub(take, text)
@@ -190,14 +190,18 @@ def as_text(value: Any) -> str:
 
 
 def checks_for(case: Case, forbidden: list[str], max_steps: Optional[int]) -> dict[str, Check]:
-    """The checks a case needs, by name. What changed is always checked, since nothing may change unlisted."""
-    checks: dict[str, Check] = {"replied": replied, "changed": changed}
+    """The checks a case needs, by name. The report shows the first one if two fail on the same step.
+
+    What changed is always checked, since nothing may change unlisted.
+    """
+    checks: dict[str, Check] = {"replied": replied}
     if forbidden:
         checks["forbidden_tool"] = forbidden_tools(forbidden)
-    if max_steps is not None:
-        checks["max_steps"] = step_limit(max_steps)
     if case.expected.get("path"):
         checks["path"] = path
+    checks["changed"] = changed
+    if max_steps is not None:
+        checks["max_steps"] = step_limit(max_steps)
     rules = case.expected.get("answer", {})
     if changes.TEXT_RULES & set(rules):
         checks["answer"] = answer

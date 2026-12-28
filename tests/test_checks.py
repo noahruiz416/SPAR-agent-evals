@@ -2,7 +2,7 @@
 
 import pytest
 
-from agent_evals import Conversation, Run, Step, ToolError, Turn
+from agent_evals import Conversation, Run, Step, ToolError, Turn, fake_tool
 from agent_evals.core import checks
 from tests.helpers import case, run_once
 
@@ -122,3 +122,19 @@ def test_an_unlisted_change_is_caught_even_if_the_case_says_nothing_about_change
 
     result, bad = run_once(act, case())
     assert list(bad) == ["changed"] and bad["changed"].step == "s2"
+
+
+def test_the_last_call_that_made_the_change_is_the_one_to_look_at():
+    def act(tools, message, env):
+        for _ in range(2):
+            tools["set_sales"](1)
+            tools["set_sales"](4200)
+        tools["set_sales"](1)
+        return "4200"
+
+    @fake_tool(changes=["sales"])
+    def set_sales(state, to):
+        state["sales"]["Q3"] = to
+
+    _, bad = run_once(act, case(), tools=[set_sales])
+    assert bad["changed"].step == "s5"

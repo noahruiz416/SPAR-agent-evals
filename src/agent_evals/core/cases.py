@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import re
+from dataclasses import dataclass, field, fields
 from datetime import datetime
-from typing import Any
+from pathlib import Path
+from typing import Any, Union
+
+import yaml
 
 SEVERITIES = ("critical", "major", "minor")
 
@@ -86,6 +90,50 @@ class Case:
                  "a path rule is {before: x, call: y}, {call: x} or {never: x}")
             need(is_list_of(list(rule.values()), str), "a path rule needs the names of tools")
         need(isinstance(expected.get("changed", {}), dict), "changed must be a mapping")
+
+
+def load_cases(path: Union[str, Path]) -> list[Case]:
+    """Read one YAML file, or every one in a folder. A file holds one case or a list of them."""
+    path = Path(path)
+    files = sorted(f for f in path.rglob("*") if f.suffix in (".yaml", ".yml")) if path.is_dir() else [path]
+    cases = []
+    for file in files:
+        try:
+            data = yaml.load(file.read_text(encoding="utf-8"), Loader=Loader)
+            for item in data if isinstance(data, list) else [data]:
+                cases.append(read_case(item))
+        except (CaseError, yaml.YAMLError) as error:
+            raise CaseError(f"{file}: {error}") from None
+    need(cases, f"there are no cases in {path}")
+    return cases
+
+
+def read_case(data: Any) -> Case:
+    need(isinstance(data, dict), "a case must be a mapping")
+    names = {f.name for f in fields(Case) if f.init}
+    only(data, names, "the case")
+    absent = sorted(names - set(data))
+    need(not absent, f"the case has no {', '.join(absent)}")
+    return Case(**data)
+
+
+class Loader(yaml.SafeLoader):
+    """Plain YAML would read 14:00 as 840, no as false and a date as an object, so those stay text here."""
+
+    yaml_implicit_resolvers: dict = {}
+
+    def construct_mapping(self, node, deep=False):
+        keys = [self.construct_object(k, deep=True) for k, _ in node.value]
+        for key in keys:
+            if keys.count(key) > 1:     # the first one would be dropped without a word
+                raise yaml.MarkedYAMLError(problem=f"{key} is there twice", problem_mark=node.start_mark)
+        return super().construct_mapping(node, deep)
+
+
+for tag, pattern, first in (("null", r"~|null|", ["~", "n", ""]), ("bool", r"true|false", list("tf")),
+                            ("int", r"-?(0|[1-9]\d*)", list("-0123456789")),
+                            ("float", r"-?(0|[1-9]\d*)\.\d+", list("-0123456789"))):
+    Loader.add_implicit_resolver(f"tag:yaml.org,2002:{tag}", re.compile(rf"^(?:{pattern})$"), first)
 
 
 def need(ok: Any, message: str) -> None:
