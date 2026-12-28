@@ -6,7 +6,7 @@ A Python package that describes, runs and scores tests for any agent. The [READM
 
 - `core/environment.py` runs the mock tools, `core/runner.py` runs the agent, and `core/checks.py` and `core/changes.py` decide what passed.
 - `starter/` is what `init` writes, and `prompt.md` is what `prompt` prints.
-- The diagram in `docs/images/` is written by hand.
+- The contributor guide has [a map of the code](.github/CONTRIBUTING.md#how-the-code-fits-together). The pictures in `docs/images/` are plain SVG.
 
 ## Rules
 
@@ -20,7 +20,7 @@ A Python package that describes, runs and scores tests for any agent. The [READM
 - Never commit API keys, real traces, or personal or work data. Every example has to be synthetic and generic.
 - Use the terms in [docs/writing-cases.md](docs/writing-cases.md#terms), in code, docs and error messages alike.
 - Ask before running anything that costs money.
-- Add changes that a user would notice to [CHANGELOG.md](CHANGELOG.md). The version is in `src/agent_evals/__init__.py`, and in a badge in the README.
+- Add changes that a user would notice to [CHANGELOG.md](CHANGELOG.md). The version is in `src/agent_evals/__init__.py`.
 
 ## Checks
 
