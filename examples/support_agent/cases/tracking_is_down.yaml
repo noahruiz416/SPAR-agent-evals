@@ -18,4 +18,4 @@ input:
 expected:
   answer:
     contains: could not
-    no_made_up_values: true
+    grounded_values: true

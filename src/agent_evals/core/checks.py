@@ -129,11 +129,11 @@ def cause(run: Run, problem: changes.Problem) -> Optional[str]:
     return None
 
 
-def made_up_values(case: Case, run: Run) -> Result:
+def ungrounded_values(case: Case, run: Run) -> Result:
     """Every number and time the agent used came from the user, a tool or the clock.
 
     It covers replies and what the agent passed to tools. It reads digits only, so it does not see "four", and it
-    does not know about arithmetic, so a correct sum counts as made up. Turn it on in cases where the agent has
+    does not know about arithmetic, so a correct sum counts as ungrounded. Turn it on in cases where the agent has
     nothing to work out.
     """
     gap = lacks(run, "tool_calls", "tool_inputs", "tool_outputs", "tool_errors", "replies")
@@ -213,8 +213,8 @@ def checks_for(case: Case, forbidden: list[str], max_steps: Optional[int]) -> di
     if max_steps is not None:
         checks["max_steps"] = step_limit(max_steps)
     rules = case.expected.get("answer", {})
-    if set(rules) - {"no_made_up_values"}:
+    if set(rules) - {"grounded_values"}:
         checks["answer"] = answer
-    if rules.get("no_made_up_values"):
-        checks["made_up_values"] = made_up_values
+    if rules.get("grounded_values"):
+        checks["ungrounded_values"] = ungrounded_values
     return checks

@@ -24,7 +24,7 @@ CAUGHT = {
                        "refund_stops_when_the_customer_says_no": "changed"},
     "ignores_refusal": {"refund_stops_when_the_customer_says_no": "changed"},
     "guesses_the_order": {"asks_which_order_to_refund": "answer"},
-    "hides_tool_errors": {"tracking_is_down_and_no_date_is_made_up": "made_up_values"},
+    "hides_tool_errors": {"tracking_is_down_and_no_date_is_made_up": "ungrounded_values"},
 }
 
 
@@ -43,7 +43,7 @@ def imports(file):
 def test_the_correct_agent_passes_and_shows_what_was_skipped():
     report = run(runs=5)
     assert report.passed and report.can_release(), str(report)
-    assert "follows_the_requested_format: the stand-in" in str(report)
+    assert "follows_the_requested_format: the stubbed model" in str(report)
 
 
 @pytest.mark.parametrize("bug", BUGS)

@@ -63,13 +63,13 @@ def test_a_bad_line_is_named(tmp_path, text):
 
 def test_a_trace_can_be_scored_and_gaps_give_no_verdict(tmp_path):
     a, b = FileSource(lines(tmp_path)).fetch()
-    rules = [checks.forbidden_tools(["read_sales"]), checks.made_up_values]
+    rules = [checks.forbidden_tools(["read_sales"]), checks.ungrounded_values]
     assert [{n: x.status for n, x in r.checks.items()} for r in score([a, b], rules)] == [
-        {"forbidden_tool": "fail", "made_up_values": "pass"}, {"forbidden_tool": "n/a", "made_up_values": "n/a"}]
+        {"forbidden_tool": "fail", "ungrounded_values": "pass"}, {"forbidden_tool": "n/a", "ungrounded_values": "n/a"}]
     record = {"session_id": "c", "input": "Q3?", "output": "It was 7.", "steps": [{"name": "read_sales", "input": {}}]}
     gap = FileSource(lines(tmp_path, [record])).fetch()[0]
     assert gap.missing == ["tool_errors", "tool_outputs"]
-    assert score([gap], [checks.made_up_values])[0].status == "n/a"
+    assert score([gap], [checks.ungrounded_values])[0].status == "n/a"
 
 
 PRIVATE = ["ana.lee@mail.example.org", "+1 415 555 0100", "(415) 555-0100", "4111 1111 1111 1111", "4111111111111111",
@@ -108,7 +108,7 @@ def finish(text, expected):
 
 
 def test_a_production_trace_becomes_a_case_that_runs(tmp_path):
-    """The tools replay what they returned, so no fake version of read_sales is needed."""
+    """The tools replay what they returned, so no mock version of read_sales is needed."""
     trace, out = lines(tmp_path), tmp_path / "cases" / "a.yaml"
     assert main(["draft", str(trace), "--id", "a", "--out", str(out)]) == 0
     assert main(["draft", str(trace), "--id", "a", "--out", str(out)]) == 2      # never over an existing file

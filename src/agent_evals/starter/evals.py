@@ -1,19 +1,19 @@
 """The tests for your agent. Run them with `agent-evals run`.
 
-This file works as it is, with a small stand-in for an agent. Replace the two parts below with your own.
+This file works as it is, with a small rule-based placeholder agent. Replace the two parts below with your own.
 """
 
 import re
 from pathlib import Path
 
-from agent_evals import AgentSpec, ToolError, baseline, fake_tool, load_cases
+from agent_evals import AgentSpec, ToolError, baseline, mock_tool, load_cases
 
 FOLDER = Path(__file__).parent
 
 
-# 1. A fake version of each tool. It has the name and arguments of the real one, after `state`, which is the data
-#    of the case. A tool that changes something lists it, as in @fake_tool(changes=["orders"])
-@fake_tool
+# 1. A mock version of each tool. It has the name and arguments of the real one, after `state`, which is the data
+#    of the case. A tool that changes something lists it, as in @mock_tool(changes=["orders"])
+@mock_tool
 def find_order(state, order: str):
     """Look up an order."""
     if order not in state["orders"]:
@@ -34,5 +34,5 @@ def start(env):
     return ask
 
 
-agent = AgentSpec(start=start, tools=[find_order], forbidden=[], versions={"agent": "stand-in"})
+agent = AgentSpec(start=start, tools=[find_order], forbidden=[], versions={"agent": "placeholder"})
 suite = baseline.load(FOLDER / "baseline.yaml") + load_cases(FOLDER / "cases")

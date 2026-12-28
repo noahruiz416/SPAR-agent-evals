@@ -40,7 +40,7 @@ def test_a_report_survives_saving(tmp_path):
 
 def test_the_numbers():
     s = compare([report(10), report(20)]).summaries[0]
-    assert (s.runs, s.success, s.every_run, s.tokens_in, s.tokens_out) == (40, 0.5, 0.5, 400, 40)
+    assert (s.runs, s.success, s.pass_k, s.tokens_in, s.tokens_out) == (40, 0.5, 0.5, 400, 40)
     assert s.cost == pytest.approx(4) and s.cost_per_success == pytest.approx(0.2)
     assert s.seconds is not None and 0.2 < s.low < 0.5 < s.high < 0.8
 
@@ -52,9 +52,9 @@ def test_an_unknown_cost_is_not_free():
 
 def test_ranks_and_ties():
     assert notes(report(18), report(17), report(9), report(3), minimum=0.4) == [
-        "highest success, cheapest per success", "tied with the best", "behind the best", "not ranked: below the minimum"]
-    assert notes(report(18), report(17, cost=0.01))[1] == "tied with the best, cheapest per success"
-    assert notes(report(20), report(20))[1] == "tied with the best"
+        "highest success rate, cheapest per success", "not distinguishable from the best", "significantly below the best", "not ranked: below the minimum"]
+    assert notes(report(18), report(17, cost=0.01))[1] == "not distinguishable from the best, cheapest per success"
+    assert notes(report(20), report(20))[1] == "not distinguishable from the best"
 
 
 def test_a_clean_sweep_is_not_certainty():

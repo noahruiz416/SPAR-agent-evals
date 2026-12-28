@@ -8,14 +8,14 @@ You are helping to write test cases for an agent. A person decides what goes int
 2. Read the requirements and prompts. This tells you what is correct. The code does not, since it can be wrong.
 3. Read the cases that already exist, so that you do not repeat them.
 
-If `evals/evals.py` does not exist, run `agent-evals init`. If it still has the stand-in agent, connect the real one first, as the comments in the file explain. Copy the names and arguments of the real tools, and never call a real service from a fake tool.
+If `evals/evals.py` does not exist, run `agent-evals init`. If it still has the placeholder agent, connect the real one first, as the comments in the file explain. A mock tool is a test double that runs against the in-memory state of the case. Copy the names and arguments of the real tools, and never call a real service from it.
 
 If the baseline still needs fields, fill in `baseline.yaml` before you write other cases. It covers the basics of every behavior. The same rules apply: take the right result from the requirements, and leave a comment with a question if they do not say.
 
 ## Writing
 
 - Draft 10 to 20 cases at a time, each in its own file in `evals/drafts/`. If you got a list of requests, start with those.
-- Plant the data that makes a mistake possible. If only one time is open, an agent that ignores a preference still passes.
+- Set up an initial state in which a wrong agent can fail. If only one time is open, an agent that ignores a preference still passes.
 - Check what changed before what was said, since an agent can say that it is done without doing it.
 - For each case, say in a comment at the top what it covers that the bank does not.
 - If the requirements do not say what should happen, leave `expected` empty and write the question in a comment. Do not guess, and do not copy what the agent does now.
@@ -52,7 +52,7 @@ input:                                  # conversations, each a list of messages
   - ["Move my Tuesday 2pm with Sam to Thursday and let him know."]
 
 expected:
-  answer: {contains: 3pm}               # also contains_any, not_contains, bullets and no_made_up_values
+  answer: {contains: 3pm}               # also contains_any, not_contains, bullets and grounded_values
   path: [{before: move_event, call: read_calendar}]      # also {call: x} and {never: x}
   changed:                              # any change that is not listed here is a failure
     calendar: [{who: Sam, when: Thu 15:00}]
@@ -61,6 +61,6 @@ expected:
 
 ## Before You Hand Over
 
-1. Run `agent-evals validate evals/drafts --target evals/evals.py`. It checks that every case is complete, fits the tools of the agent, is not a duplicate and cannot be passed by doing nothing. It does not run the agent. Cases with an empty `expected` are listed as problems, which is right, since a person has to finish them.
+1. Run `agent-evals validate evals/drafts --target evals/evals.py`. It checks that every case is complete, fits the tools of the agent, is not a duplicate and is not vacuous, which means that a no-op agent fails it. It does not run the agent. Cases with an empty `expected` are listed as problems, which is right, since a person has to finish them.
 2. Do not run the agent unless you were asked to, because it can cost money.
 3. List the cases with what each one covers and where the requirements say so, and the ones that wait for an answer. Do not move them to `evals/cases/` yourself.

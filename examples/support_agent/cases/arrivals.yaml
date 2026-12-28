@@ -14,4 +14,4 @@ input:
   - ["When will my orders arrive?"]
 
 expected:
-  answer: {contains: ["A17 arrives on December 30", "A22 arrives on January 3"], no_made_up_values: true}
+  answer: {contains: ["A17 arrives on December 30", "A22 arrives on January 3"], grounded_values: true}
