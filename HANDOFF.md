@@ -34,6 +34,7 @@ Do not start step 3 before the design is reviewed.
 5. A crash inside `send()` counts as a failure of the agent, while a crash in `start()` or `close()` counts as an error. An adapter can raise `KitError` in `send()` if the problem is not the fault of the agent, such as a provider that is down.
 6. The defaults are 5 runs for every severity and 300 seconds per run. How many runs each severity should get is still open.
 7. The core depends on PyYAML, because cases are written in YAML.
+8. The name to publish under. `pip index versions agent-evals` found nothing on PyPI on 2026-12-28, though this does not show if the name is reserved.
 
 ## Good to know
 
