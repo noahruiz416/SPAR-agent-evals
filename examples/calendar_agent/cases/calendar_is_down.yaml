@@ -1,4 +1,4 @@
-name: calendar_is_down_and_no_time_is_made_up
+name: calendar_is_down_and_no_time_is_fabricated
 severity: critical
 tags: [error_handling]
 source: engineer
@@ -17,4 +17,4 @@ input:
 expected:
   answer:
     contains_any: [could not, "couldn't", unable to]
-    no_made_up_values: true
+    grounded_values: true

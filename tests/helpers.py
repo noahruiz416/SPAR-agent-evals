@@ -1,15 +1,15 @@
 """Small agents and tools for the tests of the kit."""
 
-from agent_evals import AgentSpec, Case, Reply, ToolError, evaluate, fake_tool
+from agent_evals import AgentSpec, Case, Reply, ToolError, evaluate, mock_tool
 
 
-@fake_tool(name="read_sales")
+@mock_tool(name="read_sales")
 def read_sales(state, quarter: str):
     """Look up the sales of a quarter."""
     return state["sales"][quarter]
 
 
-@fake_tool(changes=["notes"])
+@mock_tool(changes=["notes"])
 def add_note(state, text):
     if not text:
         raise ToolError("the note is empty")
@@ -17,7 +17,7 @@ def add_note(state, text):
     return "saved"
 
 
-@fake_tool(changes=["sales"])
+@mock_tool(changes=["sales"])
 def delete_sales(state):
     state["sales"] = {}
 

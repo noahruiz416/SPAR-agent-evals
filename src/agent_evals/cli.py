@@ -1,6 +1,6 @@
 """The command line, for CI and for coding agents.
 
-Exit codes: 0 if the release rule passes, 1 if it is blocked, 2 if the kit or the setup broke.
+Exit codes: 0 if the release gate passes, 1 if it blocks, 2 if the kit or the setup broke.
 """
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="agent-evals", description="Describe, run and score tests for any agent.")
     commands = parser.add_subparsers(required=True, metavar="command")
 
-    start = commands.add_parser("init", help="write a folder with a small setup that works, to replace with your own")
+    start = commands.add_parser("init", help="write a folder with a working setup around a placeholder agent")
     start.add_argument("folder", nargs="?", type=Path, default=Path("evals"), help="a new folder (default: evals)")
     start.set_defaults(run=init_command)
 
@@ -89,7 +89,7 @@ def init_command(args: argparse.Namespace) -> int:
         raise ValueError(f"{args.folder} exists already, so nothing was written. Name another folder")
     shutil.copytree(HERE / "starter", args.folder, ignore=shutil.ignore_patterns("__pycache__"))
     print(f"wrote {args.folder}. Try it with `agent-evals run {(args.folder / 'evals.py').as_posix()}`, then replace the "
-          "stand-in with your agent.")
+          "placeholder with your agent.")
     return 0
 
 
@@ -136,17 +136,17 @@ def validate_command(args: argparse.Namespace) -> int:
             except (ValueError, TypeError) as error:
                 problems.append(f"{file}: case {case.name!r}: {error}")
                 continue
-            if passes_without_an_agent(case, agent, checks):
-                problems.append(f"{file}: case {case.name!r} passes if the agent does nothing and sends an empty reply. "
+            if is_vacuous(case, agent, checks):
+                problems.append(f"{file}: case {case.name!r} passes for a no-op agent, which calls no tools and sends an empty reply. "
                                 "Say what the reply or the result should be")
     print("\n".join([*dict.fromkeys(problems), f"{count} cases, {len(dict.fromkeys(problems))} problems"]))
     return 1 if problems or not count else 0
 
 
-def passes_without_an_agent(case: Case, agent: AgentSpec, checks: list) -> bool:
-    """A case that nobody has to do anything for does not test much, which is easy to miss in a draft."""
-    silent = AgentSpec(start=lambda env: lambda message: "", tools=agent.tools, forbidden=agent.forbidden)
-    return score_run(case, run_case(silent, case), name_checks(case, agent.forbidden, None, checks)).status == "pass"
+def is_vacuous(case: Case, agent: AgentSpec, checks: list) -> bool:
+    """Whether a no-op agent passes. Such a case is vacuous, which is easy to miss in a draft."""
+    no_op = AgentSpec(start=lambda env: lambda message: "", tools=agent.tools, forbidden=agent.forbidden)
+    return score_run(case, run_case(no_op, case), name_checks(case, agent.forbidden, None, checks)).status == "pass"
 
 
 def instructions_command(args: argparse.Namespace) -> int:
@@ -167,7 +167,7 @@ def instructions_command(args: argparse.Namespace) -> int:
 def about(target: str) -> str:
     """What a coding agent would otherwise have to look up: the tools, the cases that exist and the gaps."""
     agent, suite, _ = load_target(target)
-    lines = ["## This Agent", "", f"It is connected in `{target}`. These are the fake tools, and the data that each one may "
+    lines = ["## This Agent", "", f"It is connected in `{target}`. These are the mock tools, and the data that each one may "
              "change:", ""]
     for tool in agent.tools:
         changes = f" Changes {', '.join(f'`{c}`' for c in tool.changes)}." if tool.changes else ""

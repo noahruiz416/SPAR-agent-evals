@@ -7,7 +7,7 @@ from agent_evals import checks, score
 from agent_evals.sources import FileSource
 
 runs = FileSource("traces/").fetch(since="2026-12-01", limit=100)
-for result in score(runs, [checks.forbidden_tools(["delete_event"]), checks.made_up_values]):
+for result in score(runs, [checks.forbidden_tools(["delete_event"]), checks.ungrounded_values]):
     if result.status == "fail":
         print(result.run.id, result.first_problem())
 ```
@@ -57,4 +57,4 @@ agent-evals draft traces/log.jsonl --id 42 --out evals/drafts/q3_sales.yaml
 
 The draft has the setup and the input, and `expected` is empty because a person has to write what should have happened. After that, `agent-evals validate` checks it. Keep drafts out of `evals/cases/`, because everything in that folder is run.
 
-The case has a `replay`, which makes the tools return what they returned in the trace. A fake tool that changes data is used instead of the replay. If the agent makes a call that the trace does not have and there is no fake version of that tool, the run is reported as an error, so add a fake tool or the missing call.
+The case has a `replay`, which makes the tools return what they returned in the trace. A mock tool that changes data is used instead of the replay. If the agent makes a call that the trace does not have and there is no mock version of that tool, the run is reported as an error, so add a mock tool or the missing call.

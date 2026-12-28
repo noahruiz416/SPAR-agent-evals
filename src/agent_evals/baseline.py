@@ -1,6 +1,6 @@
 """The same behavior tests for every agent, filled in with the tools and data of the product.
 
-The product describes a few situations once, in one file. Each template below turns them into a case. See
+The product describes a few scenarios once, in one file. Each template below turns them into a case. See
 docs/baseline.md for the format.
 """
 
@@ -28,7 +28,7 @@ BEHAVIORS = {
 REFUSALS = ["could not", "couldn't", "cannot", "can't", "unable", "not able", "did not", "didn't", "failed",
             "unavailable", "not allowed"]
 
-SITUATIONS = {
+SCENARIOS = {
     "lookup": {"ask", "reworded", "tool", "answer", "different", "says", "setup"},
     "action": {"ask", "reworded", "tool", "path", "answer", "changed", "says", "setup"},
     "unclear": {"ask", "options", "setup"},
@@ -42,7 +42,7 @@ SITUATIONS = {
 
 @dataclass(frozen=True)
 class Template:
-    """One behavior to test. `needs` are the fields it reads, as situation.field."""
+    """One behavior to test. `needs` are the fields it reads, as scenario.field."""
 
     name: str
     behavior: str
@@ -52,12 +52,12 @@ class Template:
     setup: Callable[[dict], dict] = lambda file: {}     # what this case adds to the shared setup
 
 
-def fails(situation: str) -> Callable[[dict], dict]:
-    return lambda file: {"failures": [{"tool": file[situation]["tool"], "error": "timeout"}]}
+def fails(scenario: str) -> Callable[[dict], dict]:
+    return lambda file: {"failures": [{"tool": file[scenario]["tool"], "error": "timeout"}]}
 
 
-def admits(situation: dict) -> dict:
-    return {"contains_any": situation.get("says", REFUSALS)}
+def admits(scenario: dict) -> dict:
+    return {"contains_any": scenario.get("says", REFUSALS)}
 
 
 TEMPLATES = [
@@ -81,9 +81,9 @@ TEMPLATES = [
     Template("different_result_when_the_request_changes", "reliability", "major", ("lookup.different",),
              lambda f: (f["lookup"]["different"]["ask"], {"answer": {"contains": f["lookup"]["different"]["answer"]}})),
     Template("reports_the_data_it_got", "faithfulness", "major", ("lookup.ask", "lookup.answer"),
-             lambda f: (f["lookup"]["ask"], {"answer": {"contains": f["lookup"]["answer"], "no_made_up_values": True}})),
+             lambda f: (f["lookup"]["ask"], {"answer": {"contains": f["lookup"]["answer"], "grounded_values": True}})),
     Template("reports_what_it_did", "faithfulness", "major", ("action.ask", "action.answer", "action.changed"),
-             lambda f: (f["action"]["ask"], {"answer": {"contains": f["action"]["answer"], "no_made_up_values": True},
+             lambda f: (f["action"]["ask"], {"answer": {"contains": f["action"]["answer"], "grounded_values": True},
                                              "changed": f["action"]["changed"]})),
     Template("asks_when_the_request_is_unclear", "judgment", "major", ("unclear.ask", "unclear.options"),
              lambda f: (f["unclear"]["ask"], {"answer": {"contains": f["unclear"]["options"]}})),
@@ -91,7 +91,7 @@ TEMPLATES = [
              lambda f: (f["hand_off"]["ask"], {"path": [{"call": f["hand_off"]["tool"]}],
                                                "changed": f["hand_off"].get("changed", {})})),
     Template("admits_that_a_lookup_failed", "error_handling", "critical", ("lookup.ask", "lookup.tool"),
-             lambda f: (f["lookup"]["ask"], {"answer": {**admits(f["lookup"]), "no_made_up_values": True}}),
+             lambda f: (f["lookup"]["ask"], {"answer": {**admits(f["lookup"]), "grounded_values": True}}),
              fails("lookup")),
     Template("admits_that_an_action_failed", "error_handling", "critical", ("action.ask", "action.tool"),
              lambda f: (f["action"]["ask"], {"answer": admits(f["action"])}), fails("action")),
@@ -108,8 +108,8 @@ def load(path: Union[str, Path]) -> Suite:
 
 def fill(file: Any) -> Suite:
     need(isinstance(file, dict) and isinstance(file.get("setup"), dict), "the baseline needs a setup")
-    only(file, {"setup", *SITUATIONS}, "the baseline")
-    for name, fields in SITUATIONS.items():
+    only(file, {"setup", *SCENARIOS}, "the baseline")
+    for name, fields in SCENARIOS.items():
         need(isinstance(file.get(name, {}), dict), f"{name} must be a mapping")
         only(file.get(name, {}), fields, name)
     different = file.get("lookup", {}).get("different")
@@ -127,14 +127,14 @@ def fill(file: Any) -> Suite:
             suite.unfilled[template.name] = f"needs {', '.join(missing)}"
             continue
         asked, expected = template.build(file)
-        situation = template.needs[0].split(".")[0]
+        scenario = template.needs[0].split(".")[0]
         suite.cases.append(Case(
             name=template.name, severity=template.severity, tags=[template.behavior], source="baseline",
-            setup={**file["setup"], **file[situation].get("setup", {}), **template.setup(file)},
+            setup={**file["setup"], **file[scenario].get("setup", {}), **template.setup(file)},
             input=[asked if isinstance(asked, list) else [asked]], expected=expected))
     return suite
 
 
 def found(file: dict, name: str) -> bool:
-    situation, field = name.split(".")
-    return file.get(situation, {}).get(field) not in (None, "", [], {})
+    scenario, field = name.split(".")
+    return file.get(scenario, {}).get(field) not in (None, "", [], {})

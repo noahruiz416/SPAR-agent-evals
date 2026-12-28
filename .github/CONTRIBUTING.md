@@ -7,7 +7,7 @@ python3 -m pip install -e ".[test]"
 python3 -m pytest -q
 ```
 
-A new check needs one case that passes and one that fails. If something is wrong with the kit, a fake tool or a case, the run has to be an error and never a failure of the agent.
+A new check needs one case that passes and one that fails. If something is wrong with the kit, a mock tool or a case, the run has to be an error and never a failure of the agent.
 
 ## Pull requests
 
@@ -20,11 +20,11 @@ Do not push to `main` or rewrite shared history. Delete the branch after it is m
 
 ## What belongs in Git
 
-Commit code, tests, docs and made up examples. Real traces, drafts made from them, saved reports, credentials and personal files stay on your machine. The rules that remove private data from traces can miss something, so recreate a failure with made up names and data. [Using traces](../docs/traces.md) explains this.
+Commit code, tests, docs and synthetic examples. Real traces, drafts made from them, saved reports, credentials and personal files stay on your machine. The rules that remove private data from traces can miss something, so recreate a failure with fictional names and data. [Using traces](../docs/traces.md) explains this.
 
 If you add a generated file, say in the pull request where it came from, how to make it again and why it has to be in the repository. Check that you are allowed to publish it.
 
-There is one exception for Gitleaks in `.gitleaksignore`. It covers a made up access ID in a redaction test, and anything new in that file still has to be reviewed.
+There is one exception for Gitleaks in `.gitleaksignore`. It covers a synthetic access ID in a redaction test, and anything new in that file still has to be reviewed.
 
 ### Before committing
 

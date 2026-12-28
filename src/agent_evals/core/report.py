@@ -53,7 +53,7 @@ class CaseResult:
         return sum(r.status == "pass" for r in self.runs)
 
     def good_enough(self, major_pass_rate: float) -> bool:
-        """The release rule. If the kit broke, nothing is known about that run, so it never counts as good."""
+        """The release gate. If the kit broke, nothing is known about that run, so it never counts as good."""
         if not self.runs or any(r.status == "error" for r in self.runs):
             return False
         if self.case.severity == "minor":
@@ -90,7 +90,7 @@ class Report:
 
     @property
     def passed(self) -> bool:
-        """Every run of every case passed, which is stricter than the release rule."""
+        """Every run of every case passed, which is stricter than the release gate."""
         return all(c.status == "pass" for c in self.cases)
 
     def blocking(self) -> list[CaseResult]:

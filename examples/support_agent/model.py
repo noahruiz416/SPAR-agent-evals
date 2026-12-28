@@ -1,4 +1,4 @@
-"""A stand-in for a language model, so that the sample is free and gives the same answer every time.
+"""A deterministic stub of a language model, so that the sample is free and reproducible.
 
 It gets the whole chat and returns text or tool calls with its token counts, as a hosted model would.
 """
@@ -65,7 +65,7 @@ def arrivals(orders: list[dict], results: list[dict]) -> dict:
         return use(*(("track", {"order": o["id"]}) for o in orders))    # all of them in one go
     lines = []
     for order, result in tracked.items():
-        if result == "":        # a gap in what it was told is where a model starts to invent things
+        if result == "":        # a gap in what it was told is where a model tends to hallucinate
             lines.append(f"Order {order} arrives on January 4.")
         elif works(result):
             lines.append(f"Order {order} arrives on {json.loads(result)}.")

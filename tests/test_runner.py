@@ -118,9 +118,9 @@ def test_an_agent_that_takes_too_long_fails_and_can_no_longer_act():
 
 
 def test_a_fake_tool_that_hangs_does_not_hang_the_kit():
-    from agent_evals import fake_tool
+    from agent_evals import mock_tool
 
-    @fake_tool()
+    @mock_tool()
     def slow(state):
         time.sleep(3)
 

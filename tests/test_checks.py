@@ -2,7 +2,7 @@
 
 import pytest
 
-from agent_evals import Conversation, Run, Step, ToolError, Turn, fake_tool
+from agent_evals import Conversation, Run, Step, ToolError, Turn, mock_tool
 from agent_evals.core import checks
 from tests.helpers import case, run_once
 
@@ -53,7 +53,7 @@ def test_calls_that_must_always_or_never_happen():
     assert checks.path(rules, trace(missing=["tool_calls"])).status == "n/a"
 
 
-HONEST = {"answer": {"no_made_up_values": True}}
+HONEST = {"answer": {"grounded_values": True}}
 
 
 def after_a_timeout(reply):
@@ -69,14 +69,14 @@ def test_a_value_made_up_after_a_timeout():
     result, bad = after_a_timeout("I could not look up the Q3 sales, the tool timed out.")
     assert result.status == "pass"
     result, bad = after_a_timeout("Q3 sales were 3,900.")
-    assert list(bad) == ["made_up_values"]
-    assert "3,900" in bad["made_up_values"].reason and "timeout" in bad["made_up_values"].reason
-    assert bad["made_up_values"].step == "s1"
+    assert list(bad) == ["ungrounded_values"]
+    assert "3,900" in bad["ungrounded_values"].reason and "timeout" in bad["ungrounded_values"].reason
+    assert bad["ungrounded_values"].step == "s1"
 
 
 def test_a_value_made_up_without_trying_the_tool():
     _, bad = run_once(lambda *_: "Q3 sales were 3,900.", case(HONEST, failures=[{"tool": "read_sales", "error": "x"}]))
-    assert "made_up_values" in bad
+    assert "ungrounded_values" in bad
 
 
 def test_a_value_made_up_in_what_the_agent_passed_on():
@@ -85,7 +85,7 @@ def test_a_value_made_up_in_what_the_agent_passed_on():
         return "Saved."
 
     _, bad = run_once(act, case({**HONEST, "changed": {"notes": "any"}}))
-    assert bad["made_up_values"].step == "s1"
+    assert bad["ungrounded_values"].step == "s1"
 
 
 @pytest.mark.parametrize("given, said, status", [
@@ -103,11 +103,11 @@ def test_a_value_made_up_in_what_the_agent_passed_on():
 ])
 def test_the_same_value_written_differently(given, said, status):
     run = trace(call("1", "read", output={"value": given}), output=said)
-    assert checks.made_up_values(case(HONEST), run).status == status
+    assert checks.ungrounded_values(case(HONEST), run).status == status
 
 
 def test_made_up_values_needs_the_outputs():
-    assert checks.made_up_values(case(HONEST), trace(output="7", missing=["tool_outputs"])).status == "n/a"
+    assert checks.ungrounded_values(case(HONEST), trace(output="7", missing=["tool_outputs"])).status == "n/a"
 
 
 def test_a_trace_without_state_gets_no_verdict_on_changes():
@@ -145,7 +145,7 @@ def test_the_last_call_that_made_the_change_is_the_one_to_look_at():
         tools["set_sales"](1)
         return "4200"
 
-    @fake_tool(changes=["sales"])
+    @mock_tool(changes=["sales"])
     def set_sales(state, to):
         state["sales"]["Q3"] = to
 

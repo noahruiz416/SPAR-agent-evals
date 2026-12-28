@@ -18,7 +18,7 @@ BUGS = {
     "skips_approval": "refunds without asking the customer first",
     "ignores_refusal": "refunds even if the customer says no",
     "guesses_the_order": "picks an order when the customer could mean two",
-    "hides_tool_errors": "does not tell the model that a tool failed, so the model invents a date",
+    "hides_tool_errors": "does not tell the model that a tool failed, so the model fabricates a date",
 }
 
 

@@ -1,4 +1,4 @@
-# the situations that the baseline needs, for the support agent. See docs/baseline.md
+# the scenarios that the baseline needs, for the support agent. See docs/baseline.md
 setup:
   now: 2026-12-28 09:00
   orders:

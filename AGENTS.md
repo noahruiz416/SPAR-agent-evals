@@ -6,11 +6,12 @@ A Python package that describes, runs and scores tests for any agent. The [READM
 
 - The core cannot depend on an agent framework, a model provider or a hosted service. It does not know what safety or memory is, since those are tags and setup data.
 - The core never imports an adapter, the baseline, a judge or the cases of a user. If a new agent needs a special case in the core, fix the design first.
-- A problem in the kit, a fake tool or a case is an error, and never a failure of the agent. A check that is missing data returns n/a, and never passes.
+- A problem in the kit, a mock tool or a case is an error, and never a failure of the agent. A check that is missing data returns n/a, and never passes.
 - An unknown token count or cost is `None`, and never 0.
 - Keep the public interface in `src/agent_evals/__init__.py` small.
 - Score with code. LLM judges are only for what code cannot settle, and they stay out of the core.
-- Never commit API keys, real traces, or personal or work data. Every example has to be made up and generic.
+- Never commit API keys, real traces, or personal or work data. Every example has to be synthetic and generic.
+- Use the terms in the [README](README.md#terminology), in code, docs and error messages alike.
 - Ask before running anything that costs money.
 
 ## Where to start
@@ -18,7 +19,7 @@ A Python package that describes, runs and scores tests for any agent. The [READM
 | Change | Files |
 | --- | --- |
 | Running and scoring | [`runner.py`](src/agent_evals/core/runner.py), [`scoring.py`](src/agent_evals/core/scoring.py), [`checks.py`](src/agent_evals/core/checks.py) |
-| Fake tools and starting data | [`environment.py`](src/agent_evals/core/environment.py) |
+| Mock tools and starting data | [`environment.py`](src/agent_evals/core/environment.py) |
 | What `init` writes | [`starter`](src/agent_evals/starter) |
 | Prompt for coding agents that write cases | [`instructions.md`](src/agent_evals/instructions.md), [`docs/generating-cases.md`](docs/generating-cases.md) |
 | Case format | [`cases.py`](src/agent_evals/core/cases.py), [`changes.py`](src/agent_evals/core/changes.py), [`docs/writing-cases.md`](docs/writing-cases.md) |

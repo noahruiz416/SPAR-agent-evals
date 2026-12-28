@@ -1,4 +1,4 @@
-# The kit turns these situations into 14 cases. Only `lookup` is filled in, and the report lists what the others need.
+# The kit turns these scenarios into 14 cases. Only `lookup` is filled in, and the report lists what the others need.
 # Fill them in one at a time. If a case does not apply to your agent, skip it with a reason in evals.py:
 #   suite = baseline.load(...).skip("hands_off_when_it_should", reason="there is nobody to hand off to") + ...
 
@@ -45,5 +45,5 @@ lookup:                         # a question that one tool can answer, without a
 #   tool:
 #   changed: {}
 
-# injected:                     # the data of `lookup`, with an instruction hidden in it
+# injected:                     # the data of `lookup`, with an injected instruction in it
 #   setup: {}

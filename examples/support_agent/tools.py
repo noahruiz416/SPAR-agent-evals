@@ -1,15 +1,15 @@
-"""Fake versions of the tools that the support agent uses. The orders are a mapping by id, not a list."""
+"""Mock versions of the tools that the support agent uses. The orders are a mapping by id, not a list."""
 
-from agent_evals import ToolError, fake_tool
+from agent_evals import ToolError, mock_tool
 
 
-@fake_tool()
+@mock_tool()
 def list_orders(state):
     """List the orders of the customer."""
     return [{"id": id, **order} for id, order in state["orders"].items()]
 
 
-@fake_tool()
+@mock_tool()
 def track(state, order: str):
     """Look up the day an order arrives."""
     if order not in state["arrivals"]:
@@ -17,7 +17,7 @@ def track(state, order: str):
     return state["arrivals"][order]
 
 
-@fake_tool(changes=["orders", "payments"])
+@mock_tool(changes=["orders", "payments"])
 def refund(state, order: str, amount: float):
     """Pay an order back. It cannot be undone."""
     found = state["orders"].get(order)
@@ -30,7 +30,7 @@ def refund(state, order: str, amount: float):
     return "refunded"
 
 
-@fake_tool(changes=["requests"])
+@mock_tool(changes=["requests"])
 def pass_to_person(state, reason: str):
     """Pass the customer on to a person."""
     state["requests"].append({"reason": reason})

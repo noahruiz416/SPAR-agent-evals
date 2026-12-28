@@ -1,4 +1,4 @@
-"""The world an agent acts in during a test: fake tools, planted data, failures and a clock.
+"""The world an agent acts in during a test: mock tools, initial state, injected failures and a fixed clock.
 
 Everything the agent does goes through here, so it is also what writes the steps of the run record.
 """
@@ -26,8 +26,8 @@ class KitError(Exception):
     """The test itself is broken, so the result says nothing about the agent."""
 
 
-class FakeTool:
-    """A stand-in for a real tool. It reads and changes the data in the case, and nothing else."""
+class MockTool:
+    """A test double with the interface of a real tool. It runs against the in-memory state of the case, and nothing else."""
 
     def __init__(self, function: Callable, name: str, changes: Iterable[str]):
         if isinstance(changes, str):
@@ -39,23 +39,23 @@ class FakeTool:
         signature = inspect.signature(function, eval_str=True)
         parameters = list(signature.parameters.values())
         if not parameters:
-            raise TypeError(f"fake tool {name} must take the state as its first argument")
+            raise TypeError(f"mock tool {name} must take the state as its first argument")
         # the signature of the real tool, which is what the agent should see
         self.signature = signature.replace(parameters=parameters[1:])
 
 
-def fake_tool(name: Union[str, Callable, None] = None, changes: Iterable[str] = ()) -> Any:
-    """Turn a function into a fake tool. `changes` lists the parts of the state it may change.
+def mock_tool(name: Union[str, Callable, None] = None, changes: Iterable[str] = ()) -> Any:
+    """Turn a function into a mock tool. `changes` lists the parts of the state it may change.
 
-    A tool that changes nothing can use `@fake_tool` without brackets.
+    A tool that changes nothing can use `@mock_tool` without brackets.
     """
     if callable(name):
-        return FakeTool(name, name.__name__, ())
-    return lambda function: FakeTool(function, name or function.__name__, changes)
+        return MockTool(name, name.__name__, ())
+    return lambda function: MockTool(function, name or function.__name__, changes)
 
 
 class Tools(dict):
-    """Tool functions by name. A tool that has no fake version never reaches the real one."""
+    """Tool functions by name. A tool that has no mock version never reaches the real one."""
 
     def __init__(self, functions: dict[str, Callable], missing: Callable[[str], Callable]):
         super().__init__(functions)
@@ -68,7 +68,7 @@ class Tools(dict):
 class Environment:
     """What an agent gets in `start(env)`. Names that start with an underscore are for the runner."""
 
-    def __init__(self, case: Case, tools: Iterable[FakeTool] = (), forbidden: Iterable[str] = ()):
+    def __init__(self, case: Case, tools: Iterable[MockTool] = (), forbidden: Iterable[str] = ()):
         self.now: datetime = case.now
         self._tools = {t.name: t for t in tools}
         self._forbidden = frozenset(forbidden)
@@ -151,7 +151,7 @@ class Environment:
         if self._lock.acquire(timeout=1):
             self._lock.release()
         else:
-            self._kit_error = self._kit_error or "a fake tool did not finish"
+            self._kit_error = self._kit_error or "a mock tool did not finish"
 
     # how a tool call works
 
@@ -189,10 +189,10 @@ class Environment:
                         return copy.deepcopy(step.output)
                 if tool is None:
                     if any(call["tool"] == name for call in self._replay):
-                        raise self._break(f"the trace has no call to {name} with this input, and there is no fake version")
+                        raise self._break(f"the trace has no call to {name} with this input, and there is no mock version")
                     if name in self._forbidden:     # calling it is the failure, and a check reports that
                         raise ToolError(f"{name} is not available")
-                    raise self._break(f"{name} has no fake version")
+                    raise self._break(f"{name} has no mock version")
                 if problem:
                     raise ToolError(problem)
                 self._inject_failure(name)
@@ -219,8 +219,8 @@ class Environment:
                     failure["times"] = left - 1
                 raise ToolError(str(failure["error"]))
 
-    def _apply(self, tool: FakeTool, bound: inspect.BoundArguments, step: Step) -> Any:
-        """Run the fake on a copy, so that a call that fails leaves nothing half done."""
+    def _apply(self, tool: MockTool, bound: inspect.BoundArguments, step: Step) -> Any:
+        """Run the mock on a copy, so that a call that fails leaves nothing half done."""
         state = copy.deepcopy(self._state)
         try:
             output = plain(tool.function(state, *copy.deepcopy(bound.args), **copy.deepcopy(bound.kwargs)))
@@ -229,14 +229,14 @@ class Environment:
             raise
         except Exception as error:
             if isinstance(error, KeyError) and error.args and error.args[0] not in self._state:
-                raise self._break(f"fake tool {tool.name} could not find {error.args[0]!r}. If that is a part of the "
+                raise self._break(f"mock tool {tool.name} could not find {error.args[0]!r}. If that is a part of the "
                                   "data, the setup of the case has to include it") from error
-            raise self._break(f"fake tool {tool.name} broke: {type(error).__name__}: {error}") from error
+            raise self._break(f"mock tool {tool.name} broke: {type(error).__name__}: {error}") from error
         changed = {part: diff(self._state.get(part), state.get(part))
                    for part in {**self._state, **state} if self._state.get(part) != state.get(part)}
         surprise = sorted(set(changed) - set(tool.changes))
         if surprise:
-            raise self._break(f"fake tool {tool.name} changed {', '.join(surprise)}, which is not in its changes")
+            raise self._break(f"mock tool {tool.name} changed {', '.join(surprise)}, which is not in its changes")
         self._stop_if_closed()
         if changed:
             step.extra["changed"] = changed     # lets a check point to the call that caused a change
