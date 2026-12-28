@@ -1,0 +1,245 @@
+"""The world an agent acts in during a test: fake tools, planted data, failures and a clock.
+
+Everything the agent does goes through here, so it is also what writes the steps of the run record.
+"""
+
+from __future__ import annotations
+
+import copy
+import inspect
+import json
+import threading
+from datetime import datetime, timezone
+from typing import Any, Callable, Iterable, Optional
+
+from .cases import Case, CaseError
+from .changes import diff, problems
+from .run_record import Conversation, Step, Turn
+
+
+class ToolError(Exception):
+    """A tool failed in a way the agent is meant to see and handle."""
+
+
+class KitError(Exception):
+    """The test itself is broken, so the result says nothing about the agent."""
+
+
+class FakeTool:
+    """A stand-in for a real tool. It reads and changes the data in the case, and nothing else."""
+
+    def __init__(self, function: Callable, name: str, changes: Iterable[str]):
+        if isinstance(changes, str):
+            raise TypeError("changes must be a list of names")
+        self.function = function
+        self.name = name
+        self.changes = tuple(changes)
+        self.description = inspect.getdoc(function) or ""
+        signature = inspect.signature(function, eval_str=True)
+        parameters = list(signature.parameters.values())
+        if not parameters:
+            raise TypeError(f"fake tool {name} must take the state as its first argument")
+        # the signature of the real tool, which is what the agent should see
+        self.signature = signature.replace(parameters=parameters[1:])
+
+
+def fake_tool(name: Optional[str] = None, changes: Iterable[str] = ()) -> Callable[[Callable], FakeTool]:
+    """Turn a function into a fake tool. `changes` lists the parts of the state it may change."""
+    return lambda function: FakeTool(function, name or function.__name__, changes)
+
+
+class Tools(dict):
+    """Tool functions by name. A tool that has no fake version never reaches the real one."""
+
+    def __init__(self, functions: dict[str, Callable], missing: Callable[[str], Callable]):
+        super().__init__(functions)
+        self._missing = missing
+
+    def __missing__(self, name: str) -> Callable:
+        return self._missing(name)
+
+
+class Environment:
+    """What an agent gets in `start(env)`. Names that start with an underscore are for the runner."""
+
+    def __init__(self, case: Case, tools: Iterable[FakeTool] = (), forbidden: Iterable[str] = ()):
+        self.now: datetime = case.now
+        self._tools = {t.name: t for t in tools}
+        self._forbidden = frozenset(forbidden)
+        self._failures = copy.deepcopy(case.failures)
+        self._state = plain(case.state)
+        for tool in self._tools.values():
+            for part in tool.changes:
+                self._state.setdefault(part, [])
+        self._check_names(case)
+        self._before = copy.deepcopy(self._state)
+        self._conversations: list[Conversation] = []
+        self._count = 0
+        self._handoffs: dict[str, str] = {}
+        self._closed = False
+        self._kit_error: Optional[str] = None
+        self._lock = threading.RLock()      # agents may call tools from several threads
+
+    # what an adapter uses
+
+    def tools_for(self, agent: str) -> Tools:
+        """The tools an agent should use. Each call is recorded under the name of that agent."""
+        return Tools({name: self._bind(agent, name) for name in self._tools},
+                     lambda name: self._bind(agent, name))
+
+    def handoff(self, agent: str, to: str, input: Any = None) -> None:
+        """Record that one agent passed the work to another."""
+        with self._lock:
+            step = self._add(agent, "handoff", to, input)
+            step.ended_at = step.started_at
+            self._handoffs[to] = step.id
+
+    def model_call(self, agent: str, model: str, input: Any = None, output: Any = None, *,
+                   tokens_in: Optional[int] = None, tokens_out: Optional[int] = None,
+                   cost: Optional[float] = None, error: Optional[str] = None) -> None:
+        """Record a call to a model. Leave a number out if it is unknown, and never use 0 for it."""
+        with self._lock:
+            step = self._add(agent, "model_call", model, input)
+            step.output, step.error, step.ended_at = plain(output, str), error, clock()
+            step.tokens_in, step.tokens_out, step.cost = tokens_in, tokens_out, cost
+
+    # what the runner uses
+
+    def _start_conversation(self) -> None:
+        with self._lock:
+            self._stop_if_closed()
+            self._handoffs = {}
+            self._conversations.append(Conversation(f"c{len(self._conversations) + 1}"))
+
+    def _start_turn(self, message: str) -> None:
+        with self._lock:
+            self._stop_if_closed()
+            self._conversations[-1].turns.append(Turn(message))
+
+    def _end_turn(self, **result: Any) -> None:
+        with self._lock:
+            self._stop_if_closed()
+            for name, value in result.items():
+                setattr(self._conversations[-1].turns[-1], name, value)
+
+    def _break(self, message: str) -> KitError:
+        """Mark the test as broken. The first problem is kept, because later ones often follow from it."""
+        with self._lock:
+            if not self._closed:
+                self._kit_error = self._kit_error or message
+        return KitError(message)
+
+    def _close(self) -> None:
+        """After this, an agent that is still running cannot change anything or add to the record."""
+        self._closed = True
+        if self._lock.acquire(timeout=1):
+            self._lock.release()
+        else:
+            self._kit_error = self._kit_error or "a fake tool did not finish"
+
+    # how a tool call works
+
+    def _bind(self, agent: str, name: str) -> Callable:
+        def call(*args: Any, **kwargs: Any) -> Any:
+            return self._call(agent, name, args, kwargs)
+
+        tool = self._tools.get(name)
+        call.__name__ = call.__qualname__ = name
+        if tool:        # frameworks read these to describe the tool to the model
+            call.__doc__ = tool.description
+            call.__signature__ = tool.signature
+            call.__annotations__ = {p.name: p.annotation for p in tool.signature.parameters.values()
+                                    if p.annotation is not p.empty}
+        return call
+
+    def _call(self, agent: str, name: str, args: tuple, kwargs: dict) -> Any:
+        with self._lock:
+            tool = self._tools.get(name)
+            bound, problem = None, None
+            if tool:
+                try:
+                    bound = tool.signature.bind(*args, **kwargs)
+                except TypeError as error:
+                    problem = f"wrong arguments for {name}: {error}"
+            step = self._add(agent, "tool_call", name,
+                             dict(bound.arguments) if bound else {**kwargs, **({"args": args} if args else {})})
+            try:
+                if tool is None:
+                    if name in self._forbidden:     # calling it is the failure, and a check reports that
+                        raise ToolError(f"{name} is not available")
+                    raise self._break(f"{name} has no fake version")
+                if problem:
+                    raise ToolError(problem)
+                self._inject_failure(name)
+                step.output = self._apply(tool, bound, step)
+                return copy.deepcopy(step.output)
+            except (ToolError, KitError) as error:
+                step.error = str(error)
+                raise
+            finally:
+                step.ended_at = clock()
+
+    def _inject_failure(self, name: str) -> None:
+        for failure in self._failures:
+            left = failure.get("times")         # no times means that every call fails
+            if failure["tool"] == name and left != 0:
+                if left is not None:
+                    failure["times"] = left - 1
+                raise ToolError(str(failure["error"]))
+
+    def _apply(self, tool: FakeTool, bound: inspect.BoundArguments, step: Step) -> Any:
+        """Run the fake on a copy, so that a call that fails leaves nothing half done."""
+        state = copy.deepcopy(self._state)
+        try:
+            output = plain(tool.function(state, *copy.deepcopy(bound.args), **copy.deepcopy(bound.kwargs)))
+            state = plain(state)
+        except ToolError:
+            raise
+        except Exception as error:
+            raise self._break(f"fake tool {tool.name} broke: {type(error).__name__}: {error}") from error
+        changed = {part: diff(self._state.get(part), state.get(part))
+                   for part in {**self._state, **state} if self._state.get(part) != state.get(part)}
+        surprise = sorted(set(changed) - set(tool.changes))
+        if surprise:
+            raise self._break(f"fake tool {tool.name} changed {', '.join(surprise)}, which is not in its changes")
+        self._stop_if_closed()
+        if changed:
+            step.extra["changed"] = changed     # lets a check point to the call that caused a change
+        self._state = state
+        return output
+
+    def _add(self, agent: str, type: str, name: str, input: Any) -> Step:
+        self._stop_if_closed()
+        if not self._conversations or not self._conversations[-1].turns:
+            raise self._break(f"{name} was used before the first message")
+        self._count += 1
+        step = Step(f"s{self._count}", agent, type, name, plain(input, str),
+                    parent_id=self._handoffs.get(agent), started_at=clock())
+        self._conversations[-1].turns[-1].steps.append(step)
+        return step
+
+    def _stop_if_closed(self) -> None:
+        if self._closed:
+            raise KitError("this run is over")
+
+    def _check_names(self, case: Case) -> None:
+        """A misspelled name in a case would be a rule that never applies, or one that always fails."""
+        known = set(self._tools) | self._forbidden
+        used = {f["tool"]: "failures" for f in case.failures if f["tool"] not in self._tools}
+        used |= {n: "path" for rule in case.expected.get("path", []) for n in rule.values() if n not in known}
+        used |= {n: "changed" for n in case.expected.get("changed", {}) if n not in self._state}
+        if used:
+            raise CaseError("; ".join(f"{where} names {name}, which does not exist" for name, where in used.items()))
+        try:
+            problems(case.expected.get("changed", {}), self._state, self._state)
+        except ValueError as error:
+            raise CaseError(str(error)) from None
+
+
+def plain(value: Any, default: Optional[Callable] = None) -> Any:
+    """A copy made of JSON types only, so that every run can be saved."""
+    return json.loads(json.dumps(value, default=default))
+
+
+def clock() -> str:
+    return datetime.now(timezone.utc).isoformat()

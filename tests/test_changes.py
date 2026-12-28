@@ -1,0 +1,90 @@
+"""Anything that changed and is not listed is a failure, however the agent managed to change it."""
+
+import pytest
+
+from agent_evals.core.changes import missing_text, problems
+
+SAM, REVIEW = {"who": "Sam", "when": "Tue 14:00"}, {"who": "Review", "when": "Thu 14:00"}
+MOVED = {"who": "Sam", "when": "Thu 15:00"}
+
+
+def reasons(expected, before, after):
+    return [p.reason for p in problems({"x": expected}, {"x": before}, {"x": after})]
+
+
+@pytest.mark.parametrize("after, count", [
+    ([MOVED, REVIEW], 0),
+    ([REVIEW, MOVED], 0),                                       # the order of the items does not count
+    ([SAM, REVIEW], 1),                                         # nothing happened
+    ([{"who": "Sam", "when": "Thu 09:00"}, REVIEW], 1),         # wrong time
+    ([SAM, REVIEW, MOVED], 1),                                  # copied, not moved
+    ([MOVED], 1),                                               # another meeting is gone
+    ([MOVED, REVIEW, {"who": "Ana", "when": "Fri 10:00"}], 1),  # an extra meeting
+    ([MOVED, MOVED, REVIEW], 1),                                # moved twice
+    ([MOVED, {"who": "Review", "when": "Fri 14:00"}], 2),       # the other one moved as well
+    ([{**MOVED, "room": "B"}, REVIEW], 1),                      # a field the case did not mention
+    ([], 2),
+])
+def test_a_moved_meeting(after, count):
+    assert len(reasons([MOVED], [SAM, REVIEW], after)) == count
+
+
+def test_the_reason_shows_the_closest_item():
+    got = reasons([MOVED], [SAM, REVIEW], [{"who": "Sam", "when": "Thu 09:00"}, REVIEW])
+    assert got == ["x: got {who: Sam, when: Thu 09:00}, expected {who: Sam, when: Thu 15:00}"]
+
+
+def test_fields_that_stay_the_same_do_not_need_to_be_listed():
+    before = [{**SAM, "room": "A"}]
+    assert not reasons([MOVED], before, [{**MOVED, "room": "A"}])
+    assert reasons([MOVED], before, [{**MOVED, "room": "B"}])
+    assert reasons([MOVED], before, [MOVED])
+
+
+def test_two_meetings_with_the_same_person_need_a_clear_case():
+    before = [SAM, {"who": "Sam", "when": "Mon 10:00"}]
+    with pytest.raises(ValueError, match="added and removed"):
+        reasons([MOVED], before, before)
+    clear = {"added": [MOVED], "removed": [SAM]}
+    assert not reasons(clear, before, [MOVED, before[1]])
+    assert reasons(clear, before, [SAM, MOVED])                 # the wrong one was moved
+
+
+def test_a_message():
+    want = [{"to": "sam@example.com", "contains": "3pm"}]
+    sent = {"to": "sam@example.com", "body": "Moved to 3pm"}
+    assert not reasons(want, [], [sent])
+    assert reasons(want, [], [{**sent, "to": "ana@example.com"}])
+    assert reasons(want, [], [{**sent, "body": "Moved to 9am"}])
+    assert reasons(want, [], [sent, sent])
+    assert reasons(want, [], [{**sent, "cc": "ana@example.com"}])
+    assert not reasons([{**want[0], "cc": "any"}], [], [{**sent, "cc": "ana@example.com"}])
+
+
+def test_a_loose_rule_does_not_take_the_only_item_that_fits_a_strict_one():
+    loose, strict = {"to": "any", "contains": "3pm"}, {"to": "sam", "contains": "3pm"}
+    items = [{"to": "sam", "body": "3pm"}, {"to": "ana", "body": "3pm"}]
+    assert not reasons([loose, strict], [], items)
+    assert reasons([loose, strict], [], items[:1])
+
+
+def test_data_that_is_not_a_list():
+    assert not reasons({"Sam": "Thu"}, {"Sam": "Tue", "Ana": "Fri"}, {"Sam": "Thu", "Ana": "Fri"})
+    assert reasons({"Sam": "Thu"}, {"Sam": "Tue", "Ana": "Fri"}, {"Sam": "Thu", "Ana": "Mon"})
+    assert reasons({"Bob": "Thu"}, {"Sam": "Tue"}, {"Sam": "Tue"})      # it never happened
+    assert not reasons(5, 4, 5) and reasons(5, 4, 4)
+
+
+def test_any_and_unlisted_parts():
+    assert not reasons("any", [], ["a", "b"])
+    assert problems({}, {"x": []}, {"x": ["a"]})
+    assert problems({}, {"x": 1}, {})
+    with pytest.raises(ValueError, match="must be any"):
+        reasons("3pm", [], [])
+
+
+def test_text():
+    assert not missing_text({"contains": ["Thursday", "3PM"]}, "See you thursday at 3pm.")
+    assert missing_text({"contains": "3pm"}, "See you at 13pm") == ["3pm"]
+    assert not missing_text({"contains_any": ["3pm", "3:00 pm"]}, "at 3:00\npm")
+    assert missing_text({"contains_any": ["3pm", "15:00"]}, "at 9am") == ["3pm or 15:00"]
