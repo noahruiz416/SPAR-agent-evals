@@ -28,6 +28,7 @@ def move_event(state, who: str, to: str):
 - Raise `ToolError` for a problem that the agent should handle. Any other exception means that the mock tool is broken.
 - Mocks do not have to simulate a failure such as a timeout, since a case can inject one under `failures`.
 - If the real tool has another name than the function, use `@mock_tool("calendar.move", changes=["calendar"])`.
+- Only give the agent tools from `env`. It runs in the same process as the kit, so a real tool that it gets in another way still reaches the real service.
 - A tool without a mock version is never passed on to the real one. Calling it is an error, unless it is in `forbidden`.
 
 ## The Start Function

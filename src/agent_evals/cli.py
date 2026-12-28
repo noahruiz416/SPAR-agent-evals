@@ -16,6 +16,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Optional, Sequence
 
+from . import __version__
 from .baseline import BEHAVIORS
 from .core.cases import Case, CaseError, read_cases
 from .core.compare import compare
@@ -44,6 +45,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="agent-evals", description="Describe, run and score tests for any agent.")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(required=True, metavar="command")
 
     start = commands.add_parser("init", help="write a folder with a working setup around a placeholder agent")
@@ -52,7 +54,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     run = commands.add_parser("run", help="run the cases and say if the release is blocked")
     run.add_argument("target", nargs="?", default=DEFAULT, help=f"{TARGET} (default: {DEFAULT})")
-    run.add_argument("--tags", nargs="+", default=[], help="only run cases with one of these tags")
+    pick = run.add_mutually_exclusive_group()
+    pick.add_argument("--tags", nargs="+", default=[], help="only run cases with one of these tags")
+    pick.add_argument("--cases", nargs="+", default=[], help="only run the cases with these names")
     run.add_argument("--runs", type=int, default=5, help="runs per case (default: 5)")
     run.add_argument("--timeout", type=float, default=300, help="seconds per run (default: 300)")
     run.add_argument("--parallel", type=int, default=1, help="runs at the same time (default: 1)")
@@ -99,9 +103,14 @@ def run_command(args: argparse.Namespace) -> int:
         suite = suite.only(args.tags)
         if not suite.cases:
             raise ValueError(f"no case has the tag {' or '.join(args.tags)}")
+    if args.cases:
+        unknown = [n for n in args.cases if n not in [c.name for c in suite]]
+        if unknown:
+            raise ValueError(f"there is no case called {' or '.join(unknown)}")
+        suite = Suite([c for c in suite if c.name in args.cases])
     report = evaluate(agent, suite, args.runs, args.timeout, checks, args.major_pass_rate, args.max_cost, args.parallel,
                       on_run=lambda case, r: print(f"{r.status:5} {case.name} {r.run.attempt}", file=sys.stderr, flush=True))
-    report.only = args.tags
+    report.only = args.tags or args.cases
     if args.out:
         report.save(args.out)
     print(report)

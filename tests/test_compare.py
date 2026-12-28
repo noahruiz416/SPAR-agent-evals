@@ -4,7 +4,7 @@ import dataclasses
 
 import pytest
 
-from agent_evals import Report, Suite, compare, evaluate
+from agent_evals import Report, Result, Suite, compare, evaluate
 from tests.helpers import case, spec
 
 
@@ -140,3 +140,24 @@ def test_runs_at_the_same_time_give_the_same_report():
 
     one = evaluate(spec(act), suite(4), runs=2, parallel=4)
     assert one.passed and [[r.run.attempt for r in c.runs] for c in one.cases] == [[1, 2]] * 4
+
+
+def test_a_report_where_every_run_broke_has_no_success_rate():
+    broken = report(1, runs=1, cases=suite(1))
+    for case in broken.cases:
+        for run in case.runs:
+            run.checks = {"kit": Result("error", "the model was down")}
+    table = compare([broken], ["broken"]).table()
+    assert "| broken | unknown | unknown | unknown |" in table and "below the minimum" not in table
+
+
+def test_a_few_cases_are_not_enough_for_a_significant_difference():
+    def small(wins, count):
+        return report(wins, cases=suite(count))
+    assert notes(small(5, 5), small(0, 5))[1].startswith("not distinguishable")
+    assert notes(small(6, 6), small(0, 6))[1].startswith("significantly below")
+
+
+def test_the_interval_has_a_width_when_every_group_is_the_same():
+    s = compare([report(10), report(10)], group="half").summaries[0]
+    assert set(s.groups.values()) == {0.5} and s.low < 0.5 < s.high

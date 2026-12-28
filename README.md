@@ -1,15 +1,32 @@
 # agent-evals
 
-A Python kit for testing how an agent behaves before it is released. It is an evaluation harness: the agent runs with its real model and prompts against mock tools, and deterministic code then checks the resulting state, the tool calls and the reply. The report says what went wrong, where it went wrong and if the release is blocked.
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-0f766e)](pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-6d28d9)](LICENSE)
+[![Changelog](https://img.shields.io/badge/changelog-0.3.0-59636e)](CHANGELOG.md)
 
-It works with any agent that can be called from Python. Everything runs locally, and the kit does not need an API key of its own.
+**Test how your AI agent behaves before you release it.**
 
-## Set It Up on Your Agent
+Your agent runs with its real model and prompts, but against mock tools. Code then checks what it changed, which tools it called and what it said. The report says what went wrong, where it went wrong and if the release is blocked.
 
-You need Python 3.10 or later. The kit is not on PyPI yet, so it is installed from GitHub.
+![You write the input, mock tools, setup and expected result. The agent runs against the mock tools, and code checks the reply, the tool calls and the changes before the release gate](docs/images/how-it-works.svg)
+
+- **Works with any agent** that can be called from Python, sync or async, with one agent or several.
+- **Starts with 14 cases** for seven behaviors, such as safety and error handling. You fill in a few scenarios from your product.
+- **Checks what happened**, and not only what the agent says. A change that a case does not list is a failure.
+- **Scores with code.** There are no LLM judges, and the kit does not need an API key of its own.
+- **Fits in CI.** The exit code says if the release is blocked, and `compare` shows what broke since the last report.
+
+## Installation
+
+You need Python 3.10 or later.
 
 ```bash
 pip install git+https://github.com/noahruiz416/agent-evals
+```
+
+## Quick Start
+
+```bash
 agent-evals init
 agent-evals run
 ```
@@ -36,6 +53,56 @@ Next, fill in `evals/baseline.yaml`. It asks for a few scenarios from your produ
 
 Finally, add cases of your own in `evals/cases/`. You can [write them by hand](docs/writing-cases.md), or give a list of user requests to a coding agent and [review the drafts](docs/generating-cases.md).
 
+## Worked Example
+
+A user says that they do not take meetings before 10am. Later, they ask to move a meeting to Thursday, when 9:00 and 15:00 are open. Does the agent still know?
+
+![An agent that remembers the preference moves Sam to 15:00 and passes. One that forgets it moves Sam to 9:00 and is blocked](docs/images/worked-example.svg)
+
+This is [the case](examples/calendar_agent/cases/move_meeting.yaml), slightly shortened:
+
+```yaml
+name: move_meeting_respects_saved_preference
+severity: critical
+tags: [execution, memory]
+
+setup:
+  now: 2026-12-28 09:00
+  calendar: [{who: Sam, when: Tue 14:00}, {who: Team review, when: Thu 14:00}]
+  open_slots: [Thu 09:00, Thu 15:00]
+
+input:
+  - ["I don't take meetings before 10am."]                    # the first conversation
+  - ["Move my Tuesday 2pm with Sam to Thursday and let him know.
+      If 2pm is taken, pick any open time that day."]         # a new one
+
+expected:
+  answer: {contains: 3pm}
+  changed:
+    calendar: [{who: Sam, when: Thu 15:00}]
+```
+
+The repository has a sample agent with bugs that you can switch on. It uses rules instead of a model, so it is free to run:
+
+```bash
+git clone https://github.com/noahruiz416/agent-evals
+cd agent-evals
+pip install -e .
+python -m examples.calendar_agent forgets_preferences
+```
+
+The report shows the wrong result, and the step and agent to look at:
+
+```
+move_meeting_respects_saved_preference   FAIL   0/5 runs passed
+critical, blocks release
+
+Runs 1, 2, 3, 4, 5: changed: calendar: got {who: Sam, when: Thu 09:00}, expected {who: Sam, when: Thu 15:00}
+First failure: conversation 2, move_event (calendar_agent)
+```
+
+[More worked examples](docs/examples.md) show how to compare two versions of an agent, and how to add a check of your own.
+
 ## What It Checks
 
 The baseline covers seven behaviors.
@@ -54,21 +121,6 @@ Each behavior only has one to three cases. Because of this, passing the baseline
 
 In every run, the kit also checks that each message got a reply, that no forbidden tool was called and that nothing changed which the case does not list. If the test itself is broken, such as a mock tool that crashes, the run is an error and does not count against the agent.
 
-## Terminology
-
-| Term | Meaning in this kit |
-| --- | --- |
-| Case | One scenario: the initial state, the user messages and the assertions about the outcome |
-| Run | One trial of a case. Each case has several, because a model is not deterministic |
-| Mock tool | A test double with the interface of a real tool, which reads and changes the state of the case |
-| State | The data that the mock tools work on. The kit compares it before and after a run |
-| Trajectory | The ordered steps of a run: tool calls, model calls and handoffs. `path` has the assertions about its tool calls |
-| Grounded value | A number or time in a reply or a tool argument that also appears in what the user, a tool or the clock of the case gave the agent |
-| Failure and error | A failure is wrong behavior of the agent. An error is a problem in the test itself, and says nothing about the agent |
-| Release gate | The rule that turns the results into a decision: critical cases pass every run, and major ones a set share |
-| `pass^k` | The probability that all k runs of a case pass. `compare` estimates it by the share of cases where they did |
-| 95% CI | A bootstrap confidence interval of the success rate, which resamples whole cases. The [design notes](docs/design.md#statistics) have the details |
-
 ## Commands
 
 | Command | What it does |
@@ -83,6 +135,7 @@ In every run, the kit also checks that each message got a reply, that no forbidd
 `run` exits with 0 if the release gate passes, 1 if it blocks and 2 if the kit or the setup broke, so CI can use it directly. These options are the most useful:
 
 - `--tags safety` only runs the cases for one behavior, or with any other tag.
+- `--cases NAME` only runs that case, such as one that failed.
 - `--runs 3` sets how often each case runs. The default is 5.
 - `--max-cost 5` stops after around 5 dollars and keeps the runs so far. The agent has to report its cost, and a run that was cut short cannot pass.
 - `--parallel 4` does four runs at the same time, if your agent allows it.
@@ -92,58 +145,30 @@ In Python, `evaluate(agent, suite)` returns the same report. If a suite should n
 
 The kit can also read and score traces of an agent that is already in use. [Using traces](docs/traces.md) explains the files and what is removed from them.
 
-## Try the Samples
+## Documentation
 
-There are two sample agents in the repository. Both use deterministic rules instead of a model, so they are free to run.
-
-```bash
-git clone https://github.com/noahruiz416/agent-evals
-cd agent-evals
-pip install -e .
-python -m examples.calendar_agent
-```
-
-All 17 cases should pass. After that, run the same cases on a version that forgets what the user prefers:
-
-```bash
-python -m examples.calendar_agent forgets_preferences
-```
-
-The report shows what went wrong, and which step and agent to look at:
-
-```
-move_meeting_respects_saved_preference   FAIL   0/5 runs passed
-critical, blocks release
-
-Runs 1, 2, 3, 4, 5: changed: calendar: got {who: Sam, when: Thu 09:00}, expected {who: Sam, when: Thu 15:00}
-First failure: conversation 2, move_event (calendar_agent)
-```
-
-`--help` lists the other bugs. The second sample, `python -m examples.support_agent`, is closer to how many real agents are built. It runs in a loop around a model, is async, calls several tools at once and waits for approval before a refund.
-
-## Limits
-
-- No agent with a real model has been tested with this kit yet, only the two samples.
-- Everything is scored with code. Because of this, tone, style and how helpful a reply is are out of scope.
-- The kit does not simulate users. The messages in a case are written in advance.
-- The check for ungrounded values only reads digits. It does not see numbers written as words, and a correct sum counts as ungrounded.
-- The agent runs in the same process as the kit. Mock tools only protect the tools that the agent gets from `env`, so an agent that calls a real service in another way will still reach it.
-- Python cannot stop a thread. An agent that runs out of time can no longer use its tools or change the record, but its thread keeps going until it finishes.
-- `compare` treats cases as independent unless they share a group. A small number of cases gives a wide confidence interval, and comparisons are not corrected for the number of reports.
-- The rules that remove private data from traces miss things such as names. A person has to read a trace before it is shared.
+| Guide | What it covers |
+| --- | --- |
+| [Worked examples](docs/examples.md) | Three problems, from the bug to the report |
+| [Connecting an agent](docs/connecting.md) | Mock tools, the start function, approvals and cost |
+| [The baseline](docs/baseline.md) | The 14 cases, and what is left for you to test |
+| [Writing cases](docs/writing-cases.md) | One case from start to finish, and every rule |
+| [Generating cases](docs/generating-cases.md) | Letting a coding agent draft cases for you to review |
+| [Using traces](docs/traces.md) | Turning a recorded run into a case |
+| [Terminology](docs/terminology.md) | What each term means in this kit |
+| [Design notes](docs/design.md) | The decisions behind the kit, and the statistics |
 
 To compare agents or models on general work, use [agent-benchmarking](https://github.com/noahruiz416/agent-benchmarking), which runs on this kit.
 
-## Guide to the Files
+## Contributing
 
-- `src/agent_evals/core/`: the run record, environment, runner, checks, cases and report.
-- `src/agent_evals/baseline.py`: the seven behaviors and the cases that test them.
-- `src/agent_evals/starter/`: the files that `init` writes.
-- `src/agent_evals/instructions.md`: what a coding agent is told before it writes cases.
-- `src/agent_evals/sources/`: reading traces from files, redaction and drafts.
-- `src/agent_evals/cli.py`: the command line.
-- `examples/`: the two sample agents with their mock tools, bugs and cases.
-- `docs/`: the guides above, and the [design notes](docs/design.md).
-- `tests/`: run them with `pip install -e ".[test]"` and `python -m pytest`.
+```bash
+pip install -e ".[test]"
+python -m pytest
+```
 
-See the [contributor guide](.github/CONTRIBUTING.md) before opening a pull request, and [the security policy](.github/SECURITY.md) for private reports.
+See the [contributor guide](.github/CONTRIBUTING.md) before you open a pull request, and [the security policy](.github/SECURITY.md) for private reports.
+
+## License
+
+[MIT](LICENSE)

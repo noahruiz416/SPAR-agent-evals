@@ -37,8 +37,8 @@ These are the decisions that are easy to undo by accident, and the questions tha
 
 - The success rate is the share of runs that passed. Runs that ended in an error are left out and counted separately.
 - `pass^k` is the probability that all k runs of a case pass, as in [τ-bench](https://arxiv.org/abs/2406.12045). It is estimated by the share of cases where all of them did.
-- The 95% confidence interval is a percentile bootstrap with 4,000 draws and a fixed seed. It resamples whole cases, or whole groups if `group` is set, because runs of the same case are not independent. If every case passed or every case failed, the bootstrap has no width, so an exact binomial (Clopper-Pearson) bound over the cases is used instead.
-- To compare a report with the best one, the difference is bootstrapped in pairs over the same groups. A report is significantly below the best if the interval of that difference is above zero. There is no correction for multiple comparisons, so treat the result with care when many reports are compared.
+- The 95% confidence interval is a percentile bootstrap with 4,000 draws and a fixed seed. It resamples whole cases, or whole groups if `group` is set, because runs of the same case are not independent. If every group has the same success rate, such as when every case passed, the bootstrap has no width. An exact binomial (Clopper-Pearson) bound is used instead: it limits the share of groups that could be different, and assumes the worst for those.
+- To compare a report with the best one, the difference is bootstrapped in pairs over the same groups. A report is significantly below the best if the interval of that difference is above zero and at least 6 groups differ. With fewer, a sign test could not reach 5% either. There is no correction for multiple comparisons, so treat the result with care when many reports are compared.
 
 ## Traces and Cost
 
