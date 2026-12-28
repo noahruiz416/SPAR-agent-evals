@@ -85,7 +85,7 @@ class Report:
     suite_version: Optional[str] = None
     runs: Optional[int] = None              # how many runs each case should have
     stopped: Optional[str] = None           # why the run was cut short, if it was
-    only: list[str] = field(default_factory=list)       # the tags that were picked, if not everything ran
+    only: list[str] = field(default_factory=list)       # the tags or cases that were picked, if not everything ran
     date: str = field(default_factory=lambda: date.today().isoformat())
 
     @property
@@ -147,7 +147,7 @@ class Report:
         return "\n\n\n".join(sections)
 
     def summary(self, blocking: int, clean: int) -> str:
-        good = f"PASSED, only the cases with {', '.join(self.only)}" if self.only else "CAN RELEASE"
+        good = f"PASSED, but only {', '.join(self.only)} was run" if self.only else "CAN RELEASE"
         lines = [good if self.can_release() else "BLOCKED",
                  *([f"Cut short: {self.stopped}"] if self.stopped else []),
                  f"{clean} of {len(self.cases)} cases passed every run, {blocking} block the release"

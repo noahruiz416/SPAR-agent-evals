@@ -11,8 +11,9 @@ A Python package that describes, runs and scores tests for any agent. The [READM
 - Keep the public interface in `src/agent_evals/__init__.py` small.
 - Score with code. LLM judges are only for what code cannot settle, and they stay out of the core.
 - Never commit API keys, real traces, or personal or work data. Every example has to be synthetic and generic.
-- Use the terms in the [README](README.md#terminology), in code, docs and error messages alike.
+- Use the terms in [docs/terminology.md](docs/terminology.md), in code, docs and error messages alike.
 - Ask before running anything that costs money.
+- Add changes that a user would notice to [CHANGELOG.md](CHANGELOG.md). The version is in `src/agent_evals/__init__.py`, and in a badge in the README.
 
 ## Where to start
 
@@ -25,6 +26,7 @@ A Python package that describes, runs and scores tests for any agent. The [READM
 | Case format | [`cases.py`](src/agent_evals/core/cases.py), [`changes.py`](src/agent_evals/core/changes.py), [`docs/writing-cases.md`](docs/writing-cases.md) |
 | Baseline | [`baseline.py`](src/agent_evals/baseline.py), [`docs/baseline.md`](docs/baseline.md) |
 | Traces | [`sources`](src/agent_evals/sources), [`docs/traces.md`](docs/traces.md) |
+| Diagrams, which are written by hand | [`docs/images`](docs/images) |
 | Command line | [`cli.py`](src/agent_evals/cli.py) |
 
 ## Checks

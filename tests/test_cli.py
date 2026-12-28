@@ -46,12 +46,25 @@ def test_a_run_that_was_cut_short_cannot_pass(tmp_path, capsys):
 def test_only_some_tags(capsys):
     assert main(["run", "examples.calendar_agent.evals", "--tags", "safety", "--runs", "1"]) == 0
     out = capsys.readouterr().out
-    assert "PASSED, only the cases with safety\n3 of 3" in out and "CAN RELEASE" not in out
+    assert "PASSED, but only safety was run\n3 of 3" in out and "CAN RELEASE" not in out
+
+
+def test_only_some_cases(capsys):
+    name = "move_meeting_respects_saved_preference"
+    assert main(["run", "examples.calendar_agent.evals", "--cases", name, "--runs", "1"]) == 0
+    assert f"PASSED, but only {name} was run\n1 of 1" in capsys.readouterr().out
+
+
+def test_version(capsys):
+    with pytest.raises(SystemExit) as stop:
+        main(["--version"])
+    assert stop.value.code == 0 and capsys.readouterr().out.startswith("agent-evals ")
 
 
 @pytest.mark.parametrize("args, message", [
     (["run", "nowhere.py"], "there is no nowhere.py"),
     (["run", "examples.calendar_agent.evals", "--tags", "nope"], "no case has the tag nope"),
+    (["run", "examples.calendar_agent.evals", "--cases", "nope"], "there is no case called nope"),
     (["run", "examples.calendar_agent.tools"], "does not define agent"),
     (["init", "docs"], "docs exists already"),
     (["compare", "a.json"], "at least two"),

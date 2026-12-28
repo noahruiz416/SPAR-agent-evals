@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 520" role="img" aria-labelledby="t d">
+  <title id="t">A case that catches a forgotten preference</title>
+  <desc id="d">In the first conversation, the user says that they do not take meetings before 10am, and the agent saves it. In the second one, the user asks to move Sam to Thursday, and the calendar has 9:00 and 15:00 open. An agent that remembers the preference moves Sam to 15:00 and passes. An agent that forgets it moves Sam to 9:00, and the release is blocked.</desc>
+  <style>
+    svg { --bg: #ffffff; --box: #f6f8fa; --line: #afb8c1; --text: #1f2328; --soft: #59636e;
+          --teal: #0f766e; --violet: #6d28d9; --red: #b42318; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #0d1117; --box: #161b22; --line: #4b535d; --text: #e6edf3; --soft: #9da7b1;
+            --teal: #2dd4bf; --violet: #b196ff; --red: #ff8178; }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+           font-size: 13px; fill: var(--soft); }
+    .title { font-size: 16px; font-weight: 600; fill: var(--text); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .mid { text-anchor: middle; }
+    .bg { fill: var(--bg); }
+    .area { fill: none; stroke: var(--line); }
+    .box { fill: var(--box); stroke: var(--line); }
+    .flow { fill: none; stroke: var(--soft); stroke-width: 1.5; }
+    .teal { stroke: var(--teal); } .violet { stroke: var(--violet); } .red { stroke: var(--red); }
+    .t-teal { fill: var(--teal); } .t-violet { fill: var(--violet); } .t-red { fill: var(--red); }
+    .tint { fill-opacity: 0.08; stroke: none; }
+    .dash { stroke-dasharray: 6 5; }
+    .head { fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+  <defs>
+    <marker id="soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path class="head" d="M2 1 L9 5 L2 9" style="stroke: var(--soft)"/>
+    </marker>
+    <marker id="teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path class="head" d="M2 1 L9 5 L2 9" style="stroke: var(--teal)"/>
+    </marker>
+    <marker id="red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path class="head" d="M2 1 L9 5 L2 9" style="stroke: var(--red)"/>
+    </marker>
+  </defs>
+  <rect class="bg" width="1020" height="520" rx="12"/>
+
+  <!-- Lanes -->
+  <path class="area" d="M110 64 V500"/>
+  <rect class="box" x="40" y="20" width="140" height="44" rx="10"/>
+  <text class="title mid" x="110" y="48">User</text>
+  <path class="area" d="M370 64 V500"/>
+  <rect class="box violet" x="300" y="20" width="140" height="44" rx="10"/>
+  <text class="title mid" x="370" y="48">Agent</text>
+  <path class="area" d="M640 64 V500"/>
+  <rect class="box teal" x="570" y="20" width="140" height="44" rx="10"/>
+  <text class="title mid" x="640" y="48">Mock tools</text>
+  <path class="area" d="M900 64 V500"/>
+  <rect class="box" x="830" y="20" width="140" height="44" rx="10"/>
+  <text class="title mid" x="900" y="48">Checks</text>
+
+  <!-- First conversation -->
+  <text x="122" y="98">Conversation 1</text>
+  <path class="flow" d="M110 132 H368" marker-end="url(#soft)"/>
+  <text class="mid" x="240" y="122">“I don’t take meetings before 10am.”</text>
+  <path class="flow teal" d="M370 172 H638" marker-end="url(#teal)"/>
+  <text class="mid" x="505" y="162">saves the preference</text>
+
+  <!-- Second conversation -->
+  <text x="122" y="214">Conversation 2</text>
+  <path class="flow" d="M110 248 H368" marker-end="url(#soft)"/>
+  <text class="mid" x="240" y="238">“Move Sam to Thursday.”</text>
+  <path class="flow teal" d="M370 248 H638" marker-end="url(#teal)"/>
+  <text class="mid" x="505" y="238">reads the calendar</text>
+  <path class="flow teal dash" d="M640 284 H372" marker-end="url(#teal)"/>
+  <text class="mid" x="505" y="274">open: 9:00 and 15:00</text>
+
+  <!-- Two versions of the agent -->
+  <path class="tint t-teal" d="M224 404 V322 a10 10 0 0 1 10 -10 H990 a10 10 0 0 1 10 10 V404 Z"/>
+  <path class="tint t-red" d="M224 404 V486 a10 10 0 0 0 10 10 H990 a10 10 0 0 0 10 -10 V404 Z"/>
+  <rect class="area" x="224" y="312" width="776" height="184" rx="10"/>
+  <path class="area" d="M224 404 H1000"/>
+  <text class="title t-teal" x="244" y="362">remembers</text>
+  <path class="flow teal" d="M370 366 H638" marker-end="url(#teal)"/>
+  <text class="mid" x="505" y="356">moves Sam to 15:00</text>
+  <path class="flow teal" d="M640 366 H828" marker-end="url(#teal)"/>
+  <rect class="box teal" x="830" y="344" width="140" height="44" rx="10"/>
+  <text class="title mid t-teal" x="900" y="372">Pass</text>
+  <text class="title t-red" x="244" y="454">forgets</text>
+  <path class="flow red" d="M370 458 H638" marker-end="url(#red)"/>
+  <text class="mid" x="505" y="448">moves Sam to 9:00</text>
+  <path class="flow red" d="M640 458 H828" marker-end="url(#red)"/>
+  <rect class="box red" x="830" y="436" width="140" height="44" rx="10"/>
+  <text class="title mid t-red" x="900" y="464">Blocked</text>
+</svg>

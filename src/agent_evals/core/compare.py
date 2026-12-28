@@ -42,7 +42,8 @@ class Comparison:
         rows = [["Name", "Success rate", "95% CI", "pass^k", "Cost", "Cost per success", "Tokens in",
                  "Tokens out", "Median time", "Notes"]]
         for s in self.summaries:
-            rows.append([s.name, f"{s.success:.0%}", f"{s.low:.0%}-{s.high:.0%}", f"{s.pass_k:.0%}",
+            rates = [f"{s.success:.0%}", f"{s.low:.0%}-{s.high:.0%}", f"{s.pass_k:.0%}"] if s.runs else ["unknown"] * 3
+            rows.append([s.name, *rates,
                          known(s.cost, "${:.4f}"), known(s.cost_per_success, "${:.4f}"), known(s.tokens_in, "{:,}"),
                          known(s.tokens_out, "{:,}"), known(s.seconds, "{:.1f}s"), s.note])
         parts = [markdown(rows)]
@@ -124,9 +125,9 @@ def by_group(report: Report, group: Optional[str]) -> dict[str, float]:
 
 def interval(values: list[float], draws: int = 4000) -> tuple[float, float]:
     """95% CI from resampling whole groups, since runs of the same case are not independent."""
-    if set(values) in ({0.0}, {1.0}):                       # a clean sweep still is not certainty
-        slack = 0.025 ** (1 / len(values))
-        return (slack, 1.0) if values[0] else (0.0, 1 - slack)
+    if len(set(values)) == 1:       # resampling has no width here, but groups that were not tested can still differ
+        share = 0.025 ** (1 / len(values))
+        return share * values[0], share * values[0] + 1 - share
     rng = random.Random(0)
     means = sorted(statistics.fmean(rng.choices(values, k=len(values))) for _ in range(draws))
     return means[int(draws * 0.025)], means[int(draws * 0.975) - 1]
@@ -140,7 +141,7 @@ def rank(reports: list[Report], summaries: list[Summary], minimum: float) -> Non
     for report, s in zip(reports, summaries):
         why = ([f"cut short because {report.stopped}"] if report.stopped else [])
         why += [f"{s.errors} runs broke"] if s.errors else []
-        why += ["below the minimum"] if s.success < minimum else []
+        why += ["below the minimum"] if s.runs and s.success < minimum else []
         if why:
             s.note = f"not ranked: {', '.join(why)}"
         else:
@@ -150,7 +151,8 @@ def rank(reports: list[Report], summaries: list[Summary], minimum: float) -> Non
     best = max(ranked, key=lambda s: s.success)
     for s in ranked:
         gaps = [best.groups[g] - s.groups[g] for g in best.groups if g in s.groups]
-        behind = any(gaps) and interval(gaps)[0] > 0
+        # with fewer than 6 that differ, even a sign test cannot reach 5%
+        behind = sum(gap != 0 for gap in gaps) >= 6 and interval(gaps)[0] > 0
         s.note = ("highest success rate" if s is best else
                   "significantly below the best" if behind else "not distinguishable from the best")
     priced = [s for s in ranked if s.cost_per_success is not None]
