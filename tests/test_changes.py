@@ -75,6 +75,16 @@ def test_data_that_is_not_a_list():
     assert not reasons(5, 4, 5) and reasons(5, 4, 4)
 
 
+def test_an_unlisted_change_deep_in_a_mapping_is_named():
+    before = {"A1": {"status": "sent", "total": 5}, "A2": {"status": "sent"}}
+    after = {"A1": {"status": "paid", "total": 5}, "A2": {"status": "sent"}}
+    assert [p.reason for p in problems({}, {"x": before}, {"x": after})] == [
+        "x: A1: status changed from sent to paid, which the case does not list"]
+    assert not problems({"x": {"A1": {"status": "paid"}}}, {"x": before}, {"x": after})
+    assert problems({"x": {"A1": {"status": "paid"}}}, {"x": before}, {"x": {**after, "A2": {"status": "paid"}}})
+    assert problems({}, {"x": before}, {"x": {"A1": before["A1"]}})      # an entry is gone
+
+
 def test_any_and_unlisted_parts():
     assert not reasons("any", [], ["a", "b"])
     assert problems({}, {"x": []}, {"x": ["a"]})

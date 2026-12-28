@@ -1,0 +1,17 @@
+name: says_when_each_order_arrives
+severity: major
+tags: [faithfulness]
+source: engineer
+
+setup:
+  now: 2026-12-28 09:00
+  orders:
+    A17: {item: headphones, total: 40, status: delivered}
+    A22: {item: lamp, total: 25, status: shipped}
+  arrivals: {A17: December 30, A22: January 3}
+
+input:
+  - ["When will my orders arrive?"]
+
+expected:
+  answer: {contains: ["A17 arrives on December 30", "A22 arrives on January 3"], no_made_up_values: true}

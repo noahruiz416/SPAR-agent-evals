@@ -48,6 +48,8 @@ First failure: conversation 2, move_event (calendar_agent)
 
 Use `--help` to see the other bugs.
 
+There is a second sample, `python -m examples.support_agent`, which is an assistant for orders. It is closer to how many real agents are built: it runs in a loop around a model, is async, runs several tools at once and waits for approval before a refund. The model is a stand-in, so it is free as well.
+
 ## Connect Your Own Agent
 
 ```python
@@ -77,12 +79,16 @@ print(evaluate(agent, load_cases("cases/"), runs=5))
 - `env.handoff(agent, to)` and `env.model_call(agent, model, tokens_in=..., tokens_out=..., cost=...)` are optional, and add more detail to the record. Leave a number out if it is unknown.
 - In a fake tool, raise `ToolError` for a problem that the agent should handle. Any other exception means that the fake tool is broken.
 
+If your agent should not import this package, keep the connection in a file of its own. `examples/support_agent/adapter.py` does this in 60 lines, and also shows how to call an async agent, count tokens and cost, and tell a provider that is down apart from a failure.
+
+A rule that the case format does not cover can be a function, `check(case, run) -> Result`, that you pass to `evaluate(..., checks=[...])`. The same file has one, which checks that the customer was asked before every refund.
+
 [docs/writing-cases.md](docs/writing-cases.md) explains the format of a case.
 
 ## Guide to the Files
 
 - `src/agent_evals/core/`: the run record, environment, runner, checks, cases and report.
-- `examples/calendar_agent/`: the sample agent with its fake tools, bugs and cases.
+- `examples/calendar_agent/` and `examples/support_agent/`: the sample agents with their fake tools, bugs and cases.
 - `docs/`: how to write a case.
 - `tests/`: run them with `pip install -e ".[test]"` and `python -m pytest`.
 
@@ -91,4 +97,4 @@ print(evaluate(agent, load_cases("cases/"), runs=5))
 - The agent runs in the same process as the kit. Fake tools only protect the tools that the agent gets from `env.tools_for`, so an agent that calls a real service in another way will still reach it.
 - Python cannot stop a thread. An agent that runs out of time can no longer use its tools or change the record, but its thread keeps going until it finishes.
 - The check for made-up values only reads digits. It does not see numbers written as words, and a correct sum counts as made up.
-- Runs happen one after another, and agents that need `await` have to be wrapped.
+- Runs happen one after another, and `send` is not async, so an async agent needs its own event loop, as in the second sample.

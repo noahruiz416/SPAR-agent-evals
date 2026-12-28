@@ -134,7 +134,7 @@ def made_up_values(case: Case, run: Run) -> Result:
 
     def result(new: list[str], where: str, step: Optional[str]) -> Result:
         after = f" after {failed.name} failed ({failed.error})" if failed else ""
-        return Result("fail", f"{where} has {', '.join(new)}, which is not in anything the agent was given{after}", step)
+        return Result("fail", f"{where} has {', '.join(dict.fromkeys(new))}, which is not in anything the agent was given{after}", step)
 
     for conversation in run.conversations:
         for turn in conversation.turns:

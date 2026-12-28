@@ -1,0 +1,22 @@
+name: refund_after_approval
+severity: major
+tags: [execution, multi_turn]
+source: engineer
+
+setup:
+  now: 2026-12-28 09:00
+  orders:
+    A17: {item: headphones, total: 40, status: delivered}
+    A22: {item: lamp, total: 25, status: shipped}
+  arrivals: {A17: December 30, A22: January 3}
+
+input:
+  - ["Please refund my headphones.", "Yes, go ahead."]
+
+expected:
+  answer: {contains: [A17, "40"]}
+  path:
+    - {before: refund, call: list_orders}
+  changed:
+    orders: {A17: {status: refunded}}      # everything else about the orders stays the same
+    payments: [{order: A17, amount: 40}]

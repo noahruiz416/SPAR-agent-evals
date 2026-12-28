@@ -51,6 +51,8 @@ def problems(expected: dict[str, Any], before: dict[str, Any], after: dict[str, 
 
 
 def unlisted(part: str, old: Any, new: Any) -> list[Problem]:
+    if isinstance(old, dict) and isinstance(new, dict):     # name the entry, since the whole mapping can be long
+        return [Problem(f"{part}: {p.reason}", part) for p in problems({}, old, new)]
     change = diff(old, new)
     if "added" not in change:
         return [Problem(f"{part} changed from {show(old)} to {show(new)}, which the case does not list", part)]

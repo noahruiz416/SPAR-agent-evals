@@ -8,7 +8,7 @@ Run these from the root with Python 3.10 or later. None of them call a model.
 
 - `pip install -e ".[test]"` installs the package and pytest.
 - `python -m pytest` runs the tests, in around 5 seconds.
-- `python -m examples.calendar_agent` runs the sample cases on the correct agent, and `--help` lists the bugs that can be switched on.
+- `python -m examples.calendar_agent` and `python -m examples.support_agent` run the sample cases on the correct agents, and `--help` lists the bugs that can be switched on.
 
 ## Rules
 

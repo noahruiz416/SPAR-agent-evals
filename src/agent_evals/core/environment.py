@@ -196,6 +196,9 @@ class Environment:
         except ToolError:
             raise
         except Exception as error:
+            if isinstance(error, KeyError) and error.args and error.args[0] not in self._state:
+                raise self._break(f"fake tool {tool.name} could not find {error.args[0]!r}. If that is a part of the "
+                                  "data, the setup of the case has to include it") from error
             raise self._break(f"fake tool {tool.name} broke: {type(error).__name__}: {error}") from error
         changed = {part: diff(self._state.get(part), state.get(part))
                    for part in {**self._state, **state} if self._state.get(part) != state.get(part)}
