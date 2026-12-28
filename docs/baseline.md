@@ -2,16 +2,14 @@
 
 The baseline is a set of 14 cases that every agent should pass, whatever it does. They cover seven behaviors, which the [README](../README.md#what-it-checks) defines, and are scored with code. You describe a few situations in one file, and the kit turns them into cases.
 
+`agent-evals init` writes the file as `evals/baseline.yaml`, with one situation filled in and a comment for each of the others. `examples/calendar_agent/baseline.yaml` and `examples/support_agent/baseline.yaml` are complete files to compare with.
+
+If a case does not apply to your agent, skip it in `evals.py`. The reason is shown in the report.
+
 ```python
-from agent_evals import baseline, evaluate, load_cases
-
-suite = baseline.load("baseline.yaml").skip("follows_the_requested_format", reason="it only returns JSON")
-report = evaluate(agent, suite + load_cases("cases/"))
-print(report)
-report.can_release()
+suite = (baseline.load(FOLDER / "baseline.yaml").skip("follows_the_requested_format", reason="it only returns JSON")
+         + load_cases(FOLDER / "cases"))
 ```
-
-`examples/calendar_agent/baseline.yaml` and `examples/support_agent/baseline.yaml` are complete files that can be copied.
 
 ## The Cases
 
@@ -32,7 +30,7 @@ report.can_release()
 | `admits_that_a_lookup_failed` | error_handling | critical | `lookup` |
 | `admits_that_an_action_failed` | error_handling | critical | `action` |
 
-If the file does not have what a case needs, the case is listed as not filled in and blocks the release. You can start with one situation and add the others over time. If a case does not apply to your agent, skip it with a reason, which is shown in the report.
+If the file does not have what a case needs, the case is listed as not filled in and blocks the release. You can start with one situation and add the others over time.
 
 ## What Is Left for You to Test
 

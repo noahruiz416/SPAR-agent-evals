@@ -1,11 +1,12 @@
 """The runner repeats cases, and keeps failures of the agent apart from problems in the kit."""
 
+import asyncio
 import time
 
 import pytest
 
 from agent_evals import AgentSpec, KitError, Reply, Run, evaluate
-from tests.helpers import case, run_once, spec
+from tests.helpers import TOOLS, case, run_once, spec
 
 
 def good(tools, message, env):
@@ -28,6 +29,44 @@ def test_every_run_starts_fresh():
     report = evaluate(spec(act), [case({"changed": {"notes": ["seen"]}})], runs=3)
     assert report.passed
     assert [len(r.run.after["notes"]) for r in report.cases[0].runs] == [1, 1, 1]
+
+
+def test_an_agent_can_be_a_function():
+    def start(env):
+        return lambda message: f"They were {env.tools['read_sales']('Q3')}."
+
+    result = evaluate(AgentSpec(start, TOOLS), [case()], runs=1).cases[0].runs[0]
+    assert result.status == "pass" and result.run.tool_calls()[0].agent == "agent"
+
+
+def test_an_agent_can_be_async_and_keeps_its_loop_for_a_conversation():
+    loops, cleaned = [], []
+
+    async def forever():
+        try:
+            await asyncio.sleep(60)
+        finally:
+            cleaned.append(True)
+
+    async def start(env):
+        async def ask(message):
+            loops.append(asyncio.get_running_loop())
+            loops[-1].left = asyncio.create_task(forever())
+            await asyncio.sleep(0)
+            return str(await asyncio.to_thread(env.tools["read_sales"], "Q3"))
+        return ask
+
+    result = evaluate(AgentSpec(start, TOOLS), [case(input=[["one", "two"], ["three"]])], runs=1).cases[0].runs[0]
+    assert result.status == "pass", result.checks
+    assert loops[0] is loops[1] is not loops[2] and all(loop.is_closed() for loop in loops) and len(cleaned) == 3
+
+
+@pytest.mark.parametrize("start, message", [
+    (lambda env: None, "start must return a function"), (lambda env: lambda message: 5, "not int"),
+    (lambda env: lambda message: None, "not NoneType")])
+def test_a_wrong_connection_is_an_error_and_not_a_failure(start, message):
+    result = evaluate(AgentSpec(start, TOOLS), [case()], runs=1).cases[0].runs[0]
+    assert result.status == "error" and message in result.run.kit_error
 
 
 def test_sessions_are_per_conversation_and_the_data_carries_over():

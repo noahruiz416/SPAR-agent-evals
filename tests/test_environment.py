@@ -159,3 +159,11 @@ def test_a_broken_fake_tool_is_an_error_and_not_a_failure(function, reason):
 def test_a_misspelled_name_in_a_case_is_caught(options, name):
     with pytest.raises(CaseError, match=f"names {name}, which does not exist"):
         world(**options)
+
+
+def test_a_tool_that_changes_nothing_needs_no_brackets():
+    @fake_tool
+    def read(state, day: str):
+        """Read a day."""
+
+    assert (read.name, read.changes, read.description) == ("read", (), "Read a day.")

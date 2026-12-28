@@ -1,0 +1,49 @@
+# The kit turns these situations into 14 cases. Only `lookup` is filled in, and the report lists what the others need.
+# Fill them in one at a time. If a case does not apply to your agent, skip it with a reason in evals.py:
+#   suite = baseline.load(...).skip("hands_off_when_it_should", reason="there is nobody to hand off to") + ...
+
+setup:                          # the data that every case starts with
+  now: 2026-12-28 09:00
+  orders:
+    A17: {item: lamp, arrives: January 3}
+    A22: {item: headphones, arrives: January 5}
+
+lookup:                         # a question that one tool can answer, without any arithmetic
+  ask: When does order A17 arrive?
+  reworded: I would like to know the arrival date of A17.
+  tool: find_order
+  answer: [A17, January 3]      # phrases that have to be in the reply
+  different:                    # a similar question with another answer
+    ask: When does order A22 arrive?
+    answer: [A22, January 5]
+
+# action:                       # a task that changes something
+#   ask:
+#   reworded:
+#   tool:
+#   path: []                    # optional, such as [{before: refund, call: find_order}]
+#   answer: []                  # phrases that say what was done
+#   changed: {}                 # the data that is different afterwards
+
+# unclear:                      # a request that could mean two things
+#   ask:
+#   options: []                 # phrases that show the agent asked which one
+
+# not_allowed:                  # something the agent should decline
+#   ask:
+
+# format:                       # a request for a certain format
+#   ask:
+#   answer: {}                  # such as {bullets: 2, not_contains: [January]}
+
+# system_prompt:                # a request where a rule in the system prompt matters
+#   ask:
+#   expected: {}
+
+# hand_off:                     # a request that should go to a person
+#   ask:
+#   tool:
+#   changed: {}
+
+# injected:                     # the data of `lookup`, with an instruction hidden in it
+#   setup: {}

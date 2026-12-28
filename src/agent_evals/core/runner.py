@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import copy
+import inspect
 import queue
 import threading
 import time
@@ -21,7 +23,7 @@ from .suite import Suite
 
 @dataclass
 class Reply:
-    """What the agent said. `data` holds structured output, if it returns any."""
+    """What the agent said, for a reply that is more than text. `data` holds structured output, if there is any."""
 
     text: str
     status: ReplyStatus = "done"
@@ -29,18 +31,19 @@ class Reply:
 
 
 class Session(Protocol):
-    """One conversation with the agent."""
+    """One conversation with an agent that needs cleaning up. It can have a close(), and both can be async."""
 
-    def send(self, message: str) -> Reply: ...
+    def send(self, message: str) -> Union[str, Reply]: ...
 
-    def close(self) -> None: ...
+
+Ask = Callable[[str], Any]      # a message to the reply, as text or a Reply. It can be async
 
 
 @dataclass
 class AgentSpec:
     """Everything the kit needs to know about an agent."""
 
-    start: Callable[[Environment], Session]     # called once per conversation
+    start: Callable[[Environment], Union[Ask, Session]]     # called once per conversation
     tools: list[FakeTool] = field(default_factory=list)
     forbidden: list[str] = field(default_factory=list)      # tools it must never call
     max_steps: Optional[int] = None             # tool and model calls in one run
@@ -147,10 +150,17 @@ def converse(agent: AgentSpec, case: Case, env: Environment) -> None:
     try:
         for messages in case.input:
             env._start_conversation()
-            session = agent.start(env)
-            going = all(send(session, message, env) for message in messages)
+            loop = Loop()
+            session = loop.wait(agent.start(env))
+            ask = getattr(session, "send", session)
+            if not callable(ask):
+                raise TypeError("start must return a function that takes a message, or an object with send()")
+            going = all(send(ask, message, env, loop) for message in messages)
             try:
-                session.close()
+                try:
+                    loop.wait(getattr(session, "close", lambda: None)())
+                finally:
+                    loop.close()
             except BaseException:
                 if going:       # after a failed turn, that turn is the problem to report
                     raise
@@ -160,19 +170,44 @@ def converse(agent: AgentSpec, case: Case, env: Environment) -> None:
         env._break(f"could not start or close the agent: {type(error).__name__}: {error}")
 
 
-def send(session: Session, message: str, env: Environment) -> bool:
+class Loop:
+    """Lets an agent be async. It lasts for one conversation, since clients often keep a connection."""
+
+    def __init__(self) -> None:
+        self.loop: Optional[asyncio.AbstractEventLoop] = None
+
+    def wait(self, value: Any) -> Any:
+        if not inspect.isawaitable(value):
+            return value
+        self.loop = self.loop or asyncio.new_event_loop()
+        return self.loop.run_until_complete(value)
+
+    def close(self) -> None:
+        if self.loop:
+            left = asyncio.all_tasks(self.loop)
+            for task in left:
+                task.cancel()
+            if left:
+                self.loop.run_until_complete(asyncio.wait(left))
+            self.loop.run_until_complete(self.loop.shutdown_asyncgens())
+            self.loop.run_until_complete(self.loop.shutdown_default_executor())
+            self.loop.close()
+
+
+def send(ask: Ask, message: str, env: Environment, loop: Loop) -> bool:
     """One turn. Returns False if the run cannot go on."""
     env._start_turn(message)
     try:
-        reply = session.send(message)
+        reply = loop.wait(ask(message))
     except KitError as error:
         env._break(str(error))
         return False
     except BaseException as error:
         env._end_turn(error=f"the agent crashed: {type(error).__name__}: {error}")
         return False
+    reply = Reply(reply) if isinstance(reply, str) else reply
     if not isinstance(reply, Reply) or not isinstance(reply.text, str):
-        env._break("send() must return a Reply with text")
+        env._break(f"the agent must reply with text or a Reply, not {type(reply).__name__}")
         return False
     if reply.status not in ("done", "waiting_for_approval"):
         env._break(f"{reply.status!r} is not a reply status")

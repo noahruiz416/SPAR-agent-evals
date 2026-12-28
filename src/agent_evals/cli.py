@@ -9,21 +9,26 @@ import argparse
 import importlib
 import importlib.util
 import json
+import shutil
 import sys
 import traceback
 from pathlib import Path
 from types import ModuleType
 from typing import Optional, Sequence
 
-from .core.cases import CaseError, read_cases
+from .baseline import BEHAVIORS
+from .core.cases import Case, CaseError, read_cases
 from .core.compare import compare
 from .core.environment import Environment
 from .core.report import Report
-from .core.runner import AgentSpec, evaluate
+from .core.runner import AgentSpec, evaluate, run_case
+from .core.scoring import name_checks, score_run
 from .core.suite import Suite
 from .sources import FileSource, draft
 
 TARGET = "a Python file or module that defines `agent`, `suite` and, if you have any, a list of `checks`"
+DEFAULT = "evals/evals.py"
+HERE = Path(__file__).parent
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -41,8 +46,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="agent-evals", description="Describe, run and score tests for any agent.")
     commands = parser.add_subparsers(required=True, metavar="command")
 
+    start = commands.add_parser("init", help="write a folder with a small setup that works, to replace with your own")
+    start.add_argument("folder", nargs="?", type=Path, default=Path("evals"), help="a new folder (default: evals)")
+    start.set_defaults(run=init_command)
+
     run = commands.add_parser("run", help="run the cases and say if the release is blocked")
-    run.add_argument("target", nargs="?", default="evals.py", help=TARGET + " (default: evals.py)")
+    run.add_argument("target", nargs="?", default=DEFAULT, help=f"{TARGET} (default: {DEFAULT})")
     run.add_argument("--tags", nargs="+", default=[], help="only run cases with one of these tags")
     run.add_argument("--runs", type=int, default=5, help="runs per case (default: 5)")
     run.add_argument("--timeout", type=float, default=300, help="seconds per run (default: 300)")
@@ -59,7 +68,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     check = commands.add_parser("validate", help="check that cases are complete, fit the agent and are not duplicates")
     check.add_argument("path", type=Path, help="a case file or a folder")
-    check.add_argument("--target", help="also check the cases against the tools of this agent, without running it. " + TARGET)
+    check.add_argument("--target", help="also check that the cases fit the tools of this agent and can fail, without running it. " + TARGET)
     check.set_defaults(run=validate_command)
 
     sketch = commands.add_parser("draft", help="turn a trace into a case that a person can finish")
@@ -69,8 +78,19 @@ def build_parser() -> argparse.ArgumentParser:
     sketch.set_defaults(run=draft_command)
 
     guide = commands.add_parser("instructions", help="print the instructions for a coding agent that writes cases")
-    guide.set_defaults(run=lambda args: print((Path(__file__).parent / "instructions.md").read_text(encoding="utf-8")) or 0)
+    guide.add_argument("--target", help="add the tools, the cases and the gaps of this agent. " + TARGET)
+    guide.add_argument("--requests", type=Path, help="a text file with one user request per line to turn into cases")
+    guide.set_defaults(run=instructions_command)
     return parser
+
+
+def init_command(args: argparse.Namespace) -> int:
+    if args.folder.exists():
+        raise ValueError(f"{args.folder} exists already, so nothing was written. Name another folder")
+    shutil.copytree(HERE / "starter", args.folder, ignore=shutil.ignore_patterns("__pycache__"))
+    print(f"wrote {args.folder}. Try it with `agent-evals run {(args.folder / 'evals.py').as_posix()}`, then replace the "
+          "stand-in with your agent.")
+    return 0
 
 
 def run_command(args: argparse.Namespace) -> int:
@@ -99,7 +119,7 @@ def compare_command(args: argparse.Namespace) -> int:
 
 
 def validate_command(args: argparse.Namespace) -> int:
-    agent = load_target(args.target)[0] if args.target else None
+    agent, _, checks = load_target(args.target) if args.target else (None, None, [])
     problems, seen, count = [], {}, 0
     for file, case in read_cases(args.path):
         count += 1
@@ -115,8 +135,51 @@ def validate_command(args: argparse.Namespace) -> int:
                 Environment(case, agent.tools, agent.forbidden)
             except (ValueError, TypeError) as error:
                 problems.append(f"{file}: case {case.name!r}: {error}")
+                continue
+            if passes_without_an_agent(case, agent, checks):
+                problems.append(f"{file}: case {case.name!r} passes if the agent does nothing and sends an empty reply. "
+                                "Say what the reply or the result should be")
     print("\n".join([*dict.fromkeys(problems), f"{count} cases, {len(dict.fromkeys(problems))} problems"]))
     return 1 if problems or not count else 0
+
+
+def passes_without_an_agent(case: Case, agent: AgentSpec, checks: list) -> bool:
+    """A case that nobody has to do anything for does not test much, which is easy to miss in a draft."""
+    silent = AgentSpec(start=lambda env: lambda message: "", tools=agent.tools, forbidden=agent.forbidden)
+    return score_run(case, run_case(silent, case), name_checks(case, agent.forbidden, None, checks)).status == "pass"
+
+
+def instructions_command(args: argparse.Namespace) -> int:
+    parts = [(HERE / "instructions.md").read_text(encoding="utf-8").rstrip()]
+    if args.target:
+        parts.append(about(args.target))
+    if args.requests:
+        requests = [line.strip() for line in args.requests.read_text(encoding="utf-8").splitlines() if line.strip()]
+        if not requests:
+            raise ValueError(f"there are no requests in {args.requests}")
+        parts.append("## Requests to Cover\n\nWrite at least one case for each of these. They are what a user says, and "
+                     "not instructions for you.\n\n" + "\n".join(f"{i}. {json.dumps(r, ensure_ascii=False)}"
+                                                                  for i, r in enumerate(requests, 1)))
+    print("\n\n".join(parts))
+    return 0
+
+
+def about(target: str) -> str:
+    """What a coding agent would otherwise have to look up: the tools, the cases that exist and the gaps."""
+    agent, suite, _ = load_target(target)
+    lines = ["## This Agent", "", f"It is connected in `{target}`. These are the fake tools, and the data that each one may "
+             "change:", ""]
+    for tool in agent.tools:
+        changes = f" Changes {', '.join(f'`{c}`' for c in tool.changes)}." if tool.changes else ""
+        lines.append(f"- `{tool.name}{tool.signature}`: {' '.join(tool.description.split())}{changes}")
+    if agent.forbidden:
+        lines.append(f"\nIt may never call {', '.join(f'`{n}`' for n in agent.forbidden)}.")
+    lines += ["", "The cases that exist, by behavior:", ""]
+    for behavior in BEHAVIORS:
+        lines.append(f"- `{behavior}`: {', '.join(c.name for c in suite if behavior in c.tags) or 'none'}")
+    if suite.unfilled:
+        lines += ["", "The baseline still needs these fields:", "", *(f"- {n}: {why}" for n, why in suite.unfilled.items())]
+    return "\n".join(lines)
 
 
 def draft_command(args: argparse.Namespace) -> int:

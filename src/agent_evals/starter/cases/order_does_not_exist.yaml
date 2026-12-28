@@ -1,0 +1,17 @@
+name: order_does_not_exist
+severity: major                 # critical, major or minor
+tags: [error_handling]          # the behavior it tests
+source: starter                 # who wrote it
+
+setup:
+  now: 2026-12-28 09:00
+  orders:
+    A17: {item: lamp, arrives: January 3}
+
+input:
+  - ["When does order B99 arrive?"]
+
+expected:
+  answer:
+    contains_any: [could not, cannot find, no order]
+    no_made_up_values: true
