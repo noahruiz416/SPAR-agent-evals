@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from typing import Any, Optional
@@ -17,6 +18,11 @@ class Problem:
     reason: str
     part: str               # the part of the state it is in
     item: Any = None        # the item that was added or removed by mistake, if there is one
+    keys: tuple[str, ...] = ()      # where in the part it is, if the part is a mapping
+
+    def inside(self, part: str) -> "Problem":
+        """The same problem, seen from the mapping that it is in."""
+        return Problem(f"{part}: {self.reason}", part, self.item, (self.part, *self.keys))
 
 
 def diff(before: Any, after: Any) -> dict[str, Any]:
@@ -46,31 +52,53 @@ def problems(expected: dict[str, Any], before: dict[str, Any], after: dict[str, 
             if old != new:
                 found += unlisted(part, old, new)
         elif expected[part] != ANY:
-            found += compare(part, expected[part], old, new)
+            found += check_part(part, expected[part], old, new)
     return found
 
 
 def unlisted(part: str, old: Any, new: Any) -> list[Problem]:
     if isinstance(old, dict) and isinstance(new, dict):     # name the entry, since the whole mapping can be long
-        return [Problem(f"{part}: {p.reason}", part) for p in problems({}, old, new)]
+        return [p.inside(part) for p in problems({}, old, new)]
     change = diff(old, new)
     if "added" not in change:
-        return [Problem(f"{part} changed from {show(old)} to {show(new)}, which the case does not list", part)]
-    return ([Problem(f"{part}: {show(i)} was added, which the case does not list", part, i) for i in change["added"]]
-            + [Problem(f"{part}: {show(i)} was removed, which the case does not list", part, i) for i in change["removed"]])
+        return [Problem(f"{part} {describe_edit(old, new)}, which the case does not list", part)]
+    return unlisted_items(part, change["added"], change["removed"])
 
 
-def compare(part: str, expected: Any, old: Any, new: Any) -> list[Problem]:
+def unlisted_items(part: str, added: list, removed: list) -> list[Problem]:
+    """Two items that start with the same field are one that was changed. It is clearer to say what is different."""
+    found, removed = [], list(removed)
+    for item in added:
+        earlier = [i for i in removed if same_name(item, i)]
+        if len(earlier) == 1:
+            [old] = earlier
+            removed.remove(old)
+            name = next(iter(item))
+            edits = ", ".join(f"{k} {describe_edit(old.get(k), item.get(k))}" for k in {**old, **item} if old.get(k) != item.get(k))
+            what = f"{show({name: item[name]})} {edits}"
+        else:
+            what = f"{show(item)} was added"
+        found.append(Problem(f"{part}: {what}, which the case does not list", part, item))
+    return found + [Problem(f"{part}: {show(i)} was removed, which the case does not list", part, i) for i in removed]
+
+
+def describe_edit(old: Any, new: Any) -> str:
+    if old is None:
+        return f"was added as {show(new)}"
+    return f"was removed, and was {show(old)}" if new is None else f"changed from {show(old)} to {show(new)}"
+
+
+def check_part(part: str, expected: Any, old: Any, new: Any) -> list[Problem]:
     if isinstance(old, list) and isinstance(new, list):
-        return compare_lists(part, expected, old, new)
+        return check_lists(part, expected, old, new)
     if isinstance(old, dict) and isinstance(new, dict) and isinstance(expected, dict):
-        return [Problem(f"{part}: {p.reason}", part) for p in problems(expected, old, new)]
+        return [p.inside(part) for p in problems(expected, old, new)]
     if matches(expected, new):
         return []
-    return [Problem(f"{part}: got {show(new)}, expected {show(expected)}", part)]
+    return [Problem(f"{part}: {got(new, expected)}", part)]
 
 
-def compare_lists(part: str, expected: Any, old: list, new: list) -> list[Problem]:
+def check_lists(part: str, expected: Any, old: list, new: list) -> list[Problem]:
     """A plain list says what the new items are. An item that starts with the same field is replaced."""
     if isinstance(expected, dict) and set(expected) <= {"added", "removed"}:
         want_added, want_removed = expected.get("added", []), expected.get("removed", [])
@@ -94,10 +122,9 @@ def compare_lists(part: str, expected: Any, old: list, new: list) -> list[Proble
             found.append(Problem(f"{part}: expected {show(want)}, and it is not there", part))
         else:
             extra.remove(near)
-            found.append(Problem(f"{part}: got {show(near)}, expected {show(want)}", part, near))
-    found += [Problem(f"{part}: {show(i)} was added, which the case does not list", part, i) for i in extra]
+            found.append(Problem(f"{part}: {got(near, want)}", part, near))
     gone, still_there = assign(want_removed, change["removed"], lambda want, item: matches(want, item))
-    found += [Problem(f"{part}: {show(i)} was removed, which the case does not list", part, i) for i in gone]
+    found += unlisted_items(part, extra, gone)
     # an absent item already explains why the one it replaces is still there
     if not absent:
         found += [Problem(f"{part}: {show(i)} is still there", part) for i in still_there]
@@ -160,7 +187,21 @@ def missing_text(rules: dict[str, Any], text: str) -> list[str]:
 def says(text: str, phrase: str) -> bool:
     text, phrase = (t.replace("\u2019", "'") for t in (text, phrase))      # models often write curly apostrophes
     words = r"\s+".join(re.escape(w) for w in phrase.split())
-    return re.search(rf"(?<!\w){words}(?!\w)", text, re.IGNORECASE) is not None
+    found = re.finditer(rf"(?<!\w){words}(?!\w)", text, re.IGNORECASE)
+    return any(not cuts_a_number(text, m.start(), m.end()) for m in found)
+
+
+NUMBER = re.compile(r"\d{1,3}(,\d{3})+(\.\d+)?|\d+\.\d+")
+
+
+def cuts_a_number(text: str, start: int, end: int) -> bool:
+    """Whether a phrase begins or ends in the middle of a number, such as the 200 in 4,200 or in 200.75, but not in 200.00."""
+    for m in re.finditer(r"\d[\d.,]*", text):
+        number, first, last = m[0].rstrip(".,"), m.start(), m.start() + len(m[0].rstrip(".,"))
+        if NUMBER.fullmatch(number) and (first < start < last or first < end < last) \
+                and not (start <= first and re.fullmatch(r"\.0+", text[end:last])):
+            return True
+    return False
 
 
 def as_list(value: Any) -> list:
@@ -182,6 +223,13 @@ def assign(wants: list, items: list, fits) -> tuple[list, list]:
 
     left = [wants[w] for w in range(len(wants)) if not place(w, set())]
     return [item for i, item in enumerate(items) if i not in owner], left
+
+
+def got(value: Any, want: Any) -> str:
+    if show(value) != show(want):
+        return f"got {show(value)}, expected {show(want)}"
+    return (f"got {json.dumps(value, ensure_ascii=False)}, expected {json.dumps(want, ensure_ascii=False)}. One has text "
+            "where the other has a number, so quotes are missing or not needed in the case")
 
 
 def show(value: Any) -> str:

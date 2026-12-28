@@ -40,5 +40,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: python -m pip install ".[test,integrations]"
-      - run: python -m pytest -q tests/test_frameworks.py tests/test_spans.py
+      - run: python -m pip install ".[test,integrations,notebooks]"
+      - run: python -m pytest -q tests/test_frameworks.py tests/test_spans.py tests/test_bookshop.py

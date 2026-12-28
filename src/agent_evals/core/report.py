@@ -53,8 +53,9 @@ class CaseResult:
         return sum(r.status == "pass" for r in self.runs)
 
     def problems(self) -> str:
-        """What went wrong. Runs that went wrong in the same way are listed once."""
+        """What went wrong. Runs that went wrong in the same way are listed once, with the reply of the first."""
         same: dict[str, list[int]] = {}
+        replies: dict[str, str] = {}
         for r in self.runs:
             problem = r.first_problem()
             if problem:
@@ -63,7 +64,10 @@ class CaseResult:
                 if result.step:
                     text += f"\nFirst failure: {place(r.run, result.step)}"
                 same.setdefault(text, []).append(r.run.attempt)
-        return "\n\n".join(f"Run{'s' * (len(attempts) > 1)} {', '.join(map(str, attempts))}: {text}"
+                reply = last_reply(r.run)
+                if name != "answer" and reply:      # that check already quotes it
+                    replies.setdefault(text, f"\nThe agent said: {reply!r}")
+        return "\n\n".join(f"Run{'s' * (len(attempts) > 1)} {', '.join(map(str, attempts))}: {text}{replies.get(text, '')}"
                            for text, attempts in same.items())
 
 
@@ -75,7 +79,7 @@ class Report:
     suite_version: Optional[str] = None
     runs: Optional[int] = None              # how many runs each case should have
     stopped: Optional[str] = None           # why the run was cut short, if it was
-    only: list[str] = field(default_factory=list)       # the tags or cases that were picked, if not everything ran
+    selected: list[str] = field(default_factory=list)   # the tags or cases that were picked, if not everything ran
     date: str = field(default_factory=lambda: date.today().isoformat())
 
     @property
@@ -114,9 +118,10 @@ class Report:
         found = data.pop("schema_version", None) if isinstance(data, dict) else None
         if found != SCHEMA_VERSION:
             raise ValueError(f"this is not a report, or its version {found} is not supported")
-        data.pop("major_pass_rate", None)       # reports from before 0.4.0 have it
+        data.pop("major_pass_rate", None)       # from before 0.4.0
+        data["selected"] = data.pop("only", None) or data.get("selected", [])       # its name before 0.5.0
         data["cases"] = [
-            CaseResult(Case(**c["case"]), [RunResult(Run.from_json(json.dumps(r["run"])),
+            CaseResult(Case(**c["case"]), [RunResult(Run.from_dict(r["run"]),
                                                      {n: Result(**x) for n, x in r["checks"].items()})
                                            for r in c["runs"]]) for c in data["cases"]]
         return cls(**data)
@@ -135,7 +140,7 @@ class Report:
     def summary(self) -> str:
         passed = sum(c.status == "pass" for c in self.cases)
         lines = [f"{passed} of {len(self.cases)} cases passed"
-                 + (f". Only {', '.join(self.only)} was run" if self.only else "")]
+                 + (f". Only {', '.join(self.selected)} was run" if self.selected else "")]
         if self.stopped:
             lines.append(f"Incomplete: {self.stopped}")
         tags: dict[str, list[bool]] = {}
@@ -147,6 +152,12 @@ class Report:
 
 def line(c: CaseResult) -> str:
     return f"{c.case.name}   {c.status.upper()}   {c.passed}/{len(c.runs)} runs passed   {c.case.severity}"
+
+
+def last_reply(run: Run, limit: int = 300) -> Optional[str]:
+    turns = [t for c in run.conversations for t in c.turns]
+    text = turns[-1].output if turns else None
+    return text if not text or len(text) <= limit else text[:limit] + "..."
 
 
 def place(run: Run, step_id: str) -> str:

@@ -1,0 +1,19 @@
+# The project file of the product. The agent needs LangChain to run, and agent-evals is only there for development.
+[project]
+name = "bookshop"
+version = "0.1.0"
+description = "A sample product: a support agent for a bookshop"
+requires-python = ">=3.10"
+dependencies = ["langchain>=1", "langchain-openai>=1"]
+
+[dependency-groups]
+dev = [
+    "agent-evals @ git+https://github.com/noahruiz416/agent-evals",
+    "jupyterlab",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+agent-evals = { path = "../.." }        # only here, so that the sample uses the kit from the same clone. Leave it out in yours

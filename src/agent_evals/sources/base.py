@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import re
 from datetime import datetime, timezone
 from typing import Callable, Iterable, Iterator, Optional, Union
 
@@ -22,28 +24,50 @@ class Source:
         self.redact = redact
 
     def _runs(self, since: Optional[datetime], limit: Optional[int]) -> Iterator[Run]:
-        """Every run, oldest first. `since` and `limit` are hints, for a source that can read less."""
+        """Every run. `since` and `limit` (the newest ones) are hints, for a source that can read less."""
         raise NotImplementedError
 
     def fetch(self, since: Union[str, datetime, None] = None, filter: Optional[Callable[[Run], bool]] = None,
               limit: Optional[int] = None) -> list[Run]:
-        """The runs, cleaned. One whose time is unknown is kept, whatever `since` is."""
+        """The runs, cleaned, with the newest at the end. `limit` keeps the newest.
+
+        A run whose time is unknown is kept, whatever `since` is. If there is one, the runs stay in the order of the source.
+        """
         since = parse_time(since) if since is not None else None
-        found: list[Run] = []
-        for run in self._runs(since, limit):
-            if limit is not None and len(found) >= limit:
-                break
-            times = [parse_time(s.started_at) for s in run.steps() if s.started_at]
-            if since is not None and times and max(times) < since:
+        found: list[tuple[Optional[datetime], Run]] = []
+        for run in self._runs(since, limit if filter is None else None):
+            last = max(times_of(run), default=None)
+            if since is not None and last is not None and last < since:
                 continue
-            run = self.redact(run) if self.redact else run
+            run = self._clean(run)
             if filter is None or filter(run):
-                found.append(run)
-        return found
+                found.append((last, run))
+        if all(last for last, _ in found):
+            found.sort(key=lambda pair: pair[0])
+        runs = [run for _, run in found]
+        return runs if limit is None else runs[max(0, len(runs) - limit):]
 
     def get(self, id: str) -> Optional[Run]:
-        """The run with this ID, cleaned."""
-        return next(iter(self.fetch(filter=lambda run: run.id == id, limit=1)), None)
+        """The run with this ID, cleaned. It also takes the ID that `fetch` shows in place of a private one."""
+        for run in self._runs(None, None):
+            if id in (run.id, public_id(run.id)):
+                return self._clean(run)
+        return None
+
+    def _clean(self, run: Run) -> Run:
+        clean = self.redact(run) if self.redact else run
+        if clean.id != run.id:      # a placeholder is only unique in its own run
+            clean.id = public_id(run.id)
+        return clean
+
+
+def public_id(id: str) -> str:
+    """Tells conversations apart in a list. A phone number can be worked out from it, so it does not go in a draft."""
+    return "id-" + hashlib.sha256(id.encode()).hexdigest()[:10]
+
+
+def is_public_id(id: str) -> bool:
+    return re.fullmatch("id-[0-9a-f]{10}", id) is not None
 
 
 def join_all(records: Iterable[dict], where: str) -> Iterator[Run]:
@@ -85,15 +109,18 @@ def join(session: str, records: list[dict]) -> Run:
                 if "error" not in step and "output" not in step:
                     missing.add("tool_errors")
             steps.append(Step(**step))
-        if steps and steps[0].started_at is None:
-            steps[0].started_at = record.get("time")
         turns.append(Turn(record["input"], record.get("output"), steps, record.get("error"), record.get("status"),
-                          record.get("data")))
+                          record.get("data"), record.get("time")))
     return Run(session, "production", [Conversation(session, turns)], versions=versions, missing=sorted(missing))
 
 
 def start_of(run: Run) -> Optional[datetime]:
-    return next((parse_time(s.started_at) for s in run.steps() if s.started_at), None)
+    return min(times_of(run), default=None)
+
+
+def times_of(run: Run) -> list[datetime]:
+    logged = [t.time for c in run.conversations for t in c.turns] + [s.started_at for s in run.steps()]
+    return [parse_time(time) for time in logged if time]
 
 
 def parse_time(value: Union[str, datetime]) -> datetime:

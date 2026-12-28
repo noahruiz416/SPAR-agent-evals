@@ -12,7 +12,7 @@ from typing import Any, Iterator, Literal, Optional
 SCHEMA_VERSION = "0.1"
 
 StepType = Literal["model_call", "tool_call", "handoff"]
-Source = Literal["test", "production"]
+Origin = Literal["test", "production"]
 ReplyStatus = Literal["done", "waiting_for_approval"]
 
 
@@ -46,6 +46,7 @@ class Turn:
     error: Optional[str] = None         # why there is no reply, e.g. a crash or a timeout
     status: Optional[ReplyStatus] = None    # None if there is no reply or it is unknown
     data: Any = None                    # structured output, if the agent returned any
+    time: Optional[str] = None          # when the message was sent, in a trace that says so
 
 
 @dataclass
@@ -59,7 +60,7 @@ class Run:
     """One attempt at one case, or one production session."""
 
     id: str
-    source: Source
+    source: Origin
     conversations: list[Conversation]
     case_id: Optional[str] = None       # None for production
     attempt: int = 1
@@ -103,15 +104,13 @@ class Run:
 
     @classmethod
     def from_json(cls, text: str) -> "Run":
-        data = json.loads(text)
+        return cls.from_dict(json.loads(text))
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "Run":
         found = data.get("schema_version")
         if found != SCHEMA_VERSION:
             raise ValueError(f"schema version {found} is not supported, expected {SCHEMA_VERSION}")
-        data["conversations"] = [
-            Conversation(c["id"], [
-                Turn(**{**t, "steps": [Step(**s) for s in t["steps"]]})
-                for t in c["turns"]
-            ])
-            for c in data["conversations"]
-        ]
-        return cls(**data)
+        conversations = [Conversation(c["id"], [Turn(**{**t, "steps": [Step(**s) for s in t["steps"]]}) for t in c["turns"]])
+                         for c in data["conversations"]]
+        return cls(**{**data, "conversations": conversations})

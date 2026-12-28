@@ -10,7 +10,9 @@ import inspect
 import json
 import math
 import threading
+import traceback
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Callable, Iterable, Optional, Union
 
 from .cases import Case, CaseError
@@ -29,29 +31,54 @@ class KitError(Exception):
 class MockTool:
     """A test double with the interface of a real tool. It runs against the in-memory state of the case, and nothing else."""
 
-    def __init__(self, function: Callable, name: str, changes: Iterable[str]):
+    def __init__(self, function: Callable, name: str, changes: Iterable[str], like: Optional[Callable] = None):
         if isinstance(changes, str):
             raise TypeError("changes must be a list of names")
         self.function = function
         self.name = name
         self.changes = tuple(changes)
-        self.description = inspect.getdoc(function) or ""
-        signature = inspect.signature(function, eval_str=True)
+        self.description = (like and inspect.getdoc(like)) or inspect.getdoc(function) or ""
+        signature = signature_of(function)
         parameters = list(signature.parameters.values())
         if not parameters:
             raise TypeError(f"mock tool {name} must take the state as its first argument")
         # the signature of the real tool, which is what the agent should see
         self.signature = signature.replace(parameters=parameters[1:])
+        if like:
+            self._copy_signature(like)
+
+    def _copy_signature(self, real: Callable) -> None:
+        """The agent then sees the same arguments as in the product, and a tool that changed is noticed here."""
+        signature = signature_of(real)
+        parameters = list(signature.parameters.values())
+        if parameters and parameters[0].name == "self":     # a method that was taken from its class
+            parameters = parameters[1:]
+        mine, others = list(self.signature.parameters), [p.name for p in parameters]
+        if mine != others:
+            raise TypeError(f"mock tool {self.name} takes {', '.join(mine) or 'nothing'}, and the real one takes "
+                            f"{', '.join(others) or 'nothing'}")
+        self.signature = signature.replace(parameters=parameters)
 
 
-def mock_tool(name: Union[str, Callable, None] = None, changes: Iterable[str] = ()) -> Any:
-    """Turn a function into a mock tool. `changes` lists the parts of the state it may change.
+def mock_tool(name: Union[str, Callable, None] = None, changes: Iterable[str] = (), like: Optional[Callable] = None) -> Any:
+    """Turn a function into a mock tool.
 
-    A tool that changes nothing can use `@mock_tool` without brackets.
+    changes: the parts of the state it may change. A tool that changes nothing can use `@mock_tool` without brackets.
+    like: the real tool. The mock takes over its name, arguments and description, and has to have the same arguments.
     """
     if callable(name):
         return MockTool(name, name.__name__, ())
-    return lambda function: MockTool(function, name or function.__name__, changes)
+    if like and not hasattr(like, "__name__"):
+        raise TypeError(f"like needs the plain function, and not a {type(like).__name__}. For a tool made with LangChain's "
+                        "@tool, that is my_tool.func")
+    return lambda function: MockTool(function, name or (like or function).__name__, changes, like)
+
+
+def signature_of(function: Callable) -> inspect.Signature:
+    try:
+        return inspect.signature(function, eval_str=True)
+    except NameError:       # a type that is only imported for a type checker
+        return inspect.signature(function)
 
 
 class Tools(dict):
@@ -222,16 +249,20 @@ class Environment:
     def _apply(self, tool: MockTool, bound: inspect.BoundArguments, step: Step) -> Any:
         """Run the mock on a copy, so that a call that fails leaves nothing half done."""
         state = copy.deepcopy(self._state)
+        given = inspect.BoundArguments(bound.signature, dict(bound.arguments))
+        given.apply_defaults()      # those of the real tool, which the mock may not repeat
         try:
-            output = plain(tool.function(state, *copy.deepcopy(bound.args), **copy.deepcopy(bound.kwargs)))
+            output = plain(tool.function(state, *copy.deepcopy(given.args), **copy.deepcopy(given.kwargs)))
             state = plain(state)
         except ToolError:
             raise
         except Exception as error:
+            at = traceback.extract_tb(error.__traceback__)[-1]
+            where = f"{Path(at.filename).name}, line {at.lineno}"
             if isinstance(error, KeyError) and error.args and error.args[0] not in self._state:
-                raise self._break(f"mock tool {tool.name} could not find {error.args[0]!r}. If that is a part of the "
-                                  "data, the setup of the case has to include it") from error
-            raise self._break(f"mock tool {tool.name} broke: {type(error).__name__}: {error}") from error
+                raise self._break(f"mock tool {tool.name} could not find {error.args[0]!r} ({where}). If that is a part "
+                                  "of the data, the setup of the case has to include it") from error
+            raise self._break(f"mock tool {tool.name} broke ({where}): {describe(error)}") from error
         changed = {part: diff(self._state.get(part), state.get(part))
                    for part in {**self._state, **state} if self._state.get(part) != state.get(part)}
         surprise = sorted(set(changed) - set(tool.changes))
@@ -269,6 +300,10 @@ class Environment:
             problems(case.expected.get("changed", {}), self._state, self._state)
         except ValueError as error:
             raise CaseError(str(error)) from None
+
+
+def describe(error: BaseException) -> str:
+    return f"{type(error).__name__}: {error}".rstrip(": ")
 
 
 def plain(value: Any, default: Optional[Callable] = None) -> Any:

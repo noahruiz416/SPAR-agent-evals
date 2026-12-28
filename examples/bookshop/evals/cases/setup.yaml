@@ -1,0 +1,9 @@
+# What every case in this folder starts with. A case can replace a part of it with a `setup` of its own.
+now: 2026-12-28 09:00
+orders:
+  - {order: B7, title: The Quiet Harbor, status: open, arrives: January 5}
+  - {order: B9, title: Salt and Cedar, status: open, arrives: January 8}
+  - {order: B4, title: Night Trains, status: shipped, arrives: December 30}
+books:
+  - {title: The Quiet Harbor, price: 14, review: "Slow, and lovely."}
+  - {title: Night Trains, price: 11, review: A bit too short.}

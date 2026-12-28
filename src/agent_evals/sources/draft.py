@@ -8,22 +8,22 @@ from typing import Any
 import yaml
 
 from ..core.run_record import Run
-from .base import start_of
+from .base import is_public_id, start_of
 
 NOTES = """\
-# A draft from the trace {id}. To finish it:
+# A draft from {id}. To finish it:
 #   1. Read all of it, and take out anything private. The automatic rules miss things such as names.
 #   2. Write what should have happened under `expected`, which is empty on purpose. For example:
 #        expected:
-#          answer: {{contains: "4200"}}
-#          path: [{{call: read_sales}}]
+#          answer: {{contains: "what a good reply says"}}
+#          path: [{{call: {tool}}}]
 #   3. Give it a name that says what is tested, and tags if you use them.
 #   4. Check it with `agent-evals validate`, then move it to `evals/cases/`.
 """
 REPLAY = """\
 #
-# `replay` has what the tools returned in the trace. A call with the same input gets the same output again, unless a
-# mock tool that changes data has that name.
+# `replay` has what the tools returned in the trace. A call with the same input gets the same output again. A mock tool
+# that changes data runs instead, so add the data that it needs to the setup.
 """
 
 
@@ -34,7 +34,9 @@ def draft(run: Run) -> str:
     """
     setup: dict[str, Any] = {}
     started = start_of(run)
-    notes = NOTES.format(id=" ".join(run.id.split()))
+    calls = run.tool_calls()
+    id = "" if is_public_id(run.id) else " ".join(run.id.split())
+    notes = NOTES.format(id=f"the trace {id}" if id else "a trace", tool=calls[0].name if calls else "name_of_a_tool")
     if started:
         setup["now"] = started.strftime("%Y-%m-%d %H:%M")
     else:
@@ -55,6 +57,6 @@ def draft(run: Run) -> str:
     notes += "#\n# What the agent replied, which is not always right:\n"
     for turn in (t for c in run.conversations for t in c.turns):
         notes += f"#   {' '.join(str(turn.output or turn.error or 'nothing').split())}\n"
-    case = {"name": "draft_" + (re.sub(r"\W+", "_", run.id).strip("_").lower() or "case"), "source": "trace",
+    case = {"name": "draft_" + (re.sub(r"\W+", "_", id).strip("_").lower() or "case"), "source": "trace",
             "setup": setup, "input": [[t.input for t in c.turns] for c in run.conversations], "expected": None}
     return notes + "\n" + yaml.safe_dump(case, sort_keys=False, allow_unicode=True, width=100)

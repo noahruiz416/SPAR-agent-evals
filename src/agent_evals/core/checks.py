@@ -123,6 +123,10 @@ def cause(run: Run, problem: changes.Problem) -> Optional[str]:
     """The call that made the change. The last one counts, since an earlier one may have been undone."""
     for step in reversed(run.tool_calls()):
         change = step.extra.get("changed", {}).get(problem.part)
+        for key in problem.keys:        # go down to the entry, since one call can change another one in the same part
+            old, new = ((change or {}).get(k) for k in ("before", "after"))
+            old, new = (v.get(key) if isinstance(v, dict) else None for v in (old, new))
+            change = changes.diff(old, new) if old != new else None
         if change and (problem.item is None
                        or problem.item in change.get("added", []) + change.get("removed", [])):
             return step.id

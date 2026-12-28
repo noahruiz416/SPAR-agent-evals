@@ -167,3 +167,73 @@ def test_a_tool_that_changes_nothing_needs_no_brackets():
         """Read a day."""
 
     assert (read.name, read.changes, read.description) == ("read", (), "Read a day.")
+
+
+class Shop:
+    def cancel(self, order: str, reason: str = "none") -> str:
+        """Cancel an order for good."""
+
+
+def test_a_mock_can_take_over_what_the_agent_sees_of_the_real_tool():
+    @mock_tool(like=Shop.cancel)
+    def fake(state, order, reason):
+        return reason
+
+    assert (fake.name, fake.description) == ("cancel", "Cancel an order for good.")
+    assert str(fake.signature) == "(order: str, reason: str = 'none') -> str"
+    assert mock_tool("shop.cancel", like=Shop().cancel)(lambda state, order, reason: 1).name == "shop.cancel"
+
+
+def test_a_mock_that_no_longer_fits_the_real_tool_is_a_mistake():
+    with pytest.raises(TypeError, match="mock tool cancel takes order, and the real one takes order, reason"):
+        mock_tool(like=Shop.cancel)(lambda state, order: 1)
+
+
+def test_a_mock_gets_the_defaults_of_the_real_tool():
+    def search(title: str, limit: int = 10):
+        """Find books."""
+
+    env = Environment(case(), [mock_tool(like=search)(lambda state, title, limit: limit),
+                               mock_tool("short", like=search)(lambda state, title, limit=3: limit)])
+    env._start_conversation()
+    env._start_turn("hello")
+    assert env.tools["search"]("x") == env.tools["short"]("x") == 10
+    assert env._conversations[0].turns[0].steps[0].input == {"title": "x"}      # what the agent sent
+
+
+def test_what_like_accepts():
+    def bare(order): ...
+
+    def typed(order: "OnlyForTypeCheckers"): ...  # noqa: F821
+
+    @mock_tool(like=bare)
+    def described(state, order):
+        """What the mock says."""
+
+    assert described.description == "What the mock says."
+    assert mock_tool(like=typed)(lambda state, order: 1).name == "typed"
+    with pytest.raises(TypeError, match="my_tool.func"):
+        mock_tool(like=object())
+
+
+def test_a_broken_mock_says_where():
+    def broken(state):
+        raise StopIteration
+
+    env = world(tools=[])
+    env._tools["broken"] = mock_tool(broken)
+    with pytest.raises(KitError, match=r"broken broke \(test_environment.py, line \d+\): StopIteration$"):
+        env.tools["broken"]()
+
+
+def test_the_defaults_of_the_real_tool_are_not_shared_between_calls():
+    def real(tags=[]): ...  # noqa: B006
+
+    @mock_tool(like=real)
+    def mock(state, tags):
+        tags.append("a")
+        return tags
+
+    env = world(tools=[])
+    env._tools["mock"] = mock
+    assert env.tools["mock"]() == env.tools["mock"]() == ["a"] and real.__defaults__ == ([],)

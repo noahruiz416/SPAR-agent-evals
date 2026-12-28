@@ -42,7 +42,7 @@ class FileSource(Source):
                     if spans.is_span(record):
                         found.append(record)
                     elif "conversations" in record:
-                        yield Run.from_json(json.dumps(record))
+                        yield Run.from_dict(record)
                     else:
                         record["session_id"]
                         turns.append(record)

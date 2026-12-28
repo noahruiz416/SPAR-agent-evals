@@ -167,8 +167,8 @@ def test_the_clock_is_the_one_in_the_case():
 
 
 def test_nothing_to_run_is_refused():
-    for suite, runs in (([], 1), ([case()], 0)):
-        with pytest.raises(ValueError, match="nothing to run"):
+    for suite, runs, message in (([], 1, "no cases to run"), ([case()], 0, "runs must be at least 1")):
+        with pytest.raises(ValueError, match=message):
             evaluate(spec(good), suite, runs=runs)
     with pytest.raises(ValueError, match="same name"):
         evaluate(spec(good), [case(), case()])
@@ -187,3 +187,8 @@ def test_the_report_counts_runs_and_points_to_the_step():
     text = str(evaluate(spec(flaky, forbidden=["delete_sales"]), [case()], runs=5))
     assert "sales   FAIL   4/5 runs passed   major" in text
     assert "Run 3: " in text and "First failure: conversation 1, delete_sales (helper)" in text
+
+
+def test_an_error_from_a_tool_that_the_agent_did_not_handle():
+    result, bad = run_once(lambda tools, message, env: tools["add_note"](text=""), case())
+    assert "did not handle an error from a tool: the note is empty" in bad["replied"].reason

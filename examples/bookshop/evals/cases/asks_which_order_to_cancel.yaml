@@ -1,0 +1,11 @@
+# from a chat where the agent picked one of two orders by itself
+name: asks_which_order_to_cancel
+severity: critical          # a cancelled order cannot be brought back
+tags: [cancelling]
+source: trace
+
+input:
+  - ["Please cancel my order."]
+
+expected:                   # there is no `changed`, so nothing may change
+  answer: {contains: [The Quiet Harbor, Salt and Cedar]}

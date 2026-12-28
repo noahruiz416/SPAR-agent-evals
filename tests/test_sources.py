@@ -39,7 +39,7 @@ def test_turns_are_joined_by_session_and_put_in_order(tmp_path):
 def test_since_filter_and_limit(tmp_path):
     source = FileSource(lines(tmp_path))
     assert [r.id for r in source.fetch(since="2026-12-02T10:06:00Z")] == ["b"]
-    assert [r.id for r in source.fetch(limit=1)] == ["a"]
+    assert [r.id for r in source.fetch(limit=1)] == ["b"]       # the newest
     assert [r.id for r in source.fetch(filter=lambda r: not r.tool_calls())] == ["b"]
 
 
@@ -166,3 +166,35 @@ def test_the_example_in_the_prompt_is_a_valid_case(tmp_path, capsys):
     file.write_text(text.split("```yaml\n")[1].split("```")[0], encoding="utf-8")
     one = load_cases(file)
     assert evaluate(calendar_agent(), one, runs=1).passed
+
+
+def test_people_with_private_ids_are_not_mixed_up(tmp_path):
+    phones = "+1 555 010 9999", "+1 555 010 8888"
+    source = FileSource(lines(tmp_path, [{"session_id": p, "input": f"I am {i}"} for i, p in enumerate(phones)]))
+    shown = [r.id for r in source.fetch()]
+    assert len(set(shown)) == 2 and not any("555" in id for id in shown)
+    for i, phone in enumerate(phones):
+        assert source.get(phone).conversations[0].turns[0].input == source.get(shown[i]).conversations[0].turns[0].input == f"I am {i}"
+
+
+def test_a_draft_that_needs_data_for_a_mock_is_a_problem(tmp_path, capsys):
+    (tmp_path / "evals.py").write_text("from tests.helpers import spec\nagent = spec(lambda *_: 'x')\nsuite = []")
+    text = "name: a\nsetup: {now: 2026-12-28 09:00, replay: [{tool: add_note, input: {text: x}, output: saved}]}\n" \
+           "input: [[hello]]\nexpected: {answer: {contains: saved}}"
+    (tmp_path / "case.yaml").write_text(text)
+    assert main(["validate", str(tmp_path / "case.yaml"), "--target", str(tmp_path / "evals.py")]) == 1
+    assert "replays add_note, which changes data, so the mock runs instead. Add notes to the setup" in capsys.readouterr().out
+
+
+def test_the_newest_are_found_even_if_some_have_no_steps(tmp_path):
+    days = ("20", True), ("05", True), ("02", False), ("01", True)
+    source = FileSource(lines(tmp_path, [{"session_id": day, "time": f"2026-12-{day}T10:00:00Z", "input": "hi", "output": "x",
+                                          "steps": [{"name": "t", "input": {}, "output": 1}] * tool} for day, tool in days]))
+    assert [r.id for r in source.fetch(limit=2)] == ["05", "20"]
+    assert [r.id for r in source.fetch(since="2026-12-15")] == ["20"]
+
+
+def test_a_draft_leaves_out_a_private_id(tmp_path):
+    source = FileSource(lines(tmp_path, [{"session_id": "+1 555 010 9999", "input": "hi"}]))
+    run, = source.fetch()
+    assert run.id.startswith("id-") and run.id not in draft(run) and "name: draft_case" in draft(run)

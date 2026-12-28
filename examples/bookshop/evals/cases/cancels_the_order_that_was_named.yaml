@@ -1,0 +1,9 @@
+name: cancels_the_order_that_was_named
+tags: [cancelling]
+
+input:
+  - ["Please cancel my order of Salt and Cedar."]
+
+expected:
+  changed:
+    orders: [{order: B9, status: cancelled}]        # B7 is not listed, so it has to stay as it is

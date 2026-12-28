@@ -13,6 +13,8 @@ from langchain.messages import ToolMessage
 from agent_evals import AgentSpec, ToolError, load_cases, mock_tool
 
 MODEL = "provider:model-name"       # change this, for example to "openai:..." or "anthropic:..."
+if MODEL == "provider:model-name":
+    raise ValueError("set MODEL in this file first")
 
 
 # 1. A mock of each tool, so that a test never reaches the real service. It has the name and arguments of the real

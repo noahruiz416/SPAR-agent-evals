@@ -12,6 +12,8 @@ from google.genai import types
 from agent_evals import AgentSpec, ToolError, load_cases, mock_tool
 
 MODEL = "model-name"        # change this, for example to a Gemini model
+if MODEL == "model-name":
+    raise ValueError("set MODEL in this file first")
 
 
 # 1. A mock of each tool, so that a test never reaches the real service. It has the name and arguments of the real

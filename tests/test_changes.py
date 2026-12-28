@@ -21,7 +21,7 @@ def reasons(expected, before, after):
     ([MOVED], 1),                                               # another meeting is gone
     ([MOVED, REVIEW, {"who": "Ana", "when": "Fri 10:00"}], 1),  # an extra meeting
     ([MOVED, MOVED, REVIEW], 1),                                # moved twice
-    ([MOVED, {"who": "Review", "when": "Fri 14:00"}], 2),       # the other one moved as well
+    ([MOVED, {"who": "Review", "when": "Fri 14:00"}], 1),       # the other one moved as well
     ([{**MOVED, "room": "B"}, REVIEW], 1),                      # a field the case did not mention
     ([], 2),
 ])
@@ -98,3 +98,34 @@ def test_text():
     assert missing_text({"contains": "3pm"}, "See you at 13pm") == ["3pm"]
     assert not missing_text({"contains_any": ["3pm", "3:00 pm"]}, "at 3:00\npm")
     assert missing_text({"contains_any": ["3pm", "15:00"]}, "at 9am") == ["3pm or 15:00"]
+
+
+def test_an_item_that_changed_is_not_called_added_and_removed():
+    open_, cancelled = {"order": "B7", "status": "open"}, {"order": "B7", "status": "cancelled"}
+    changed = "x: {order: B7} status changed from open to cancelled, which the case does not list"
+    assert [p.reason for p in problems({}, {"x": [open_]}, {"x": [cancelled]})] == [changed]
+    assert reasons([], [open_], [cancelled]) == [changed]
+    assert len(problems({}, {"x": [open_, open_]}, {"x": [cancelled]})) == 3     # it cannot tell which one it was
+
+
+def test_text_and_numbers_that_look_the_same_are_told_apart():
+    for expected in ([{"id": 2, "status": "closed"}],), ([{"id": "2", "status": "closed"}],):
+        item = expected[0][0]
+        other = str(item["id"]) if isinstance(item["id"], int) else int(item["id"])
+        reason, = reasons(expected[0], [], [{"id": other, "status": "closed"}])
+        assert '"id": "2"' in reason and '"id": 2' in reason and "quotes" in reason
+
+
+@pytest.mark.parametrize("phrase, text, found", [
+    ("200", "Sales were 4,200.", False), ("200", "It is $200.", True), ("200", "It is $200.00.", True),
+    ("200", "It is 200.75", False), ("200", "from 200, or more", True), ("4,200", "Sales were 4,200.", True),
+    ("5", "It is 3.5", False), ("2", "Rows 1,2,3", True), ("3pm", "at 13pm", False), ("4", "4,200", False),
+    ("2027", "It arrives on 05.01.2027.", True), ("200", "sizes 100, 200, 300", True), ("1", "see 1.2.3", True),
+    ("200", "4,200 or 200", True), ("order 200", "order 200.75", False), ("$200", "$200.5", False), ("0.5", "10.5", False)])
+def test_a_number_is_not_found_inside_another(phrase, text, found):
+    assert (missing_text({"contains": phrase}, text) == []) == found
+
+
+def test_a_field_that_was_added_or_removed():
+    assert "note was added as x" in problems({}, {"x": [{"id": 1}]}, {"x": [{"id": 1, "note": "x"}]})[0].reason
+    assert "note was removed, and was x" in problems({}, {"x": [{"id": 1, "note": "x"}]}, {"x": [{"id": 1}]})[0].reason

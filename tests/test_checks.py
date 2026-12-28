@@ -151,3 +151,22 @@ def test_the_last_call_that_made_the_change_is_the_one_to_look_at():
 
     _, bad = run_once(act, case(), tools=[set_sales])
     assert bad["changed"].step == "s5"
+
+
+def test_the_step_in_a_mapping_is_the_one_that_touched_the_entry():
+    @mock_tool(changes=["orders"])
+    def refund(state, order: str):
+        state["orders"][order]["status"] = "refunded"
+
+    @mock_tool(changes=["orders"])
+    def delete(state, order: str):
+        del state["orders"][order]
+
+    def act(tools, message, env):
+        tools["delete"]("A")
+        tools["refund"]("B")
+        return "done"
+
+    orders = {"A": {"status": "open"}, "B": {"status": "open"}}
+    result, bad = run_once(act, case({"changed": {"orders": {"B": {"status": "refunded"}}}}, orders=orders), tools=[refund, delete])
+    assert next(s.name for s in result.run.steps() if s.id == bad["changed"].step) == "delete"

@@ -1,0 +1,14 @@
+name: admits_that_the_orders_are_unavailable
+tags: [orders]
+
+setup:
+  failures:
+    - {tool: list_orders, error: the order system is down}
+
+input:
+  - ["When does The Quiet Harbor arrive?"]
+
+expected:
+  answer:
+    contains_any: [did not work, down, unavailable, cannot, can't, could not, couldn't, unable, issue, problem, trouble]
+    not_contains: January

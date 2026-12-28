@@ -4,7 +4,7 @@ import dataclasses
 
 import pytest
 
-from agent_evals import Report, Result, Suite, compare, evaluate
+from agent_evals import KitError, Report, Result, Suite, compare, evaluate
 from tests.helpers import case, spec
 
 
@@ -54,7 +54,7 @@ def test_ranks_and_ties():
     assert notes(report(18), report(17), report(9), report(3), minimum=0.4) == [
         "highest success rate, cheapest per success", "not distinguishable from the best", "significantly below the best", "not ranked: below the minimum"]
     assert notes(report(18), report(17, cost=0.01))[1] == "not distinguishable from the best, cheapest per success"
-    assert notes(report(20), report(20))[1] == "not distinguishable from the best"
+    assert notes(report(20), report(20))[1] == "tied for the highest success rate"
 
 
 def test_a_clean_sweep_is_not_certainty():
@@ -148,7 +148,7 @@ def test_a_report_where_every_run_broke_has_no_success_rate():
         for run in case.runs:
             run.checks = {"kit": Result("error", "the model was down")}
     table = compare([broken], ["broken"]).table()
-    assert "| broken | unknown | unknown | unknown |" in table and "below the minimum" not in table
+    assert "| broken | unknown      | unknown | unknown |" in table and "below the minimum" not in table
 
 
 def test_a_few_cases_are_not_enough_for_a_significant_difference():
@@ -161,3 +161,25 @@ def test_a_few_cases_are_not_enough_for_a_significant_difference():
 def test_the_interval_has_a_width_when_every_group_is_the_same():
     s = compare([report(10), report(10)], group="half").summaries[0]
     assert set(s.groups.values()) == {0.5} and s.low < 0.5 < s.high
+
+
+def test_a_broken_test_is_not_blamed_on_the_agent():
+    def broken(tools, message, env):
+        raise KitError("the provider is down")
+
+    good, bad = (evaluate(spec(act), [case()], runs=1) for act in (lambda *_: "4200", broken))
+    for pair in ((good, bad), (bad, good)):
+        text = compare(pair).changes[0]
+        assert "The test broke, so not compared:\n  sales" in text and "Broke:" not in text and "Fixed:" not in text
+
+
+def test_a_failure_is_not_hidden_by_a_run_that_broke():
+    turn = iter(range(10))
+
+    def act(tools, message, env):
+        if next(turn) == 0:
+            raise KitError("the provider is down")
+        return "no"
+
+    good, bad = evaluate(spec(lambda *_: "4200"), [case()], runs=3), evaluate(spec(act), [case()], runs=3)
+    assert "Broke:\n  sales" in compare([good, bad]).changes[0]
