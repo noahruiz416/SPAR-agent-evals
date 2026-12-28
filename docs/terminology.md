@@ -11,6 +11,9 @@ These terms mean the same in the code, the docs and the error messages.
 | Trajectory | The ordered steps of a run: tool calls, model calls and handoffs. `path` has the assertions about its tool calls |
 | Grounded value | A number or time in a reply or a tool argument that also appears in what the user, a tool or the clock of the case gave the agent |
 | Failure and error | A failure is wrong behavior of the agent. An error is a problem in the test itself, and says nothing about the agent |
-| Release gate | The rule that turns the results into a decision: critical cases pass every run, and major ones a set share |
+| Pass | A run passes if every check did. A case passes if every run did, and the report shows how many |
+| Severity | How bad a failure would be: critical, major or minor. The report shows the worst first |
+| Source | A place that has traces, such as a Phoenix project or a file |
+| Replay | The outputs that the tools gave in a trace, used again in a case |
 | `pass^k` | The probability that all k runs of a case pass. `compare` estimates it by the share of cases where they did |
 | 95% CI | A bootstrap confidence interval of the success rate, which resamples whole cases. The [design notes](design.md#statistics) have the details |

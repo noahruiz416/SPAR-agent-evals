@@ -1,60 +1,134 @@
 # Using Traces
 
-A trace is a record of what an agent did, for example in production. The kit reads traces from `.json` and `.jsonl` files or a folder of them, since every logging tool can export to a file.
+A trace is a record of what your agent did with a real user. Cases tell you if the agent does well in situations you thought of, and traces show you the ones you did not think of. The loop looks like this:
+
+1. List recent conversations with `agent-evals traces`.
+2. Read them, and write down what went wrong in your own words.
+3. Group those notes. Start with the mistake that happens most, or does the most harm.
+4. Turn one example of it into a case with `agent-evals draft`.
+5. Fix the agent until the case passes. The case stays, so you will notice if the mistake comes back.
+
+## Phoenix
+
+```bash
+pip install arize-phoenix-client
+export PHOENIX_COLLECTOR_ENDPOINT=http://localhost:6006      # this is also the default
+export PHOENIX_API_KEY=...                                  # only if your Phoenix needs one
+
+agent-evals traces phoenix:my-project
+```
+
+`my-project` is the name of the project in Phoenix. `--since 2026-12-01` and `--limit 50` pick the conversations. The kit only reads from Phoenix. It needs server version 14.9 or later.
+
+This works for every framework with an [OpenInference](https://github.com/Arize-ai/openinference) instrumentation, and is tested with the ones for LangChain and Google ADK. If your agent does not send traces yet, this is all it takes for LangChain:
+
+```bash
+pip install arize-phoenix-otel openinference-instrumentation-langchain
+```
 
 ```python
-from agent_evals import checks, score
-from agent_evals.sources import FileSource
+from openinference.instrumentation import using_session
+from openinference.instrumentation.langchain import LangChainInstrumentor
+from phoenix.otel import register
 
-runs = FileSource("traces/").fetch(since="2026-12-01", limit=100)
-for result in score(runs, [checks.forbidden_tools(["delete_event"]), checks.ungrounded_values]):
-    if result.status == "fail":
-        print(result.run.id, result.first_problem())
+LangChainInstrumentor().instrument(tracer_provider=register(project_name="my-project"))
+
+with using_session("the ID of the conversation"):
+    graph.invoke(...)
 ```
 
-## The Format
+Each trace is one message and what the agent did to answer it. Traces with the same session ID are joined into one conversation. Without session IDs, every message is a conversation of its own.
 
-Each line of a `.jsonl` file is one turn. Turns with the same `session_id` are joined and sorted by `time`.
+## Other Tools
+
+Export the traces to a `.json` or `.jsonl` file, and use the path of the file or a folder:
+
+```bash
+agent-evals traces traces/export.jsonl
+```
+
+The kit knows two formats. One is OpenInference spans, as `client.spans.get_spans(...)` returns them. The other is a simple one with a line for each message, which is easy to write from any log:
 
 ```json
-{"session_id": "42", "time": "2026-12-02T10:00:00Z", "input": "What were the Q3 sales?", "output": "They were 4200.", "versions": {"model": "example-model"}, "steps": [{"agent": "helper", "type": "tool_call", "name": "read_sales", "input": {"quarter": "Q3"}, "output": 4200}]}
+{"session_id": "42", "time": "2026-12-02T10:00:00Z", "input": "What were the Q3 sales?", "output": "They were 4200.", "versions": {"model": "example-model"}, "steps": [{"type": "tool_call", "name": "read_sales", "input": {"quarter": "Q3"}, "output": 4200}]}
 ```
 
-A step can also have an `error`, `started_at`, `ended_at`, and a `type` of `model_call` or `handoff`. A model call can have `tokens_in`, `tokens_out` and `cost`. Runs and reports that the kit saved can be read as well.
+Only `session_id` and `input` are required. A step can also have an `agent`, an `error`, `started_at`, `ended_at`, and a `type` of `model_call` or `handoff`. A model call can have `tokens_in`, `tokens_out` and `cost`. What is not in the log is listed as missing, and a check that needs it gives no verdict.
 
-If your logs look different, pass a function that turns one record into this format, or into `None` to leave it out: `FileSource("logs/", convert=my_function)`.
+In Python, a function can turn your records into this format, or into `None` to leave one out:
 
-## What an Agent Should Log
+```python
+from agent_evals.sources import FileSource
 
-- The session ID and the time of each turn
-- What the user said and what the agent replied
-- The name of the agent for each step, if there is more than one
-- The input and output of every tool call
-- Errors, as the agent saw them
-- The versions of the model, the prompt and the tools
-- Tokens and cost of each model call
-- Feedback from the user, if there is any
+runs = FileSource("logs/", convert=lambda r: {"session_id": r["chat"], "input": r["question"], "output": r["answer"]}).fetch()
+```
 
-If something is not in the log, it is listed in the `missing` field of the run. A check that needs it returns n/a and never passes.
+To read from another service directly, make a subclass of `Source` with a `_runs` method. [`phoenix.py`](../src/agent_evals/sources/phoenix.py) is an example.
+
+## What the Checks Can See
+
+`agent-evals traces` marks a conversation with `?` if one of these is true:
+
+| Check | What it means |
+| --- | --- |
+| `replied` | A message got no reply, for example because the agent crashed |
+| `tools_worked` | A tool call failed. See how the agent went on from there |
+| `ungrounded_values` | The reply has a number or time that no tool and no user mentioned. It can be made up, or worked out |
+| `forbidden_tool`, `max_steps` | With `--target evals/evals.py`, the limits from your `AgentSpec` |
+
+These are hints about where to look. Nobody wrote down the right answer for a live conversation, so a mark is not always a mistake, and a conversation without one can still be wrong. An agent that says "done" without doing anything has no mark. Read some of those as well.
+
+To run checks of your own, use Python. A check gets `None` in place of the case:
+
+```python
+from agent_evals import Result, score
+from agent_evals.sources import PhoenixSource
+
+def refund_was_small(case, run):
+    big = [s for s in run.tool_calls("refund") if s.input["amount"] > 100]
+    return Result("fail", "a refund over $100", big[0].id) if big else Result("pass")
+
+for result in score(PhoenixSource("my-project").fetch(since="2026-12-01"), [refund_was_small]):
+    if result.status == "fail":
+        print(result.run.id, result.first_problem()[1].reason)
+```
+
+## From a Trace to a Case
+
+```bash
+agent-evals draft phoenix:my-project --id 42 --out evals/drafts/q3_sales.yaml
+```
+
+The draft has the setup and the input. A comment shows what the agent replied, and `expected` is empty, because a person has to say what should have happened. After that:
+
+1. Fill in [`expected`](writing-cases.md#answer), and take out what is private.
+2. Check it with `agent-evals validate evals/drafts --target evals/evals.py`.
+3. Move it to `evals/cases/`. `agent-evals run` does not read `evals/drafts/`.
+
+The setup has a `replay`, which makes each tool return what it returned in the trace. This has two limits:
+
+- If the agent now makes a call that is not in the trace, there is no answer to replay. The mock tool with that name is used, and if there is none, the run is an error.
+- A mock tool with `changes` is always used instead of the replay, since the change has to happen. Add the data it needs to the setup.
+
+For a case that you want to keep for long, replace the replay with data for your mock tools. It is easier to read, and still works if the agent takes another route.
 
 ## Private Data
 
-Traces are cleaned when they are read, before anything is saved. The basic rules replace email addresses, phone numbers, card numbers, social security numbers, API keys, and values under names such as `password`. The same value gets the same placeholder, so the run still makes sense. Add your own rules like this:
+Traces are cleaned when they are read, before anything is shown or saved. The basic rules replace email addresses, phone numbers, card numbers, social security numbers, API keys, and values under names such as `password`. The same value gets the same placeholder, so the conversation still makes sense. Add your own rules like this:
 
 ```python
-from agent_evals.sources import redactor
+from agent_evals.sources import FileSource, redactor
 
 FileSource("traces/", redact=redactor({"customer": r"CUST-\d+"}))
 ```
 
-These rules miss things, such as the names of people. Because of this, a person has to read a trace before it becomes a shared case. Traces and reports stay on your machine, and the kit never sends them anywhere.
+These rules miss things, such as the names of people. Because of this, a person has to read a trace before it becomes a shared case. The kit never sends traces or reports anywhere.
 
-## Turn a Failure Into a Case
+## What an Agent Should Log
 
-```bash
-agent-evals draft traces/log.jsonl --id 42 --out evals/drafts/q3_sales.yaml
-```
-
-The draft has the setup and the input, and `expected` is empty because a person has to write what should have happened. After that, `agent-evals validate` checks it. Keep drafts out of `evals/cases/`, because everything in that folder is run.
-
-The case has a `replay`, which makes the tools return what they returned in the trace. A mock tool that changes data is used instead of the replay. If the agent makes a call that the trace does not have and there is no mock version of that tool, the run is reported as an error, so add a mock tool or the missing call.
+- The session ID and the time of each message
+- What the user said and what the agent replied
+- The input and output of every tool call, and errors as the agent saw them
+- The versions of the model, the prompt and the tools
+- Tokens and cost of each model call
+- Feedback from the user, if there is any

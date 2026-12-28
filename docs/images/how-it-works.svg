@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 540" role="img" aria-labelledby="t d">
   <title id="t">How agent-evals works</title>
-  <desc id="d">You write the input, the mock tools, the setup and what is expected. In each run, your agent uses its real model and prompts, and calls mock tools that read and change a state in memory. Code then checks the reply, the tool calls and the changes against what is expected. The release gate says that the agent can be released, or that it is blocked and where it went wrong. The real services behind the tools are not touched.</desc>
+  <desc id="d">You write the input, the mock tools, the setup and what is expected. In each run, your agent uses its real model and prompts, and calls mock tools that read and change a state in memory. Code then checks the reply, the tool calls and the changes against what is expected. The report shows how many runs passed, and what went wrong in the others. The real services behind the tools are not touched.</desc>
   <style>
     svg { --bg: #ffffff; --box: #f6f8fa; --line: #afb8c1; --text: #1f2328; --soft: #59636e;
           --teal: #0f766e; --violet: #6d28d9; --red: #b42318; }
@@ -88,13 +88,13 @@
   <path class="flow" d="M548 348 H638" marker-end="url(#soft)"/>
   <path class="flow" d="M208 456 H702 a10 10 0 0 0 10 -10 V414" marker-end="url(#soft)"/>
 
-  <!-- Release gate -->
-  <text class="title mid" x="925" y="54">Release gate</text>
+  <!-- Report -->
+  <text class="title mid" x="925" y="54">Report</text>
   <rect class="box teal" x="850" y="146" width="150" height="80" rx="10"/>
-  <text class="title mid t-teal" x="925" y="181">Can release</text>
-  <text class="mid" x="925" y="204">exit code 0</text>
+  <text class="title mid t-teal" x="925" y="181">Passed</text>
+  <text class="mid" x="925" y="204">5 of 5 runs</text>
   <rect class="box red" x="850" y="254" width="150" height="80" rx="10"/>
-  <text class="title mid t-red" x="925" y="289">Blocked</text>
+  <text class="title mid t-red" x="925" y="289">Failed</text>
   <text class="mid" x="925" y="312">where it went wrong</text>
   <path class="flow teal" d="M802 186 H848" marker-end="url(#teal)"/>
   <path class="flow red" d="M802 294 H848" marker-end="url(#red)"/>

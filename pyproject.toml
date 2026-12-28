@@ -1,7 +1,7 @@
 [project]
 name = "agent-evals"
 dynamic = ["version"]
-description = "Test how an AI agent behaves before you release it"
+description = "Test how an AI agent behaves, with your own tools and data"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -18,7 +18,9 @@ classifiers = [
 dependencies = ["PyYAML>=6"]
 
 [project.optional-dependencies]
+phoenix = ["arize-phoenix-client>=3"]
 test = ["pytest"]
+integrations = ["arize-phoenix-client>=3", "google-adk>=1.8", "langchain>=1"]
 
 [project.scripts]
 agent-evals = "agent_evals.cli:main"
@@ -40,7 +42,7 @@ version = { attr = "agent_evals.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-agent_evals = ["py.typed", "instructions.md", "starter/*", "starter/cases/*"]
+agent_evals = ["py.typed", "prompt.md", "starter/*.py", "starter/cases/*", "starter/frameworks/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src", "."]

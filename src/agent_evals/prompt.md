@@ -1,23 +1,21 @@
 # Instructions for a Coding Agent That Writes Cases
 
-You are helping to write test cases for an agent. A person decides what goes into the bank, so your work is a draft.
+You are helping to write test cases for an agent. A person decides which cases are kept, so your work is a draft.
 
 ## Before You Write
 
 1. Read the code of the agent, its tools and its limits. This tells you what to test.
 2. Read the requirements and prompts. This tells you what is correct. The code does not, since it can be wrong.
-3. Read the cases that already exist, so that you do not repeat them.
+3. Read the cases that already exist, so that you do not repeat them. If there is a `baseline.yaml`, its cases are listed below as well.
 
 If `evals/evals.py` does not exist, run `agent-evals init`. If it still has the placeholder agent, connect the real one first, as the comments in the file explain. A mock tool is a test double that runs against the in-memory state of the case. Copy the names and arguments of the real tools, and never call a real service from it.
-
-If the baseline still needs fields, fill in `baseline.yaml` before you write other cases. It covers the basics of every behavior. The same rules apply: take the right result from the requirements, and leave a comment with a question if they do not say.
 
 ## Writing
 
 - Draft 10 to 20 cases at a time, each in its own file in `evals/drafts/`. If you got a list of requests, start with those.
 - Set up an initial state in which a wrong agent can fail. If only one time is open, an agent that ignores a preference still passes.
 - Check what changed before what was said, since an agent can say that it is done without doing it.
-- For each case, say in a comment at the top what it covers that the bank does not.
+- For each case, say in a comment at the top what it covers that the existing cases do not.
 - If the requirements do not say what should happen, leave `expected` empty and write the question in a comment. Do not guess, and do not copy what the agent does now.
 - Set `source: coding agent`.
 - Test one thing per case, and tag it with the behavior it tests. Add tags such as `memory` or `multi_turn` for where it applies.
@@ -37,7 +35,7 @@ If the baseline still needs fields, fill in `baseline.yaml` before you write oth
 ```yaml
 # covers: a moved meeting when the first choice is taken
 name: move_meeting_to_an_open_time      # says what is tested
-severity: major
+severity: major                         # optional, and so are tags and source
 tags: [execution]
 source: coding agent
 

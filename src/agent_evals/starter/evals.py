@@ -1,18 +1,17 @@
-"""The tests for your agent. Run them with `agent-evals run`.
+"""Connects your agent to agent-evals. Run the cases with `agent-evals run`.
 
-This file works as it is, with a small rule-based placeholder agent. Replace the two parts below with your own.
+It works as it is, with a small rule-based placeholder agent. Replace parts 1 and 2 with your own.
 """
 
 import re
 from pathlib import Path
 
-from agent_evals import AgentSpec, ToolError, baseline, mock_tool, load_cases
-
-FOLDER = Path(__file__).parent
+from agent_evals import AgentSpec, ToolError, load_cases, mock_tool
 
 
-# 1. A mock version of each tool. It has the name and arguments of the real one, after `state`, which is the data
-#    of the case. A tool that changes something lists it, as in @mock_tool(changes=["orders"])
+# 1. A mock of each tool, so that a test never reaches the real service. It has the name and arguments of the real
+#    one, after `state`, which is the data in the `setup` of the case. A tool that changes data says which part, as in
+#    @mock_tool(changes=["orders"]).
 @mock_tool
 def find_order(state, order: str):
     """Look up an order."""
@@ -22,7 +21,7 @@ def find_order(state, order: str):
 
 
 # 2. Your agent. This is called once per conversation, and returns a function that takes a message and returns the
-#    reply. It can be async. For most agents one line is enough:
+#    reply. It can be async. For many agents one line is enough:
 #        return MyAgent(tools=env.tools, today=env.now).ask
 def start(env):
     def ask(message):
@@ -34,5 +33,6 @@ def start(env):
     return ask
 
 
-agent = AgentSpec(start=start, tools=[find_order], forbidden=[], versions={"agent": "placeholder"})
-suite = baseline.load(FOLDER / "baseline.yaml") + load_cases(FOLDER / "cases")
+# 3. What `agent-evals run` reads.
+agent = AgentSpec(start=start, tools=[find_order], versions={"agent": "placeholder"})
+suite = load_cases(Path(__file__).parent / "cases")

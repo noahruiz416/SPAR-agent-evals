@@ -1,6 +1,7 @@
-"""The release gate: critical passes every run, major a set share, and minor is only tracked."""
+"""What a report says about its runs."""
 
 import dataclasses
+import json
 
 import pytest
 
@@ -18,44 +19,34 @@ def result(severity, *statuses, name="a"):
 P, F, E, N = "pass", "fail", "error", "n/a"
 
 
-@pytest.mark.parametrize("severity, statuses, ok", [
-    ("critical", [P] * 5, True),
-    ("critical", [P] * 4 + [F], False),
-    ("critical", [P] * 4 + [N], False),         # a run without a verdict is not a pass
-    ("major", [P] * 4 + [F], True),
-    ("major", [P] * 3 + [F] * 2, False),
-    ("major", [P] * 4 + [N], True),
-    ("major", [N] * 5, False),
-    ("minor", [F] * 5, True),
-    ("major", [P] * 4 + [E], False),            # the kit broke, so nothing is known
-    ("minor", [P] * 4 + [E], False),
-])
-def test_the_release_rule(severity, statuses, ok):
-    assert Report([result(severity, *statuses)]).can_release() == ok
+@pytest.mark.parametrize("statuses, status, passed", [
+    ([P] * 5, "pass", True), ([P] * 4 + [F], "fail", False), ([P] * 4 + [N], "n/a", False), ([P] * 4 + [E], "error", False),
+    ([F, E], "fail", False)])
+def test_a_case_passes_if_every_run_did(statuses, status, passed):
+    report = Report([result("minor", *statuses)])
+    assert report.cases[0].status == status and report.passed == passed
 
 
-def test_the_pass_rate_can_be_set():
-    one = result("major", P, F)
-    assert Report([one], major_pass_rate=0.5).can_release() and not Report([one], major_pass_rate=0.6).can_release()
-    for rate in (0, 1.5):
-        with pytest.raises(ValueError, match="major_pass_rate"):
-            evaluate(spec(lambda *_: ""), [case()], major_pass_rate=rate)
-
-
-def test_the_text_puts_what_blocks_first():
+def test_the_text_puts_the_worst_first():
     text = str(Report([result("critical", P, name="fine"), result("minor", F, name="small"),
                        result("critical", P, F, name="bad")], skipped={"left_out": "no tools"}))
-    assert text.startswith("BLOCKED\n1 of 3 cases passed every run, 1 block the release\n  execution: 1/3")
-    assert text.index("bad   FAIL") < text.index("small   FAIL") < text.index("fine   PASS") < text.index("left_out: no tools")
-    assert "critical, blocks release" in text and "minor, tracked only" in text
+    assert text.startswith("1 of 3 cases passed\n  execution: 1/3")
+    assert text.index("bad   FAIL   1/2 runs passed   critical") < text.index("small   FAIL") < text.index("fine   PASS")
+    assert text.index("fine   PASS") < text.index("left_out: no tools")
 
 
-def test_a_template_that_is_not_filled_in_blocks_until_it_is_skipped():
+def test_a_baseline_scenario_that_is_not_set_up_is_listed_and_changes_nothing():
     suite = Suite([case()], unfilled={"other": "needs lookup.ask"})
     run = lambda s: evaluate(spec(lambda *_: "4200"), s, runs=1)
-    assert not run(suite).can_release() and "other: needs lookup.ask" in str(run(suite))
-    assert run(suite.skip("other", reason="no lookups")).can_release()
+    assert run(suite).passed and "other: needs lookup.ask" in str(run(suite))
+    assert "needs lookup.ask" not in str(run(suite.skip("other", reason="no lookups")))
     assert set(suite.unfilled) == {"other"}     # skipping gives a copy
+
+
+def test_a_report_from_an_older_version_can_be_read():
+    report = Report([result("major", P)])
+    old = json.loads(report.to_json()) | {"major_pass_rate": 0.8}
+    assert Report.from_json(json.dumps(old)) == report
 
 
 def test_skipping_takes_a_reason_and_a_real_name():

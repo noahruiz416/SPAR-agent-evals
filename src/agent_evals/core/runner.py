@@ -60,19 +60,16 @@ class AgentSpec:
 
 
 def evaluate(agent: AgentSpec, suite: Union[Suite, Iterable[Case]], runs: int = 5, timeout: float = 300,
-             checks: Iterable[Check] = (), major_pass_rate: float = 0.8, max_cost: Optional[float] = None,
+             checks: Iterable[Check] = (), max_cost: Optional[float] = None,
              parallel: int = 1, on_run: Callable[[Case, RunResult], None] = lambda case, result: None) -> Report:
     """Run every case several times, and return a report.
 
     timeout: seconds per run.
     checks: functions that are added to every case.
-    major_pass_rate: the share of runs that a major case has to pass. Critical ones have to pass every run.
     max_cost: stop after about this many dollars. Runs that already started are finished and kept.
     parallel: how many runs happen at once. The agent has to allow it.
     on_run: called after each run, to show progress.
     """
-    if not 0 < major_pass_rate <= 1:
-        raise ValueError("major_pass_rate must be above 0 and at most 1")
     given = suite if isinstance(suite, Suite) else Suite(list(suite))
     if not given.cases or runs < 1 or parallel < 1:
         raise ValueError("there is nothing to run")     # otherwise it would look like a pass
@@ -113,7 +110,7 @@ def evaluate(agent: AgentSpec, suite: Union[Suite, Iterable[Case]], runs: int = 
     except KeyboardInterrupt:       # what was already paid for is worth keeping
         stopped = "it was stopped by hand"
     return Report([CaseResult(c, sorted(results[c.name], key=lambda r: r.run.attempt)) for c in given],
-                  major_pass_rate, dict(given.skipped), dict(given.unfilled), suite_version=given.version,
+                  dict(given.skipped), dict(given.unfilled), suite_version=given.version,
                   runs=runs, stopped=stopped)
 
 

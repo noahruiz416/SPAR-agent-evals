@@ -21,6 +21,11 @@ def load(tmp_path, text):
     return load_cases(file)
 
 
+def test_only_four_fields_are_required(tmp_path):
+    case = load(tmp_path, "\n".join(l for l in GOOD.splitlines() if l[:4] not in ("seve", "tags", "sour")))[0]
+    assert (case.severity, case.tags, case.source) == ("major", [], "")
+
+
 def test_values_stay_as_written(tmp_path):
     text = GOOD.replace("09:00}", "09:00, when: 14:00, day: 2026-12-28, word: no, code: 007, on: 1.5, ok: true, n: 12, gone: null}")
     case = load(tmp_path, text)[0]
@@ -38,8 +43,8 @@ def test_a_file_can_hold_a_list_and_a_folder_can_hold_files(tmp_path):
 
 
 @pytest.mark.parametrize("old, new, reason", [
-    ("source: PM", "", "has no source"),
     ("source: PM", "source: PM\nseverty: minor", "unknown keys: severty"),
+    ("source: PM", "source: [PM]", "source must be text"),
     ("minor", "urgent", "severity must be one of"),
     ("[[hi]]", "[hi]", "input must be"),
     ("[[hi]]", "[[]]", "input must be"),

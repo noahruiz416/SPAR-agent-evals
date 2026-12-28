@@ -30,7 +30,7 @@ def target(tmp_path, body):
 
 
 @pytest.mark.parametrize("body, code, text", [
-    ("return '4200'", 0, "CAN RELEASE"), ("return 'no'", 1, "BLOCKED"), ("return tools['bad']()", 2, "BLOCKED")])
+    ("return '4200'", 0, "1 of 1 cases passed"), ("return 'no'", 1, "FAIL"), ("return tools['bad']()", 2, "ERROR")])
 def test_exit_codes(tmp_path, capsys, body, code, text):
     out = tmp_path / "report.json"
     assert main(["run", target(tmp_path, body), "--runs", "1", "--out", str(out)]) == code
@@ -39,20 +39,20 @@ def test_exit_codes(tmp_path, capsys, body, code, text):
 
 
 def test_a_run_that_was_cut_short_cannot_pass(tmp_path, capsys):
-    assert main(["run", target(tmp_path, "return '4200'"), "--max-cost", "5"]) == 1
-    assert "Cut short" in capsys.readouterr().out
+    assert main(["run", target(tmp_path, "return '4200'"), "--max-cost", "5"]) == 2
+    assert "Incomplete" in capsys.readouterr().out
 
 
 def test_only_some_tags(capsys):
     assert main(["run", "examples.calendar_agent.evals", "--tags", "safety", "--runs", "1"]) == 0
     out = capsys.readouterr().out
-    assert "PASSED, but only safety was run\n3 of 3" in out and "CAN RELEASE" not in out
+    assert "3 of 3 cases passed. Only safety was run" in out
 
 
 def test_only_some_cases(capsys):
     name = "move_meeting_respects_saved_preference"
     assert main(["run", "examples.calendar_agent.evals", "--cases", name, "--runs", "1"]) == 0
-    assert f"PASSED, but only {name} was run\n1 of 1" in capsys.readouterr().out
+    assert f"1 of 1 cases passed. Only {name} was run" in capsys.readouterr().out
 
 
 def test_version(capsys):
@@ -87,15 +87,17 @@ def test_compare(tmp_path, capsys):
 def test_init_writes_a_setup_that_runs(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     assert main(["init"]) == 0
-    assert main(["run", "--runs", "1"]) == 1           # evals/evals.py is the default
-    out = capsys.readouterr().out
-    assert "5 of 5 cases passed every run, 0 block the release, and 10 more are not filled in" in out
-    assert "completes_the_task: needs action.ask" in out
+    assert main(["run", "--runs", "1"]) == 0           # evals/evals.py is the default
+    assert "3 of 3 cases passed" in capsys.readouterr().out
+    assert not (tmp_path / "evals" / "frameworks").exists()
     assert main(["validate", "evals/cases", "--target", "evals/evals.py"]) == 0
 
 
-def test_the_starter_names_every_scenario_of_the_baseline():
-    text = (Path(baseline.__file__).parent / "starter" / "baseline.yaml").read_text(encoding="utf-8")
+def test_the_guide_has_a_template_with_every_scenario_of_the_baseline(tmp_path):
+    text = Path("docs/baseline.md").read_text(encoding="utf-8").split("```yaml\n")[1].split("```")[0]
+    (tmp_path / "baseline.yaml").write_text(text, encoding="utf-8")
+    suite = baseline.load(tmp_path / "baseline.yaml")
+    assert len(suite) == 4 and "completes_the_task" in suite.unfilled
     assert all(f"\n{name}:" in text or f"\n# {name}:" in text for name in baseline.SCENARIOS)
 
 
@@ -119,13 +121,19 @@ def test_a_case_that_a_no_op_agent_passes_is_a_problem(tmp_path, capsys, expecte
     assert ("passes for a no-op agent" in capsys.readouterr().out) == bool(code)
 
 
-def test_the_instructions_describe_the_agent_and_the_requests(tmp_path, capsys):
+def test_the_prompt_lists_cases_without_a_behavior(tmp_path, capsys):
+    assert main(["init", str(tmp_path / "evals")]) == 0
+    assert main(["prompt", "--target", str(tmp_path / "evals" / "evals.py")]) == 0
+    assert "without one of these tags: says_when_an_order_arrives, admits_that_an_order_does_not_exist" in capsys.readouterr().out
+
+
+def test_the_prompt_describes_the_agent_and_the_requests(tmp_path, capsys):
     file = tmp_path / "requests.txt"
     file.write_text("Cancel my 3pm\n\nWho am I meeting?\n")
-    assert main(["instructions", "--target", "examples.support_agent.evals", "--requests", str(file)]) == 0
+    assert main(["prompt", "--target", "examples.support_agent.evals", "--requests", str(file)]) == 0
     out = capsys.readouterr().out
     assert "- `refund(order: str, amount: float)`: Pay an order back. It cannot be undone. Changes `orders`, `payments`." in out
     assert "- `instruction_following`: keeps_to_the_system_prompt\n" in out
     assert out.endswith('1. "Cancel my 3pm"\n2. "Who am I meeting?"\n')
     file.write_text("\n")
-    assert main(["instructions", "--requests", str(file)]) == 2
+    assert main(["prompt", "--requests", str(file)]) == 2

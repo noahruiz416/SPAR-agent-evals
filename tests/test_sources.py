@@ -38,7 +38,7 @@ def test_turns_are_joined_by_session_and_put_in_order(tmp_path):
 
 def test_since_filter_and_limit(tmp_path):
     source = FileSource(lines(tmp_path))
-    assert [r.id for r in source.fetch(since="2026-12-02T10:03:00Z")] == ["b"]
+    assert [r.id for r in source.fetch(since="2026-12-02T10:06:00Z")] == ["b"]
     assert [r.id for r in source.fetch(limit=1)] == ["a"]
     assert [r.id for r in source.fetch(filter=lambda r: not r.tool_calls())] == ["b"]
 
@@ -144,7 +144,7 @@ def test_a_failed_test_run_becomes_a_case_with_its_data(tmp_path):
     one = load_cases(out)
     assert one[0].state == cases[0].state | {"inbox": [], "requests": []}
     assert evaluate(calendar_agent(), one, runs=1).passed
-    assert evaluate(calendar_agent("forgets_preferences"), one, runs=1).blocking()
+    assert evaluate(calendar_agent("forgets_preferences"), one, runs=1).not_passed()
 
 
 def test_validate_lists_every_problem(tmp_path, capsys):
@@ -159,8 +159,8 @@ def test_validate_lists_every_problem(tmp_path, capsys):
     assert main(["validate", "examples/calendar_agent/cases", "--target", "examples.calendar_agent.evals"]) == 0
 
 
-def test_the_example_in_the_instructions_is_a_valid_case(tmp_path, capsys):
-    assert main(["instructions"]) == 0
+def test_the_example_in_the_prompt_is_a_valid_case(tmp_path, capsys):
+    assert main(["prompt"]) == 0
     text = capsys.readouterr().out
     file = tmp_path / "a.yaml"
     file.write_text(text.split("```yaml\n")[1].split("```")[0], encoding="utf-8")

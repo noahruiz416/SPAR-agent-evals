@@ -103,7 +103,7 @@ def test_a_changed_suite_has_no_version():
 def test_a_cost_limit_stops_the_run_and_keeps_what_was_paid_for():
     one = report(4, cost=1.0, runs=3, cases=suite(4), max_cost=5)
     assert [len(c.runs) for c in one.cases] == [2, 1, 1, 1]         # spread over the cases, not all on the first
-    assert not one.can_release() and "Cut short: the cost limit of $5 was reached" in str(one)
+    assert not one.passed and "Incomplete: the cost limit of $5 was reached" in str(one)
     assert "not ranked: cut short" in notes(one, report(4, cases=suite(4)))[0]
 
 
@@ -113,7 +113,7 @@ def test_an_unknown_cost_stops_a_run_with_a_limit():
 
 
 def test_a_limit_that_is_reached_on_the_last_run_changes_nothing():
-    assert report(4, cost=1.0, runs=1, cases=suite(4), max_cost=4).can_release()
+    assert report(4, cost=1.0, runs=1, cases=suite(4), max_cost=4).passed
 
 
 @pytest.mark.parametrize("cost", [-1, float("nan"), "1", True])
@@ -127,7 +127,7 @@ def test_stopping_by_hand_keeps_the_runs_so_far():
             raise KeyboardInterrupt
 
     one = report(4, runs=1, cases=suite(4), on_run=stop)
-    assert [len(c.runs) for c in one.cases] == [1, 1, 0, 0] and not one.can_release() and "by hand" in str(one)
+    assert [len(c.runs) for c in one.cases] == [1, 1, 0, 0] and not one.passed and "by hand" in str(one)
 
 
 def test_runs_at_the_same_time_give_the_same_report():

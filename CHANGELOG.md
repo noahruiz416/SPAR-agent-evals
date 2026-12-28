@@ -2,6 +2,22 @@
 
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor version can change the interface.
 
+## 0.4.0
+
+- Added `agent-evals traces`, which lists recorded conversations and points out the ones to read first.
+- Added Phoenix as a source of traces, with `phoenix:PROJECT` on the command line and `PhoenixSource` in Python. Files with OpenInference spans can be read as well.
+- Added `agent-evals init --framework langchain` and `--framework adk`.
+- Simplified the results. A case passes if every run did, and the report only says which cases passed. `Report.can_release()`, `Report.blocking()`, `major_pass_rate` and `--major-pass-rate` are gone. Use `Report.passed` and `Report.not_passed()`.
+- Changed the exit code of a run that was cut short from 1 to 2, since it is incomplete.
+- Changed `severity`, `tags` and `source` to optional fields of a case. Severity only sorts the report.
+- Changed `init` to write three plain cases. The baseline is optional now, and its template is in [the guide](docs/baseline.md).
+- Renamed `agent-evals instructions` to `agent-evals prompt`.
+- Changed `since` to keep a conversation that was still going on at that time, and not only those that started after it.
+- Improved `draft`, which explains how to finish the case and shows what the agent replied.
+- Fixed `ungrounded_values`, which counted the number in a placeholder such as `[email 1]`.
+
+Cases and reports from 0.3.0 can still be read.
+
 ## 0.3.0
 
 - Added `agent-evals run --cases NAME`, to run a single case again.

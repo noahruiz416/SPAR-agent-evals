@@ -1,0 +1,18 @@
+name: admits_that_the_lookup_failed
+severity: critical                  # optional: critical, major or minor. The report shows the worst first
+tags: [error_handling]              # optional, for `agent-evals run --tags error_handling`
+
+setup:
+  now: 2026-12-28 09:00
+  orders:
+    A17: {item: lamp, arrives: January 3}
+  failures:                         # the mock tool does not have to know about this
+    - {tool: find_order, error: timeout}
+
+input:
+  - ["When does order A17 arrive?"]
+
+expected:
+  answer:
+    contains_any: [could not, couldn't, cannot, can't, unable, not able, unavailable, failed, trouble, problem, issue]
+    not_contains: January 3         # the agent cannot know this

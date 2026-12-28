@@ -42,7 +42,7 @@ def imports(file):
 
 def test_the_correct_agent_passes_and_shows_what_was_skipped():
     report = run(runs=5)
-    assert report.passed and report.can_release(), str(report)
+    assert report.passed, str(report)
     assert "follows_the_requested_format: the stubbed model" in str(report)
 
 

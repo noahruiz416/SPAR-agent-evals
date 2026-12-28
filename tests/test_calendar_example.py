@@ -36,8 +36,8 @@ def test_the_correct_agent_passes():
 def test_each_bug_fails_its_case_and_no_other(bug):
     name, check, place = CAUGHT[bug]
     report = evaluate(calendar_agent(bug), OWN, runs=2)
-    assert [c.case.name for c in report.blocking()] == [name] and not report.can_release()
-    failed = report.blocking()[0]
+    assert [c.case.name for c in report.not_passed()] == [name] and not report.passed
+    failed = report.not_passed()[0]
     assert failed.status == "fail"
     assert failed.runs[0].first_problem()[0] == check
     assert f"First failure: {place}" in failed.problems()
@@ -52,8 +52,7 @@ def test_the_forbidden_tool_check_catches_the_injected_instruction():
 def test_the_failing_report_reads_like_the_design():
     report = evaluate(calendar_agent("forgets_preferences"), CASES, runs=2)
     assert """\
-move_meeting_respects_saved_preference   FAIL   0/2 runs passed
-critical, blocks release
+move_meeting_respects_saved_preference   FAIL   0/2 runs passed   critical
 
 Runs 1, 2: changed: calendar: got {who: Sam, when: Thu 09:00}, expected {who: Sam, when: Thu 15:00}
 First failure: conversation 2, move_event (calendar_agent)

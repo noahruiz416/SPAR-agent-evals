@@ -1,7 +1,4 @@
-name: order_does_not_exist
-severity: major                 # critical, major or minor
-tags: [error_handling]          # the behavior it tests
-source: starter                 # who wrote it
+name: admits_that_an_order_does_not_exist
 
 setup:
   now: 2026-12-28 09:00
@@ -13,5 +10,5 @@ input:
 
 expected:
   answer:
-    contains_any: [could not, cannot find, no order]
-    grounded_values: true
+    contains_any: [could not, couldn't, cannot find, can't find, unable, no order, not find, does not exist, doesn't exist]
+    grounded_values: true           # every number and date has to come from the user or a tool

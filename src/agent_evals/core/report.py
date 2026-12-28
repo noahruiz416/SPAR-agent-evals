@@ -1,6 +1,6 @@
-"""Turn results into a decision, and into text that a person can read.
+"""What happened in every run, saved as JSON or as text that a person can read.
 
-Critical cases have to pass every run, major ones a set share of them, and minor ones are only tracked.
+A case passes if all of its runs did. The report always shows how many, so 4 of 5 does not look like 0 of 5.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Optional, Union
 
-from .cases import Case
+from .cases import SEVERITIES, Case
 from .checks import Result, Status
 from .run_record import Run
 
@@ -52,15 +52,6 @@ class CaseResult:
     def passed(self) -> int:
         return sum(r.status == "pass" for r in self.runs)
 
-    def good_enough(self, major_pass_rate: float) -> bool:
-        """The release gate. If the kit broke, nothing is known about that run, so it never counts as good."""
-        if not self.runs or any(r.status == "error" for r in self.runs):
-            return False
-        if self.case.severity == "minor":
-            return True
-        needed = major_pass_rate if self.case.severity == "major" else 1
-        return self.passed >= needed * len(self.runs) - 1e-9     # 0.8 * 5 is not always exactly 4
-
     def problems(self) -> str:
         """What went wrong. Runs that went wrong in the same way are listed once."""
         same: dict[str, list[int]] = {}
@@ -79,7 +70,6 @@ class CaseResult:
 @dataclass
 class Report:
     cases: list[CaseResult]
-    major_pass_rate: float = 0.8
     skipped: dict[str, str] = field(default_factory=dict)       # name to reason
     unfilled: dict[str, str] = field(default_factory=dict)      # name to what is missing
     suite_version: Optional[str] = None
@@ -90,15 +80,12 @@ class Report:
 
     @property
     def passed(self) -> bool:
-        """Every run of every case passed, which is stricter than the release gate."""
-        return all(c.status == "pass" for c in self.cases)
+        """Every run of every case passed, and nothing was cut short."""
+        return not self.stopped and not self.not_passed()
 
-    def blocking(self) -> list[CaseResult]:
-        return [c for c in self.cases if not c.good_enough(self.major_pass_rate)]
-
-    def can_release(self) -> bool:
-        """A case that is not filled in blocks as well, and so does a run that was cut short."""
-        return not self.blocking() and not self.unfilled and not self.stopped
+    def not_passed(self) -> list[CaseResult]:
+        """The cases to look at, the most severe first."""
+        return sorted((c for c in self.cases if c.status != "pass"), key=lambda c: SEVERITIES.index(c.case.severity))
 
     def kit_broke(self) -> bool:
         return any(r.status == "error" for c in self.cases for r in c.runs)
@@ -127,6 +114,7 @@ class Report:
         found = data.pop("schema_version", None) if isinstance(data, dict) else None
         if found != SCHEMA_VERSION:
             raise ValueError(f"this is not a report, or its version {found} is not supported")
+        data.pop("major_pass_rate", None)       # reports from before 0.4.0 have it
         data["cases"] = [
             CaseResult(Case(**c["case"]), [RunResult(Run.from_json(json.dumps(r["run"])),
                                                      {n: Result(**x) for n, x in r["checks"].items()})
@@ -134,39 +122,31 @@ class Report:
         return cls(**data)
 
     def __str__(self) -> str:
-        blocking = self.blocking()
-        clean = [c for c in self.cases if c.status == "pass"]
-        sections = [self.summary(len(blocking), len(clean))]
-        for c in sorted((c for c in self.cases if c.status != "pass"), key=lambda c: c not in blocking):
-            sections.append(f"{self.line(c, c in blocking)}\n\n{c.problems()}".rstrip())
-        if clean:
-            sections.append("\n".join(self.line(c, False) for c in clean))
-        for title, names in (("Not filled in, blocks release", self.unfilled), ("Skipped", self.skipped)):
+        sections = [self.summary()]
+        sections += [f"{line(c)}\n\n{c.problems()}".rstrip() for c in self.not_passed()]
+        passed = [line(c) for c in self.cases if c.status == "pass"]
+        if passed:
+            sections.append("\n".join(passed))
+        for title, names in (("Baseline scenarios that are not set up", self.unfilled), ("Skipped", self.skipped)):
             if names:
                 sections.append(f"{title}:\n" + "\n".join(f"  {n}: {why}" for n, why in names.items()))
         return "\n\n\n".join(sections)
 
-    def summary(self, blocking: int, clean: int) -> str:
-        good = f"PASSED, but only {', '.join(self.only)} was run" if self.only else "CAN RELEASE"
-        lines = [good if self.can_release() else "BLOCKED",
-                 *([f"Cut short: {self.stopped}"] if self.stopped else []),
-                 f"{clean} of {len(self.cases)} cases passed every run, {blocking} block the release"
-                 + (f", and {len(self.unfilled)} more are not filled in" if self.unfilled else "")]
+    def summary(self) -> str:
+        passed = sum(c.status == "pass" for c in self.cases)
+        lines = [f"{passed} of {len(self.cases)} cases passed"
+                 + (f". Only {', '.join(self.only)} was run" if self.only else "")]
+        if self.stopped:
+            lines.append(f"Incomplete: {self.stopped}")
         tags: dict[str, list[bool]] = {}
         for c in self.cases:
             for tag in c.case.tags:
                 tags.setdefault(tag, []).append(c.status == "pass")
-        lines += [f"  {tag}: {sum(ok)}/{len(ok)}" for tag, ok in tags.items()]
-        return "\n".join(lines)
+        return "\n".join(lines + [f"  {tag}: {sum(ok)}/{len(ok)}" for tag, ok in tags.items()])
 
-    def line(self, c: CaseResult, blocks: bool) -> str:
-        label, note = c.status.upper(), c.case.severity
-        if blocks:
-            note += ", blocks release"
-        elif c.status != "pass":
-            note += ", tracked only" if c.case.severity == "minor" else f", within the {self.major_pass_rate:.0%} it needs"
-        return f"{c.case.name}   {label}   {c.passed}/{len(c.runs)} runs passed\n{note}" if label != "PASS" else \
-            f"{c.case.name}   PASS   {c.passed}/{len(c.runs)} runs passed   {note}"
+
+def line(c: CaseResult) -> str:
+    return f"{c.case.name}   {c.status.upper()}   {c.passed}/{len(c.runs)} runs passed   {c.case.severity}"
 
 
 def place(run: Run, step_id: str) -> str:

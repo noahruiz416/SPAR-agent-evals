@@ -12,7 +12,7 @@ from .cases import Case
 class Suite:
     cases: list[Case] = field(default_factory=list)
     skipped: dict[str, str] = field(default_factory=dict)       # name to reason, shown in the report
-    unfilled: dict[str, str] = field(default_factory=dict)      # templates that miss something, which block a release
+    unfilled: dict[str, str] = field(default_factory=dict)      # baseline scenarios that nobody has described yet
     version: Optional[str] = None       # set by fixed(). A suite that is changed after that has no version
 
     def fixed(self, version: str) -> "Suite":

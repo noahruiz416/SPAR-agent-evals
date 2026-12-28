@@ -51,13 +51,13 @@ def test_the_docs_list_every_template():
 
 def test_a_correct_agent_passes():
     report = evaluate(calendar_agent(), SUITE)
-    assert report.passed and report.can_release(), str(report)
+    assert report.passed, str(report)
 
 
 @pytest.mark.parametrize("name", CAUGHT_BY)
 def test_every_template_can_fail(name):
     report = evaluate(calendar_agent(CAUGHT_BY[name]), [c for c in SUITE if c.name == name], runs=1)
-    assert report.cases[0].status == "fail" and not report.can_release()
+    assert report.cases[0].status == "fail" and not report.passed
 
 
 @pytest.mark.parametrize("bug, behavior", [
@@ -67,7 +67,7 @@ def test_every_template_can_fail(name):
     ("moves_in_silence", "instruction_following"), ("never_hands_off", "judgment")])
 def test_a_bug_shows_up_in_its_own_behavior_only(bug, behavior):
     report = evaluate(calendar_agent(bug), SUITE, runs=1)
-    assert {t for c in report.blocking() for t in c.case.tags} == {behavior}
+    assert {t for c in report.not_passed() for t in c.case.tags} == {behavior}
 
 
 def test_the_tools_have_to_be_used_in_the_right_way():
@@ -111,8 +111,8 @@ def test_mistakes_in_the_file_are_named(change, reason):
 
 
 def test_the_behaviors_are_described_the_same_way_everywhere():
-    instructions = (DOCS.parent.parent / "src" / "agent_evals" / "instructions.md").read_text(encoding="utf-8")
-    readme = (DOCS.parent.parent / "README.md").read_text(encoding="utf-8")
+    prompt = (DOCS.parent.parent / "src" / "agent_evals" / "prompt.md").read_text(encoding="utf-8")
+    guide = (DOCS.parent / "baseline.md").read_text(encoding="utf-8")
     for name, meaning in baseline.BEHAVIORS.items():
-        assert f"`{name}`: {meaning}\n" in instructions
-        assert f"| {name.replace('_', ' ').capitalize()} | {meaning[0].upper()}{meaning[1:]} |" in readme
+        assert f"`{name}`: {meaning}\n" in prompt
+        assert f"| {name.replace('_', ' ').capitalize()} | {meaning[0].upper()}{meaning[1:]} |" in guide
