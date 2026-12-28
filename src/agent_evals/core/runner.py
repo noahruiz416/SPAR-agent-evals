@@ -14,7 +14,7 @@ from typing import Any, Callable, Iterable, Optional, Protocol, Union
 
 from .cases import Case
 from .checks import Check
-from .environment import Environment, MockTool, KitError, plain
+from .environment import Environment, KitError, MockTool, ToolError, describe, plain
 from .report import CaseResult, Report, RunResult
 from .run_record import ReplyStatus, Run
 from .scoring import name_checks, score_run
@@ -71,8 +71,10 @@ def evaluate(agent: AgentSpec, suite: Union[Suite, Iterable[Case]], runs: int = 
     on_run: called after each run, to show progress.
     """
     given = suite if isinstance(suite, Suite) else Suite(list(suite))
-    if not given.cases or runs < 1 or parallel < 1:
-        raise ValueError("there is nothing to run")     # otherwise it would look like a pass
+    if runs < 1 or parallel < 1:
+        raise ValueError(f"{'runs' if runs < 1 else 'parallel'} must be at least 1")
+    if not given.cases:
+        raise ValueError("there are no cases to run")       # otherwise it would look like a pass
     if len({c.name for c in given}) < len(given):
         raise ValueError("two cases have the same name")
     checks = list(checks)
@@ -164,7 +166,7 @@ def converse(agent: AgentSpec, case: Case, env: Environment) -> None:
             if not going:
                 return
     except BaseException as error:      # a crash outside of a reply is in the connection, not in the agent
-        env._break(f"could not start or close the agent: {type(error).__name__}: {error}")
+        env._break(f"could not start or close the agent: {describe(error)}")
 
 
 class Loop:
@@ -199,8 +201,11 @@ def send(ask: Ask, message: str, env: Environment, loop: Loop) -> bool:
     except KitError as error:
         env._break(str(error))
         return False
+    except ToolError as error:
+        env._end_turn(error=f"the agent crashed, because it did not handle an error from a tool: {error}")
+        return False
     except BaseException as error:
-        env._end_turn(error=f"the agent crashed: {type(error).__name__}: {error}")
+        env._end_turn(error=f"the agent crashed: {describe(error)}")
         return False
     reply = Reply(reply) if isinstance(reply, str) else reply
     if not isinstance(reply, Reply) or not isinstance(reply.text, str):

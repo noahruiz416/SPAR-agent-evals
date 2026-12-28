@@ -81,7 +81,7 @@ def test_compare(tmp_path, capsys):
     capsys.readouterr()
     assert main(["compare", str(tmp_path / "old.json"), str(tmp_path / "new.json")]) == 0
     out = capsys.readouterr().out
-    assert "| old | 0% |" in out and "new against old\n\nFixed:\n  sales" in out
+    assert "| old  | 0% " in out and "unknown" not in out and "new against old\n\nFixed:\n  sales" in out
 
 
 def test_init_writes_a_setup_that_runs(tmp_path, monkeypatch, capsys):
@@ -138,3 +138,21 @@ def test_the_prompt_describes_the_agent_and_the_requests(tmp_path, capsys):
     assert out.endswith('1. "Cancel my 3pm"\n2. "Who am I meeting?"\n')
     file.write_text("\n")
     assert main(["prompt", "--requests", str(file)]) == 2
+
+
+def test_a_mistake_in_evals_shows_the_line_and_not_the_kit(tmp_path, capsys):
+    file = tmp_path / "evals.py"
+    for text, expected in (("import no_such_package", "Run it from the root of your project"), ("x = 1\nint('oops')", "line 2")):
+        file.write_text(text)
+        assert main(["run", str(file)]) == 2
+        err = capsys.readouterr().err
+        assert expected in err and f"error: could not load {file}" in err and "cli.py" not in err and "importlib" not in err
+
+
+def test_validate_finds_the_folder_by_itself(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    assert main(["init"]) == 0 and main(["validate"]) == 0
+    assert "3 cases, 0 problems" in capsys.readouterr().out
+    case_file = next((tmp_path / "evals" / "cases").glob("*.yaml"))
+    case_file.write_text(case_file.read_text().replace("contains", "contain", 1))
+    assert main(["validate"]) == 1 and "Did you mean contains" in capsys.readouterr().out

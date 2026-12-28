@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import copy
+import difflib
+import json
 import re
 from dataclasses import dataclass, field, fields
 from datetime import datetime
@@ -68,7 +70,7 @@ class Case:
         need(isinstance(self.setup, dict), "setup must be a mapping")
         need(is_list_of(self.input, list) and self.input
              and all(c and is_list_of(c, str) for c in self.input),
-             "input must be a list of conversations, each a list of messages")
+             'input must be a list of conversations, each a list of messages, such as  - ["Cancel my order."]')
         try:
             self.now = datetime.fromisoformat(self.setup["now"])
         except (KeyError, TypeError, ValueError):
@@ -134,9 +136,6 @@ def read_cases(path: Path) -> Iterator[tuple[Path, Union[Case, CaseError]]]:
     for file in files:
         try:
             data, shared = read_yaml(file), read_shared(file.with_name(SHARED))
-        except yaml.YAMLError as error:
-            yield file, CaseError(f"{file}: {error}")
-            continue
         except CaseError as error:
             yield file, error
             continue
@@ -148,11 +147,17 @@ def read_cases(path: Path) -> Iterator[tuple[Path, Union[Case, CaseError]]]:
 
 
 def read_yaml(file: Path) -> Any:
-    return yaml.load(file.read_text(encoding="utf-8"), Loader=Loader)
+    try:
+        return yaml.load(file.read_text(encoding="utf-8"), Loader=Loader)
+    except yaml.MarkedYAMLError as error:
+        line = f", line {error.problem_mark.line + 1}" if error.problem_mark else ""
+        raise CaseError(f"{file}{line}: {error.problem}") from None
+    except yaml.YAMLError as error:
+        raise CaseError(f"{file}: {error}") from None
 
 
 def read_shared(file: Path) -> dict[str, Any]:
-    data = read_yaml(file) if file.is_file() else {}
+    data = read_yaml(file) or {} if file.is_file() else {}
     need(isinstance(data, dict), f"{file} must be a mapping, with the same parts as a setup")
     return data
 
@@ -168,7 +173,7 @@ def read_case(data: Any, shared: dict[str, Any]) -> Case:
 
 
 class Loader(yaml.SafeLoader):
-    """Plain YAML would read 14:00 as 840, no as false and a date as an object, so those stay text here."""
+    """Plain YAML would read 14:00 as 840, no as false and a date as an object, so those stay text here. A key is always text."""
 
     yaml_implicit_resolvers: dict = {}
 
@@ -177,7 +182,8 @@ class Loader(yaml.SafeLoader):
         for key in keys:
             if keys.count(key) > 1:     # the first one would be dropped without a word
                 raise yaml.MarkedYAMLError(problem=f"{key} is there twice", problem_mark=node.start_mark)
-        return super().construct_mapping(node, deep)
+        # the data goes through JSON, where every key is text
+        return {k if isinstance(k, str) else json.dumps(k): v for k, v in super().construct_mapping(node, deep).items()}
 
 
 for tag, pattern, first in (("null", r"~|null|", ["~", "n", ""]), ("bool", r"true|false", list("tf")),
@@ -193,7 +199,8 @@ def need(ok: Any, message: str) -> None:
 
 def only(data: dict, allowed: set[str], where: str) -> None:
     extra = sorted(str(k) for k in set(data) - allowed)
-    need(not extra, f"{where} has unknown keys: {', '.join(extra)}")
+    close = [m for k in extra for m in difflib.get_close_matches(k, allowed, 1)]
+    need(not extra, f"{where} has unknown keys: {', '.join(extra)}" + (f". Did you mean {', '.join(close)}?" if close else ""))
 
 
 def is_list_of(value: Any, kind: type) -> bool:

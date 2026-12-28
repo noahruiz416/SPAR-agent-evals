@@ -15,15 +15,15 @@ NOTES = """\
 #   1. Read all of it, and take out anything private. The automatic rules miss things such as names.
 #   2. Write what should have happened under `expected`, which is empty on purpose. For example:
 #        expected:
-#          answer: {{contains: "4200"}}
-#          path: [{{call: read_sales}}]
+#          answer: {{contains: "what a good reply says"}}
+#          path: [{{call: {tool}}}]
 #   3. Give it a name that says what is tested, and tags if you use them.
 #   4. Check it with `agent-evals validate`, then move it to `evals/cases/`.
 """
 REPLAY = """\
 #
-# `replay` has what the tools returned in the trace. A call with the same input gets the same output again, unless a
-# mock tool that changes data has that name.
+# `replay` has what the tools returned in the trace. A call with the same input gets the same output again. A mock tool
+# that changes data runs instead, so add the data that it needs to the setup.
 """
 
 
@@ -34,7 +34,8 @@ def draft(run: Run) -> str:
     """
     setup: dict[str, Any] = {}
     started = start_of(run)
-    notes = NOTES.format(id=" ".join(run.id.split()))
+    calls = run.tool_calls()
+    notes = NOTES.format(id=" ".join(run.id.split()), tool=calls[0].name if calls else "name_of_a_tool")
     if started:
         setup["now"] = started.strftime("%Y-%m-%d %H:%M")
     else:

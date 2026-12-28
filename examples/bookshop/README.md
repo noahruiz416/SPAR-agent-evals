@@ -1,8 +1,8 @@
 # The Bookshop
 
-A small product with an AI agent, set up the way we suggest for your own project. Customers ask the agent about their orders and our books, and it can cancel an order.
+A small product with an AI agent, laid out as in [the main README](../../README.md#install-it-do-not-clone-it). Customers ask the agent about their orders and our books, and it can cancel an order.
 
-**Start with the [notebook](walkthrough.ipynb).** It shows one round of work, from a bad chat to a case, a fix and a comparison. GitHub shows it with its output, so you can also just read it.
+**Start with the [notebook](walkthrough.ipynb).** It shows one round of work, from a bad chat to a case, a fix and a comparison. You can read it on GitHub with its output.
 
 | | |
 | --- | --- |

@@ -106,3 +106,24 @@ def test_an_item_that_changed_is_not_called_added_and_removed():
     assert [p.reason for p in problems({}, {"x": [open_]}, {"x": [cancelled]})] == [changed]
     assert reasons([], [open_], [cancelled]) == [changed]
     assert len(problems({}, {"x": [open_, open_]}, {"x": [cancelled]})) == 3     # it cannot tell which one it was
+
+
+def test_text_and_numbers_that_look_the_same_are_told_apart():
+    for expected in ([{"id": 2, "status": "closed"}],), ([{"id": "2", "status": "closed"}],):
+        item = expected[0][0]
+        other = str(item["id"]) if isinstance(item["id"], int) else int(item["id"])
+        reason, = reasons(expected[0], [], [{"id": other, "status": "closed"}])
+        assert '"id": "2"' in reason and '"id": 2' in reason and "quotes" in reason
+
+
+@pytest.mark.parametrize("phrase, text, found", [
+    ("200", "Sales were 4,200.", False), ("200", "It is $200.", True), ("200", "It is $200.00.", True),
+    ("200", "It is 200.75", False), ("200", "from 200, or more", True), ("4,200", "Sales were 4,200.", True),
+    ("5", "It is 3.5", False), ("2", "Rows 1,2,3", True), ("3pm", "at 13pm", False), ("4", "4,200", False)])
+def test_a_number_is_not_found_inside_another(phrase, text, found):
+    assert (missing_text({"contains": phrase}, text) == []) == found
+
+
+def test_a_field_that_was_added_or_removed():
+    assert "note was added as x" in problems({}, {"x": [{"id": 1}]}, {"x": [{"id": 1, "note": "x"}]})[0].reason
+    assert "note was removed, and was x" in problems({}, {"x": [{"id": 1, "note": "x"}]}, {"x": [{"id": 1}]})[0].reason

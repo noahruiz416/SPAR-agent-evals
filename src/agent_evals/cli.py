@@ -14,7 +14,7 @@ import sys
 import traceback
 from pathlib import Path
 from types import ModuleType
-from typing import Optional, Sequence
+from typing import Any, Callable, Optional, Sequence
 
 from . import __version__
 from .baseline import BEHAVIORS
@@ -34,11 +34,14 @@ TARGET = "a Python file or module that defines `agent`, `suite` and, if you have
 TRACES = "phoenix:PROJECT, or a trace file or folder. See docs/traces.md"
 DEFAULT = "evals/evals.py"
 FRAMEWORKS = ("langchain", "adk")
+PLACES = {"langchain": "`pip install langchain`, the package of your provider such as langchain-openai, and its API key",
+          "adk": "`pip install google-adk`, and an API key"}
 PRIVATE = """\
 # These can hold what real users said. The cases are meant to be committed
 drafts/
 reports/
 traces/
+__pycache__/
 """
 HERE = Path(__file__).parent
 
@@ -49,9 +52,23 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return args.run(args)
     except (ValueError, OSError) as error:      # a mistake in a file or an option, so the message is enough
         print(f"error: {error}", file=sys.stderr)
+    except BrokenTarget as error:
+        print(error, file=sys.stderr)
     except Exception:
         traceback.print_exc()
     return 2
+
+
+class BrokenTarget(Exception):
+    """The Python file of the user does not load. It shows their lines of the traceback, and not those of the kit."""
+
+    def __init__(self, target: str, cause: Exception):
+        lines = [f for f in traceback.extract_tb(cause.__traceback__)
+                 if not f.filename.startswith((str(HERE), "<frozen")) and "importlib" not in f.filename]
+        text = "".join(traceback.format_list(lines) + traceback.format_exception_only(type(cause), cause))
+        hint = (" Run it from the root of your project, in the environment that has your packages."
+                if isinstance(cause, ModuleNotFoundError) else "")
+        super().__init__(f"{text}\nerror: could not load {target}.{hint}")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -82,8 +99,8 @@ def build_parser() -> argparse.ArgumentParser:
     side.set_defaults(run=compare_command)
 
     check = commands.add_parser("validate", help="check that cases are complete, fit the agent and are not duplicates")
-    check.add_argument("path", type=Path, help="a case file or a folder")
-    check.add_argument("--target", help="also check that the cases fit the tools of this agent and can fail, without running it. " + TARGET)
+    check.add_argument("path", nargs="?", type=Path, default=Path("evals/cases"), help="a case file or a folder (default: evals/cases)")
+    check.add_argument("--target", help=f"the agent that the cases have to fit. It does not run. {TARGET} (default: {DEFAULT}, if it is there)")
     check.set_defaults(run=validate_command)
 
     look = commands.add_parser("traces", help="list recorded conversations, and point out the ones to read first")
@@ -114,8 +131,11 @@ def init_command(args: argparse.Namespace) -> int:
     evals = args.folder / "evals.py"
     if args.framework:
         shutil.copyfile(HERE / "starter" / "frameworks" / f"{args.framework}_evals.py", evals)
-    print(f"wrote {args.folder}. " + ("Set MODEL in" if args.framework else "It works as it is, with a placeholder agent in")
-          + f" {evals.as_posix()}. Run it with `agent-evals run {evals.as_posix()}`.\n"
+    if args.framework:
+        print(f"wrote {args.folder}. It needs {PLACES[args.framework]}. Then set MODEL in {evals.as_posix()}.")
+    else:
+        print(f"wrote {args.folder}. It works as it is, with a placeholder agent in {evals.as_posix()}.")
+    print(f"Run it with `agent-evals run{'' if evals.as_posix() == DEFAULT else ' ' + evals.as_posix()}`.\n"
           "Then replace the agent and its tools with your own, and the cases with what your users do.")
     return 0
 
@@ -133,7 +153,7 @@ def run_command(args: argparse.Namespace) -> int:
         suite = Suite([c for c in suite if c.name in args.cases])
     report = evaluate(agent, suite, args.runs, args.timeout, checks, args.max_cost, args.parallel,
                       on_run=lambda case, r: print(f"{r.status:5} {case.name} {r.run.attempt}", file=sys.stderr, flush=True))
-    report.only = args.tags or args.cases
+    report.selected = args.tags or args.cases
     if args.out:
         report.save(args.out)
     print(report)
@@ -151,7 +171,11 @@ def compare_command(args: argparse.Namespace) -> int:
 
 
 def validate_command(args: argparse.Namespace) -> int:
-    agent, _, checks = load_target(args.target) if args.target else (None, None, [])
+    target = args.target or (DEFAULT if Path(DEFAULT).is_file() else None)
+    try:
+        agent, _, checks = load_target(target) if target else (None, None, [])
+    except CaseError:       # the file loads the same cases. They are listed below, and can be compared with the agent later
+        agent, checks = None, []
     problems, seen, count = [], {}, 0
     for file, case in read_cases(args.path):
         count += 1
@@ -168,10 +192,16 @@ def validate_command(args: argparse.Namespace) -> int:
             except (ValueError, TypeError) as error:
                 problems.append(f"{file}: case {case.name!r}: {error}")
                 continue
+            for tool in agent.tools:
+                absent = [part for part in tool.changes if part not in case.state]
+                if absent and any(call["tool"] == tool.name for call in case.replay):
+                    problems.append(f"{file}: case {case.name!r} replays {tool.name}, which changes data, so the mock runs "
+                                    f"instead. Add {', '.join(absent)} to the setup")
             if is_vacuous(case, agent, checks):
                 problems.append(f"{file}: case {case.name!r} passes for a no-op agent, which calls no tools and sends an empty reply. "
                                 "Say what the reply or the result should be")
-    print("\n".join([*dict.fromkeys(problems), f"{count} cases, {len(dict.fromkeys(problems))} problems"]))
+    problems = list(dict.fromkeys(problems))
+    print("\n".join([*problems, f"{count} case{'s' * (count != 1)}, {len(problems)} problem{'s' * (len(problems) != 1)}"]))
     return 1 if problems or not count else 0
 
 
@@ -282,7 +312,7 @@ def load_target(target: str) -> tuple[AgentSpec, Suite, list]:
 def import_target(target: str) -> ModuleType:
     sys.path.insert(0, str(Path.cwd()))
     if not target.endswith(".py"):
-        return importlib.import_module(target)
+        return load(target, lambda: importlib.import_module(target))
     path = Path(target).resolve()
     if not path.is_file():
         raise ValueError(f"there is no {target}, which should be {TARGET}")
@@ -290,8 +320,17 @@ def import_target(target: str) -> ModuleType:
     spec = importlib.util.spec_from_file_location(path.stem, path)
     module = importlib.util.module_from_spec(spec)
     sys.modules[path.stem] = module
-    spec.loader.exec_module(module)
+    load(target, lambda: spec.loader.exec_module(module))
     return module
+
+
+def load(target: str, action: Callable[[], Any]) -> Any:
+    try:
+        return action()
+    except CaseError:       # it names the file already
+        raise
+    except Exception as error:
+        raise BrokenTarget(target, error) from error
 
 
 if __name__ == "__main__":

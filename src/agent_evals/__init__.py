@@ -11,7 +11,7 @@ from .core.runner import AgentSpec, Reply, evaluate
 from .core.scoring import score
 from .core.suite import Suite
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 __all__ = ["AgentSpec", "Case", "CaseError", "Comparison", "Conversation", "Environment", "KitError", "Reply", "Report",
            "Result", "Run", "Step", "Suite", "ToolError", "Turn", "checks", "compare", "evaluate", "mock_tool",

@@ -7,7 +7,7 @@ python3 -m pip install -e ".[test]"
 python3 -m pytest -q
 ```
 
-A new check needs one case that passes and one that fails. If something is wrong with the kit, a mock tool or a case, the run has to be an error and never a failure of the agent.
+A new check needs one case that passes and one that fails. If something is wrong with the kit, a mock tool or a case, the run has to be an error and never a failure of the agent. [The design notes](../docs/design.md) explain the decisions that are easy to undo by accident.
 
 ## Pull requests
 
@@ -30,8 +30,8 @@ There is one exception for Gitleaks in `.gitleaksignore`. It covers a synthetic 
 
 ### Before committing
 
-Read `git diff --cached`, and run `sh .github/scripts/check-files.sh` from the root. It checks every staged file against the ignore rules, including files that were added with `git add -f`. If it finds a private file, `git restore --staged -- path/to/file` takes it out of the commit and keeps your copy.
+Read `git diff --cached`, and run `sh .github/scripts/check-files.sh` from the root. It looks for private files among the staged ones. `git restore --staged -- path/to/file` takes one out of the commit and keeps your copy.
 
-To run this on each commit, use `git config --local core.hooksPath .github/hooks`. Read the hook first, and check that you do not already have a hooks path. If [Gitleaks](https://github.com/gitleaks/gitleaks) is installed, the hook also looks for credentials in the staged changes. `gitleaks git --redact --log-opts="--all"` checks the whole local history, and `sh .github/scripts/test-files.sh` tests the rules themselves.
+To run this on each commit, use `git config --local core.hooksPath .github/hooks`. If [Gitleaks](https://github.com/gitleaks/gitleaks) is installed, the hook also looks for credentials.
 
-CI runs the same checks, though only after the files are uploaded, and it cannot recognize every private record. If a credential reached Git, revoke it first and then follow [the security policy](SECURITY.md).
+CI runs the same checks, but only after the files are uploaded. If a credential reached Git, revoke it first and then follow [the security policy](SECURITY.md).

@@ -79,7 +79,7 @@ class Report:
     suite_version: Optional[str] = None
     runs: Optional[int] = None              # how many runs each case should have
     stopped: Optional[str] = None           # why the run was cut short, if it was
-    only: list[str] = field(default_factory=list)       # the tags or cases that were picked, if not everything ran
+    selected: list[str] = field(default_factory=list)   # the tags or cases that were picked, if not everything ran
     date: str = field(default_factory=lambda: date.today().isoformat())
 
     @property
@@ -118,9 +118,10 @@ class Report:
         found = data.pop("schema_version", None) if isinstance(data, dict) else None
         if found != SCHEMA_VERSION:
             raise ValueError(f"this is not a report, or its version {found} is not supported")
-        data.pop("major_pass_rate", None)       # reports from before 0.4.0 have it
+        data.pop("major_pass_rate", None)       # from before 0.4.0
+        data["selected"] = data.pop("only", None) or data.get("selected", [])       # its name before 0.5.0
         data["cases"] = [
-            CaseResult(Case(**c["case"]), [RunResult(Run.from_json(json.dumps(r["run"])),
+            CaseResult(Case(**c["case"]), [RunResult(Run.from_dict(r["run"]),
                                                      {n: Result(**x) for n, x in r["checks"].items()})
                                            for r in c["runs"]]) for c in data["cases"]]
         return cls(**data)
@@ -139,7 +140,7 @@ class Report:
     def summary(self) -> str:
         passed = sum(c.status == "pass" for c in self.cases)
         lines = [f"{passed} of {len(self.cases)} cases passed"
-                 + (f". Only {', '.join(self.only)} was run" if self.only else "")]
+                 + (f". Only {', '.join(self.selected)} was run" if self.selected else "")]
         if self.stopped:
             lines.append(f"Incomplete: {self.stopped}")
         tags: dict[str, list[bool]] = {}

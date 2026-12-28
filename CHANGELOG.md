@@ -2,15 +2,32 @@
 
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor version can change the interface.
 
-## Unreleased
+## 0.5.0
 
-- Added a [sample product](examples/bookshop) with a LangChain agent, its own `evals/` folder and a notebook that goes through one round of work.
-- Added [how it fits into your project](README.md#how-it-fits-into-your-project): what to install, what to commit and when to run it.
-- Added `mock_tool(like=real_tool)`, which takes the arguments and the description from the real tool, and complains if the mock has other arguments.
-- Added `setup.yaml`, for data that every case in a folder starts with. A file with this name was read as a case before.
-- A failed case shows what the agent said, also when the answer was not the problem.
-- An item that was changed and should not have been is reported once, with the fields that are different. It was reported as one item that was added and one that was removed.
+Added:
+
+- A [sample product](examples/bookshop) with a LangChain agent, its own `evals/` folder and a notebook that goes through one round of work.
+- `mock_tool(like=real_tool)` takes the arguments and the description from the real tool, and complains if the mock has other arguments.
+- `setup.yaml` holds the data that every case in a folder starts with. A file with this name was read as a case before.
+- A failed case shows what the agent said.
+- `agent-evals validate` uses `evals/cases` and `evals/evals.py` by itself. It also finds a draft that lacks the data for a mock tool.
+
+Changed:
+
+- `agent-evals traces` lists the newest conversations of a file. It listed the first ones before.
+- `compare` starts with what broke and what got fixed. Cases where the test itself broke are listed on their own, and no longer blamed on the agent.
+- The keys of a mapping in a case are text, so `17:` in the YAML is found by a tool that gets `"17"`.
+- `Report.only` is now `Report.selected`. Saved reports can still be read.
 - `agent-evals init` writes a `.gitignore` for drafts, reports and traces.
+
+Fixed:
+
+- `contains: "200"` was found in "4,200", and is not anymore.
+- Two people whose session ID was private data got the same placeholder, so `draft` could take the chat of the wrong one.
+- An item that was changed and should not have been is reported once, with the fields that are different.
+- "First failure" could name the wrong call if two calls changed the same mapping.
+- `PhoenixSource.fetch(limit=...)` counted messages instead of conversations. `draft` could then pick a conversation without asking which one.
+- Several errors now name the file and line, such as a broken mock tool, a mistake in `evals.py` or in `setup.yaml`.
 
 ## 0.4.0
 
@@ -33,7 +50,7 @@ Cases and reports from 0.3.0 can still be read.
 - Added `agent-evals run --cases NAME`, to run a single case again.
 - Added `agent-evals --version`.
 - Added `--out` to the sample agents, so that their reports can be compared.
-- Added diagrams, [worked examples](docs/examples.md) and type information for editors.
+- Added type information for editors.
 - Fixed `compare`, which gave a report where every run broke a success rate of 0%. It is now unknown.
 - Fixed `compare`, which could call a report significantly below the best after a single case. At least 6 cases or groups have to differ now.
 - Fixed the confidence interval when every group has the same success rate between 0% and 100%. It had no width.

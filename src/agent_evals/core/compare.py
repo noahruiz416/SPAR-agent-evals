@@ -38,7 +38,7 @@ class Comparison:
     changes: list[str]                  # every other report against the first one
 
     def table(self) -> str:
-        """The numbers as markdown."""
+        """The numbers as markdown. Costs, tokens or times that no report has are left out."""
         rows = [["Name", "Success rate", "95% CI", "pass^k", "Cost", "Cost per success", "Tokens in",
                  "Tokens out", "Median time", "Notes"]]
         for s in self.summaries:
@@ -46,7 +46,8 @@ class Comparison:
             rows.append([s.name, *rates,
                          known(s.cost, "${:.4f}"), known(s.cost_per_success, "${:.4f}"), known(s.tokens_in, "{:,}"),
                          known(s.tokens_out, "{:,}"), known(s.seconds, "{:.1f}s"), s.note])
-        parts = [markdown(rows)]
+        keep = [i for i in range(len(rows[0])) if i < 4 or any(row[i] != "unknown" for row in rows[1:])]
+        parts = [markdown([[row[i] for i in keep] for row in rows])]
         for kind, tags in self.tables.items():
             rows = [[f"Success rate by {kind}", *tags]]
             for i, s in enumerate(self.summaries):
@@ -55,7 +56,7 @@ class Comparison:
         return "\n\n".join(parts)
 
     def __str__(self) -> str:
-        return "\n\n".join([self.table(), *self.changes])
+        return "\n\n".join([*self.changes, self.table()])
 
 
 def compare(reports: Iterable[Report], names: Optional[list[str]] = None, minimum: float = 0,
@@ -76,7 +77,7 @@ def compare(reports: Iterable[Report], names: Optional[list[str]] = None, minimu
     summaries = [summarize(r, n, group) for r, n in zip(reports, names)]
     rank(reports, summaries, minimum)
     return Comparison(summaries, by_tag(reports, group),
-                      [changes(reports[0], r, names[0], n) for r, n in zip(reports[1:], names[1:])])
+                      [describe_changes(reports[0], r, names[0], n) for r, n in zip(reports[1:], names[1:])])
 
 
 def refuse_mixed(reports: list[Report]) -> None:
@@ -86,7 +87,8 @@ def refuse_mixed(reports: list[Report]) -> None:
             raise ValueError(f"these reports are from different versions of a suite, {first.suite_version} and "
                              f"{other.suite_version}, so they cannot be compared")
         if first.suite_version is not None and (definitions(first) != definitions(other) or first.runs != other.runs):
-            raise ValueError("these reports have different cases or numbers of runs, so they cannot be compared")
+            raise ValueError("these reports cannot be compared, because they did not run the same: " + " against ".join(
+                f"{len(r.cases)} cases with {r.runs} run{'s' * (r.runs != 1)} each" for r in (first, other)))
 
 
 def definitions(report: Report) -> dict[str, dict]:
@@ -139,7 +141,7 @@ def rank(reports: list[Report], summaries: list[Summary], minimum: float) -> Non
     It does not correct for the number of reports."""
     ranked = []
     for report, s in zip(reports, summaries):
-        why = ([f"cut short because {report.stopped}"] if report.stopped else [])
+        why = ["cut short"] if report.stopped else []
         why += [f"{s.errors} runs broke"] if s.errors else []
         why += ["below the minimum"] if s.runs and s.success < minimum else []
         if why:
@@ -149,11 +151,13 @@ def rank(reports: list[Report], summaries: list[Summary], minimum: float) -> Non
     if len(summaries) < 2 or not ranked:
         return
     best = max(ranked, key=lambda s: s.success)
+    tied = sum(s.success == best.success for s in ranked) > 1
     for s in ranked:
         gaps = [best.groups[g] - s.groups[g] for g in best.groups if g in s.groups]
         # with fewer than 6 that differ, even a sign test cannot reach 5%
         behind = sum(gap != 0 for gap in gaps) >= 6 and interval(gaps)[0] > 0
-        s.note = ("highest success rate" if s is best else
+        s.note = ("tied for the highest success rate" if tied and s.success == best.success else
+                  "highest success rate" if s is best else
                   "significantly below the best" if behind else "not distinguishable from the best")
     priced = [s for s in ranked if s.cost_per_success is not None]
     if len(priced) > 1:
@@ -175,16 +179,17 @@ def by_tag(reports: list[Report], group: Optional[str]) -> dict[str, dict[str, l
     return kinds
 
 
-def changes(old: Report, new: Report, old_name: str, new_name: str) -> str:
+def describe_changes(old: Report, new: Report, old_name: str, new_name: str) -> str:
     """What is different in the second report. Only cases that are the same in both can break or get fixed."""
     before, after = ({c.case.name: c for c in r.cases} for r in (old, new))
     same = [n for n in before if n in after and before[n].case.to_dict() == after[n].case.to_dict()]
-    lists: dict[str, list[str]] = {"Broke": [], "Fixed": [], "Also changed": []}
+    lists: dict[str, list[str]] = {"Broke": [], "Fixed": [], "Also changed": [], "The test broke, so not compared": []}
     for name in same:
         a, b = before[name], after[name]
         if share(a) == share(b) and a.status == b.status:
             continue
-        kind = "Broke" if a.status == "pass" else "Fixed" if b.status == "pass" else "Also changed"
+        kind = "The test broke, so not compared" if "error" in statuses(a) | statuses(b) else \
+            "Broke" if a.status == "pass" else "Fixed" if b.status == "pass" else "Also changed"
         lists[kind].append(f"{name}: {count(a)} before, {count(b)} now")
     lists["Edited, so not compared"] = [n for n in before if n in after and n not in same]
     lists[f"Only in {old_name}"] = [n for n in before if n not in after]
@@ -194,6 +199,10 @@ def changes(old: Report, new: Report, old_name: str, new_name: str) -> str:
                          for k in dict.fromkeys([*a, *b]) if a.get(k) != b.get(k)]
     lines = [f"{title}:\n" + "\n".join(f"  {i}" for i in items) for title, items in lists.items() if items]
     return "\n\n".join([f"{new_name} against {old_name}", *(lines or ["Nothing changed."])])
+
+
+def statuses(c: CaseResult) -> set[str]:
+    return {r.status for r in c.runs}
 
 
 def share(c: CaseResult) -> float:
@@ -213,5 +222,7 @@ def known(value, form: str) -> str:
 
 
 def markdown(rows: list[list[str]]) -> str:
-    lines = ["| " + " | ".join(row) + " |" for row in rows]
-    return "\n".join([lines[0], "|---" * len(rows[0]) + "|", *lines[1:]])
+    """A table that also reads well as plain text."""
+    widths = [max(3, *(len(row[i]) for row in rows)) for i in range(len(rows[0]))]
+    lines = ["| " + " | ".join(cell.ljust(width) for cell, width in zip(row, widths)) + " |" for row in rows]
+    return "\n".join([lines[0], "| " + " | ".join("-" * width for width in widths) + " |", *lines[1:]])

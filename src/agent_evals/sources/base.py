@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from datetime import datetime, timezone
 from typing import Callable, Iterable, Iterator, Optional, Union
 
@@ -22,28 +23,43 @@ class Source:
         self.redact = redact
 
     def _runs(self, since: Optional[datetime], limit: Optional[int]) -> Iterator[Run]:
-        """Every run, oldest first. `since` and `limit` are hints, for a source that can read less."""
+        """Every run. `since` and `limit` (the newest ones) are hints, for a source that can read less."""
         raise NotImplementedError
 
     def fetch(self, since: Union[str, datetime, None] = None, filter: Optional[Callable[[Run], bool]] = None,
               limit: Optional[int] = None) -> list[Run]:
-        """The runs, cleaned. One whose time is unknown is kept, whatever `since` is."""
+        """The runs, cleaned, with the newest at the end. `limit` keeps the newest.
+
+        A run whose time is unknown is kept, whatever `since` is. If there is one, the runs stay in the order of the source.
+        """
         since = parse_time(since) if since is not None else None
-        found: list[Run] = []
-        for run in self._runs(since, limit):
-            if limit is not None and len(found) >= limit:
-                break
-            times = [parse_time(s.started_at) for s in run.steps() if s.started_at]
-            if since is not None and times and max(times) < since:
+        found: list[tuple[Optional[datetime], Run]] = []
+        for run in self._runs(since, limit if filter is None else None):
+            last = max((parse_time(s.started_at) for s in run.steps() if s.started_at), default=None)
+            if since is not None and last is not None and last < since:
                 continue
-            run = self.redact(run) if self.redact else run
+            run = self._clean(run)
             if filter is None or filter(run):
-                found.append(run)
-        return found
+                found.append((last, run))
+        if all(last for last, _ in found):
+            found.sort(key=lambda pair: pair[0])
+        runs = [run for _, run in found]
+        return runs if limit is None else runs[max(0, len(runs) - limit):]
 
     def get(self, id: str) -> Optional[Run]:
-        """The run with this ID, cleaned."""
-        return next(iter(self.fetch(filter=lambda run: run.id == id, limit=1)), None)
+        """The run with this ID, cleaned. It also takes the ID that `fetch` shows in place of a private one."""
+        return next((clean for clean in map(self._clean, (r for r in self._runs(None, None) if id in (r.id, public_id(r.id))))
+                     ), None)
+
+    def _clean(self, run: Run) -> Run:
+        clean = self.redact(run) if self.redact else run
+        if clean.id != run.id:      # placeholders start from 1 in each run, so two people would get the same ID
+            clean.id = public_id(run.id)
+        return clean
+
+
+def public_id(id: str) -> str:
+    return "id-" + hashlib.sha256(id.encode()).hexdigest()[:10]
 
 
 def join_all(records: Iterable[dict], where: str) -> Iterator[Run]:

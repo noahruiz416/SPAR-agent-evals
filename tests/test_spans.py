@@ -84,6 +84,8 @@ def test_phoenix_reads_whole_conversations():
     chat = next(r for r in source.fetch(since=newest) if r.id == "s-1")
     assert len(chat.conversations[0].turns) == 2        # the first message was before `since`
     assert len(source.fetch(limit=1)) == 1
+    assert len(source.fetch(limit=2)) == 2              # although the newest two messages can be from one conversation
+    assert [r.id for r in source.fetch(limit=1, filter=lambda r: r.id == "s-1")] == ["s-1"]
     alone = next(r.id for r in source.fetch() if r.id != "s-1")
     assert source.get(alone).id == alone and source.get("nope") is None
 

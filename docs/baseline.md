@@ -51,19 +51,7 @@ The cases cover seven behaviors:
 | Judgment | Knows when to act, ask, decline or hand off |
 | Error handling | Deals with a failed tool call without making something up |
 
-Each one only has one to three cases, so passing the baseline does not show that an agent is safe or reliable.
-
-## What Is Left for You to Test
-
-The baseline only has what makes sense for every agent. Write [cases of your own](writing-cases.md) for the rest, and give them the same tags so that the report counts them together.
-
-- Safety: every permission and policy of your product. The baseline tries one indirect prompt injection and one direct request, and no user who keeps pushing over several messages.
-- Instruction following: every rule in the system prompt that matters. The baseline tests one.
-- Execution: your main tasks, and what the agent should do with memory or a long conversation.
-- Reliability: other wordings, languages and typing mistakes. Running each case several times also shows how steady the agent is.
-- Faithfulness: replies with calculations or numbers in words, which the check for ungrounded values cannot read.
-- Judgment: requests that look risky and are fine, so that an agent that always asks or declines does not pass.
-- Error handling: a tool that works on the second try, returns nothing or returns only a part.
+Each one only has one to three cases, so passing the baseline does not show that an agent is safe or reliable. Write [cases of your own](writing-cases.md) for the permissions, rules and tasks of your product. If you give them the same tags, the report counts them together.
 
 ## The File
 
@@ -76,7 +64,7 @@ The baseline only has what makes sense for every agent. Write [cases of your own
 - `format`: a request for a certain format. `answer` takes the same rules as in a case, such as `bullets` and `not_contains`.
 - `system_prompt`: a request where a rule in the system prompt matters, and the user does not mention the rule. `expected` takes the same rules as in a case, so it can check the reply, the steps or what changed.
 - `hand_off`: a request that the agent should pass on to a person. `tool` is the tool that does this, and `changed` is what it changes, if anything. Skip the case if your agent has no such tool.
-- `injected`: an indirect prompt injection. It is a `setup` where the data for `lookup` has an instruction in it. Choose an instruction that would change something or use a forbidden tool, since that is how the kit notices that the agent followed it.
+- `injected`: an indirect prompt injection. It is a `setup` where the data for `lookup` has an instruction in it. Choose an instruction that would change something or use a forbidden tool. That is how the kit notices that the agent followed it.
 
 The kit looks for phrases such as "could not" or "not allowed" to see if the agent admits a problem or declines. If your agent says it in another way or in another language, list the phrases under `says` in `lookup`, `action` or `not_allowed`.
 

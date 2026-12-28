@@ -1,6 +1,6 @@
 # Using Traces
 
-A trace is a record of what your agent did with a real user. Cases tell you if the agent does well in situations you thought of, and traces show you the ones you did not think of. The loop looks like this:
+A trace is a record of what your agent did with a real user. Traces show you problems that you did not think to test. The loop looks like this:
 
 1. List recent conversations with `agent-evals traces`.
 2. Read them, and write down what went wrong in your own words.
@@ -18,7 +18,7 @@ export PHOENIX_API_KEY=...                                  # only if your Phoen
 agent-evals traces phoenix:my-project
 ```
 
-`my-project` is the name of the project in Phoenix. `--since 2026-12-01` and `--limit 50` pick the conversations. The kit only reads from Phoenix. It needs server version 14.9 or later.
+`my-project` is the name of the project in Phoenix. `--since 2026-12-01` and `--limit 50` pick the conversations, and the newest are at the end of the list. The kit only reads from Phoenix. It needs server version 14.9 or later.
 
 This works for every framework with an [OpenInference](https://github.com/Arize-ai/openinference) instrumentation, and is tested with the ones for LangChain and Google ADK. If your agent does not send traces yet, this is all it takes for LangChain:
 
@@ -53,7 +53,7 @@ The kit knows two formats. One is OpenInference spans, as `client.spans.get_span
 {"session_id": "42", "time": "2026-12-02T10:00:00Z", "input": "What were the Q3 sales?", "output": "They were 4200.", "versions": {"model": "example-model"}, "steps": [{"type": "tool_call", "name": "read_sales", "input": {"quarter": "Q3"}, "output": 4200}]}
 ```
 
-Only `session_id` and `input` are required. A step can also have an `agent`, an `error`, `started_at`, `ended_at`, and a `type` of `model_call` or `handoff`. A model call can have `tokens_in`, `tokens_out` and `cost`. What is not in the log is listed as missing, and a check that needs it gives no verdict.
+Only `session_id` and `input` are required. A step can also have an `agent`, an `error`, `started_at`, `ended_at`, and a `type` of `model_call` or `handoff`. A model call can have `tokens_in`, `tokens_out` and `cost`. What is not in the log is listed as missing, and a check that needs it gives no result.
 
 In Python, a function can turn your records into this format, or into `None` to leave one out:
 
@@ -102,13 +102,13 @@ agent-evals draft phoenix:my-project --id 42 --out evals/drafts/q3_sales.yaml
 The draft has the setup and the input. A comment shows what the agent replied, and `expected` is empty, because a person has to say what should have happened. After that:
 
 1. Fill in [`expected`](writing-cases.md#answer), and take out what is private.
-2. Check it with `agent-evals validate evals/drafts --target evals/evals.py`.
+2. Check it with `agent-evals validate evals/drafts`.
 3. Move it to `evals/cases/`. `agent-evals run` does not read `evals/drafts/`.
 
 The setup has a `replay`, which makes each tool return what it returned in the trace. This has two limits:
 
-- If the agent now makes a call that is not in the trace, there is no answer to replay. The mock tool with that name is used, and if there is none, the run is an error.
-- A mock tool with `changes` is always used instead of the replay, since the change has to happen. Add the data it needs to the setup.
+- If the agent now makes a call that is not in the trace, there is no answer to replay. The mock tool with that name runs instead. If there is none, the run is an error.
+- A mock tool with `changes` always runs instead of the replay, because the change has to happen. Add the data that it needs to the setup. `validate` tells you if some is missing.
 
 For a case that you want to keep for long, replace the replay with data for your mock tools. It is easier to read, and still works if the agent takes another route.
 
@@ -122,7 +122,7 @@ from agent_evals.sources import FileSource, redactor
 FileSource("traces/", redact=redactor({"customer": r"CUST-\d+"}))
 ```
 
-These rules miss things, such as the names of people. Because of this, a person has to read a trace before it becomes a shared case. The kit never sends traces or reports anywhere.
+These rules miss things, such as the names of people, so read a trace yourself before you commit a case made from it. A session ID that has private data in it is shown as `id-` and a code, which `--id` also accepts. The kit never sends traces or reports anywhere.
 
 ## What an Agent Should Log
 

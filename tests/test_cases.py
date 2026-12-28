@@ -82,3 +82,17 @@ def test_the_cases_in_a_folder_can_share_a_setup(tmp_path):
     (tmp_path / "setup.yaml").write_text("[1]")
     with pytest.raises(CaseError, match="setup.yaml must be a mapping"):
         load_cases(tmp_path)
+
+
+def test_keys_are_text_like_in_the_data_of_a_mock(tmp_path):
+    found, = load(tmp_path, GOOD.replace("setup: {now: 2026-12-28 09:00}", "setup: {now: 2026-12-28 09:00, orders: {17: {status: open}}}"))
+    assert found.state == {"orders": {"17": {"status": "open"}}}
+
+
+def test_a_mistake_in_a_shared_setup_names_that_file(tmp_path):
+    (tmp_path / "a.yaml").write_text(GOOD)
+    (tmp_path / "setup.yaml").write_text("now: [")
+    with pytest.raises(CaseError, match=r"setup.yaml, line \d"):
+        load_cases(tmp_path)
+    (tmp_path / "setup.yaml").write_text("# nothing yet")
+    assert load_cases(tmp_path)

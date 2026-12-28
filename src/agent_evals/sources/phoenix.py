@@ -27,19 +27,22 @@ class PhoenixSource(Source):
 
     def _runs(self, since: Optional[datetime], limit: Optional[int]) -> Iterator[Run]:
         """The newest messages say which conversations to read. Those are then read from their first message on."""
-        traces: dict[str, list[str]] = {}
-        for root in self._roots(limit or ALL, start_time=since):
-            session, trace = root["attributes"].get("session.id"), root["context"]["trace_id"]
-            if session is None:
-                traces[trace] = [trace]
-            elif session not in traces:
-                traces[session] = self._session(session)
-        yield from self._read([i for ids in traces.values() for i in ids])
+        messages = limit or ALL
+        while True:
+            roots = self._roots(messages, start_time=since)
+            found = dict.fromkeys((r["attributes"].get("session.id"), r["context"]["trace_id"])
+                                  if r["attributes"].get("session.id") is None else (r["attributes"]["session.id"], None)
+                                  for r in roots)
+            if limit is None or len(found) >= limit or len(roots) < messages:
+                break
+            messages *= 4       # several of them were from the same conversation
+        newest = list(found)[:limit]
+        yield from self._read([i for session, trace in newest for i in ([trace] if session is None else self._session(session))])
 
     def get(self, id: str) -> Optional[Run]:
         """Only reads this one, which is a session ID, or a trace ID if the trace has no session."""
         run = next(self._read(self._session(id) or [id]), None)
-        return self.redact(run) if run and self.redact else run
+        return self._clean(run) if run else super().get(id)
 
     def _session(self, session: str) -> list[str]:
         return [r["context"]["trace_id"] for r in self._roots(ALL, attributes={"session.id": session})]
