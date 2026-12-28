@@ -1,7 +1,5 @@
 """Connects the support agent to agent-evals. This is the only file that knows about both."""
 
-import asyncio
-
 from agent_evals import AgentSpec, KitError, Reply, Result
 
 from .agent import BUGS, SupportAgent
@@ -14,16 +12,11 @@ PRICE = {"tokens_in": 1e-6, "tokens_out": 5e-6}     # made up, in dollars per to
 class SupportSession:
     def __init__(self, env, bugs=(), model=scripted_model):
         self.env, self.bugs, self.model = env, bugs, model
-        self.loop = asyncio.new_event_loop()        # one for the whole chat, since clients often keep a connection
         self.agent = SupportAgent(self.call_model, env.tools_for("support"), f"{env.now:%Y-%m-%d}", bugs)
 
-    def send(self, message):
-        answer = self.loop.run_until_complete(self.agent.ask(message))
+    async def send(self, message):
+        answer = await self.agent.ask(message)
         return Reply(answer.text, "waiting_for_approval" if answer.waiting else "done", answer.action)
-
-    def close(self):
-        self.loop.run_until_complete(self.loop.shutdown_default_executor())
-        self.loop.close()
 
     async def call_model(self, messages):
         try:

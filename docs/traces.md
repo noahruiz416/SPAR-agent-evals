@@ -52,9 +52,9 @@ These rules miss things, such as the names of people. Because of this, a person 
 ## Turn a Failure Into a Case
 
 ```bash
-agent-evals draft traces/log.jsonl --id 42 --out cases/drafts/q3_sales.yaml
+agent-evals draft traces/log.jsonl --id 42 --out evals/drafts/q3_sales.yaml
 ```
 
-The draft has the setup and the input, and `expected` is empty because a person has to write what should have happened. After that, `agent-evals validate` checks it.
+The draft has the setup and the input, and `expected` is empty because a person has to write what should have happened. After that, `agent-evals validate` checks it. Keep drafts out of `evals/cases/`, because everything in that folder is run.
 
 The case has a `replay`, which makes the tools return what they returned in the trace. A fake tool that changes data is used instead of the replay. If the agent makes a call that the trace does not have and there is no fake version of that tool, the run is reported as an error, so add a fake tool or the missing call.

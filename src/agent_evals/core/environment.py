@@ -11,7 +11,7 @@ import json
 import math
 import threading
 from datetime import datetime, timezone
-from typing import Any, Callable, Iterable, Optional
+from typing import Any, Callable, Iterable, Optional, Union
 
 from .cases import Case, CaseError
 from .changes import diff, problems
@@ -44,8 +44,13 @@ class FakeTool:
         self.signature = signature.replace(parameters=parameters[1:])
 
 
-def fake_tool(name: Optional[str] = None, changes: Iterable[str] = ()) -> Callable[[Callable], FakeTool]:
-    """Turn a function into a fake tool. `changes` lists the parts of the state it may change."""
+def fake_tool(name: Union[str, Callable, None] = None, changes: Iterable[str] = ()) -> Any:
+    """Turn a function into a fake tool. `changes` lists the parts of the state it may change.
+
+    A tool that changes nothing can use `@fake_tool` without brackets.
+    """
+    if callable(name):
+        return FakeTool(name, name.__name__, ())
     return lambda function: FakeTool(function, name or function.__name__, changes)
 
 
@@ -84,8 +89,13 @@ class Environment:
 
     # what an adapter uses
 
+    @property
+    def tools(self) -> Tools:
+        """The tools, for an agent that works alone."""
+        return self.tools_for("agent")
+
     def tools_for(self, agent: str) -> Tools:
-        """The tools an agent should use. Each call is recorded under the name of that agent."""
+        """The tools for one of several agents. Each call is recorded under the name of that agent."""
         names = dict.fromkeys([*self._tools, *(call["tool"] for call in self._replay)])
         return Tools({name: self._bind(agent, name) for name in names},
                      lambda name: self._bind(agent, name))

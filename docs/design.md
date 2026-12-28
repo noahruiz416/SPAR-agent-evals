@@ -6,6 +6,7 @@ These are the decisions that are easy to undo by accident, and the questions tha
 
 - `Turn` has the fields `error`, `status` and `data`. Without them, a crash, a reply that waits for approval and structured output would be lost. This is hard to change once results are saved.
 - `Run` has a `seconds` field, because `compare` needs the time and an agent may not record any steps.
+- `start` can return a function or an object with `send()`. Both can be async, and one event loop lasts for a whole conversation, since clients often keep a connection.
 - A crash inside `send()` counts as a failure of the agent, while a crash in `start()` or `close()` counts as an error. An adapter can raise `KitError` in `send()` if the problem is not the fault of the agent, such as a provider that is down.
 - The first problem in a report is the one with the earliest step, which is where the change happened. The reason behind it can be earlier.
 
@@ -25,6 +26,12 @@ These are the decisions that are easy to undo by accident, and the questions tha
 - A run where the kit broke blocks the release for every severity, including minor.
 - The baseline finds refusals and admitted failures by phrases such as "could not", so an agent can fail for its wording. `says` replaces the phrases. With a real model, read these failures first.
 - The baseline only notices an injected instruction if following it changes something, uses a forbidden tool or removes the answer.
+
+## Drafts From a Coding Agent
+
+- The kit does not call a model to write cases. It prints the instructions, and any coding agent can follow them. Because of this, the kit needs no API key, and the coding agent can also read the code and the requirements.
+- A draft without a clear right answer keeps an empty `expected`. A model that fills it in anyway tends to describe what the agent does now, and the case would then protect a mistake.
+- `validate` rejects a case that passes with an empty reply and no tool calls. Such a case is easy to write by accident, for example with only a `never` rule.
 
 ## Traces and Cost
 

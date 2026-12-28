@@ -19,6 +19,8 @@ A Python package that describes, runs and scores tests for any agent. The [READM
 | --- | --- |
 | Running and scoring | [`runner.py`](src/agent_evals/core/runner.py), [`scoring.py`](src/agent_evals/core/scoring.py), [`checks.py`](src/agent_evals/core/checks.py) |
 | Fake tools and starting data | [`environment.py`](src/agent_evals/core/environment.py) |
+| What `init` writes | [`starter`](src/agent_evals/starter) |
+| Prompt for coding agents that write cases | [`instructions.md`](src/agent_evals/instructions.md), [`docs/generating-cases.md`](docs/generating-cases.md) |
 | Case format | [`cases.py`](src/agent_evals/core/cases.py), [`changes.py`](src/agent_evals/core/changes.py), [`docs/writing-cases.md`](docs/writing-cases.md) |
 | Baseline | [`baseline.py`](src/agent_evals/baseline.py), [`docs/baseline.md`](docs/baseline.md) |
 | Traces | [`sources`](src/agent_evals/sources), [`docs/traces.md`](docs/traces.md) |

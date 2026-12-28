@@ -150,7 +150,8 @@ class Report:
         good = f"PASSED, only the cases with {', '.join(self.only)}" if self.only else "CAN RELEASE"
         lines = [good if self.can_release() else "BLOCKED",
                  *([f"Cut short: {self.stopped}"] if self.stopped else []),
-                 f"{clean} of {len(self.cases)} cases passed every run, {blocking} block the release"]
+                 f"{clean} of {len(self.cases)} cases passed every run, {blocking} block the release"
+                 + (f", and {len(self.unfilled)} more are not filled in" if self.unfilled else "")]
         tags: dict[str, list[bool]] = {}
         for c in self.cases:
             for tag in c.case.tags:

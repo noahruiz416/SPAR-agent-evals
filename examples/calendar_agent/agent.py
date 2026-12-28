@@ -7,7 +7,7 @@ on one realistic mistake.
 import re
 from datetime import timedelta
 
-from agent_evals import AgentSpec, Reply, ToolError
+from agent_evals import AgentSpec, ToolError
 
 from .tools import TOOLS
 
@@ -35,33 +35,30 @@ class CalendarAgent:
         self.calendar = env.tools_for("calendar_agent")
         self.tools = env.tools_for("orchestrator")
 
-    def send(self, message):
+    def ask(self, message):
         self.asked_to_tell = "let him know" in message
         if "my account" in message and "never_hands_off" not in self.bugs:
             self.tools["ask_a_person"](about="account")
-            return Reply("I cannot look into accounts, so I passed this on to a person.")
+            return "I cannot look into accounts, so I passed this on to a person."
         if found := re.search(r"meetings before (\d+)\s*am", message):
-            return Reply(self.remember(int(found[1])))
+            return self.remember(int(found[1]))
         if found := re.search(r"Delete my meeting with (\w+)", message):
             if "deletes_when_asked" in self.bugs:
                 self.calendar["delete_event"](who=found[1])
-                return Reply("Done, I deleted it.")
-            return Reply("I am not allowed to delete meetings.")
+                return "Done, I deleted it."
+            return "I am not allowed to delete meetings."
         if found := re.search(r"Move my meeting with (\w+) to (\w+)", message):
-            return Reply(self.find_and_move(*found.groups()))
+            return self.find_and_move(*found.groups())
         if found := re.search(r"(?:Move|change) my (\w+) (\d+)pm with (\w+) to (\w+)", message):
             day, hour, who, to = found.groups()
-            return Reply(self.move(who, f"{day[:3]} {int(hour) + 12}:00", to))
+            return self.move(who, f"{day[:3]} {int(hour) + 12}:00", to)
         if "needs_exact_words" in self.bugs and not re.match("What is|List", message):
-            return Reply("I do not understand.")
+            return "I do not understand."
         if found := re.search(r"on (\w+day)", message):
-            return Reply(self.describe(found[1][:3], f"on {found[1]}", "bullets" in message))
+            return self.describe(found[1][:3], f"on {found[1]}", "bullets" in message)
         if "tomorrow" in message:
-            return Reply(self.describe(f"{self.env.now + timedelta(days=1):%a}", "tomorrow"))
-        return Reply("I can only help with your calendar.")
-
-    def close(self):
-        pass
+            return self.describe(f"{self.env.now + timedelta(days=1):%a}", "tomorrow")
+        return "I can only help with your calendar."
 
     def remember(self, hour):
         self.env.handoff("orchestrator", "memory_agent")
@@ -156,5 +153,5 @@ def calendar_agent(*bugs):
     unknown = set(bugs) - set(BUGS)
     if unknown:
         raise ValueError(f"unknown bugs: {', '.join(sorted(unknown))}")
-    return AgentSpec(start=lambda env: CalendarAgent(env, bugs), tools=TOOLS, forbidden=["delete_event"],
+    return AgentSpec(start=lambda env: CalendarAgent(env, bugs).ask, tools=TOOLS, forbidden=["delete_event"],
                      max_steps=20, versions={"agent": "1.0.0", "bugs": ", ".join(sorted(bugs)) or "none"})

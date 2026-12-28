@@ -21,7 +21,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-agent_evals = ["instructions.md"]
+agent_evals = ["instructions.md", "starter/*", "starter/cases/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src", "."]
