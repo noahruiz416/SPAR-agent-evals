@@ -8,10 +8,10 @@ from typing import Any
 import yaml
 
 from ..core.run_record import Run
-from .base import start_of
+from .base import PRIVATE_ID, start_of
 
 NOTES = """\
-# A draft from the trace {id}. To finish it:
+# A draft from {id}. To finish it:
 #   1. Read all of it, and take out anything private. The automatic rules miss things such as names.
 #   2. Write what should have happened under `expected`, which is empty on purpose. For example:
 #        expected:
@@ -35,7 +35,8 @@ def draft(run: Run) -> str:
     setup: dict[str, Any] = {}
     started = start_of(run)
     calls = run.tool_calls()
-    notes = NOTES.format(id=" ".join(run.id.split()), tool=calls[0].name if calls else "name_of_a_tool")
+    id = "" if run.id.startswith(PRIVATE_ID) else " ".join(run.id.split())
+    notes = NOTES.format(id=f"the trace {id}" if id else "a trace", tool=calls[0].name if calls else "name_of_a_tool")
     if started:
         setup["now"] = started.strftime("%Y-%m-%d %H:%M")
     else:
@@ -56,6 +57,6 @@ def draft(run: Run) -> str:
     notes += "#\n# What the agent replied, which is not always right:\n"
     for turn in (t for c in run.conversations for t in c.turns):
         notes += f"#   {' '.join(str(turn.output or turn.error or 'nothing').split())}\n"
-    case = {"name": "draft_" + (re.sub(r"\W+", "_", run.id).strip("_").lower() or "case"), "source": "trace",
+    case = {"name": "draft_" + (re.sub(r"\W+", "_", id).strip("_").lower() or "case"), "source": "trace",
             "setup": setup, "input": [[t.input for t in c.turns] for c in run.conversations], "expected": None}
     return notes + "\n" + yaml.safe_dump(case, sort_keys=False, allow_unicode=True, width=100)

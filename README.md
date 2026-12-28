@@ -56,7 +56,7 @@ With uv, put `uv run` in front. This works right away and is free, because `init
 says_when_an_order_arrives   PASS   5/5 runs passed   major
 ```
 
-Next, replace that agent with your own.
+Next, replace that agent with your own, and the three cases in `evals/cases/` with cases for it. The ones from `init` only fit the placeholder.
 
 ## 1. Connect Your Agent
 
@@ -74,8 +74,13 @@ from pathlib import Path
 from agent_evals import AgentSpec, ToolError, load_cases, mock_tool
 from your_product import MyAgent
 
+@mock_tool
+def list_orders(state):                     # `state` is the data of the case
+    """List the orders of the customer."""
+    return state["orders"]
+
 @mock_tool(changes=["orders"])              # the data that this tool may change
-def cancel_order(state, order: str):        # `state` is the data of the case. The rest is as in the real tool
+def cancel_order(state, order: str):        # the arguments after `state` are those of the real tool
     """Cancel an order."""
     if order not in state["orders"]:
         raise ToolError(f"there is no order {order}")       # raised in your agent, like an error of the real tool
@@ -85,7 +90,7 @@ def cancel_order(state, order: str):        # `state` is the data of the case. T
 def start(env):                             # called once per conversation
     return MyAgent(tools=env.tools, today=env.now).ask      # a function from a message to the reply
 
-agent = AgentSpec(start=start, tools=[cancel_order])
+agent = AgentSpec(start=start, tools=[list_orders, cancel_order], versions={"prompt": "v1"})
 suite = load_cases(Path(__file__).parent / "cases")
 ```
 
@@ -151,7 +156,7 @@ Versions:
   prompt: v1 before, v2 now
 ```
 
-Below this is a table with the success rate, time, tokens and cost of both reports.
+`Versions` comes from the `AgentSpec`. Below this is a table with the success rate and time, and with tokens and cost if your agent reports them.
 
 A run ends as `ERROR` if the test itself broke, for example because a mock tool crashed. That does not count against the agent.
 
@@ -160,7 +165,7 @@ A run ends as `ERROR` if the test itself broke, for example because a mock tool 
 Traces show you problems that you did not think to test. If your agent sends them to [Phoenix](https://phoenix.arize.com), name the project:
 
 ```bash
-pip install arize-phoenix-client
+uv add --dev arize-phoenix-client       # or pip install
 export PHOENIX_COLLECTOR_ENDPOINT=http://localhost:6006      # and PHOENIX_API_KEY, if yours needs one
 
 agent-evals traces phoenix:my-project

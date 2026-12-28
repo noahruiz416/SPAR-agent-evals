@@ -40,6 +40,7 @@ class Case:
     now: datetime = field(init=False)
 
     def __post_init__(self) -> None:
+        self.setup, self.expected = text_keys(self.setup), text_keys(self.expected)
         try:
             self._validate()
         except CaseError as error:
@@ -173,23 +174,33 @@ def read_case(data: Any, shared: dict[str, Any]) -> Case:
 
 
 class Loader(yaml.SafeLoader):
-    """Plain YAML would read 14:00 as 840, no as false and a date as an object, so those stay text here. A key is always text."""
+    """Plain YAML would read 14:00 as 840, no as false and a date as an object, so those stay text here."""
 
     yaml_implicit_resolvers: dict = {}
 
     def construct_mapping(self, node, deep=False):
-        keys = [self.construct_object(k, deep=True) for k, _ in node.value]
+        keys = [as_key(self.construct_object(k, deep=True)) for k, _ in node.value]
         for key in keys:
             if keys.count(key) > 1:     # the first one would be dropped without a word
                 raise yaml.MarkedYAMLError(problem=f"{key} is there twice", problem_mark=node.start_mark)
-        # the data goes through JSON, where every key is text
-        return {k if isinstance(k, str) else json.dumps(k): v for k, v in super().construct_mapping(node, deep).items()}
+        return super().construct_mapping(node, deep)
 
 
 for tag, pattern, first in (("null", r"~|null|", ["~", "n", ""]), ("bool", r"true|false", list("tf")),
                             ("int", r"-?(0|[1-9]\d*)", list("-0123456789")),
                             ("float", r"-?(0|[1-9]\d*)\.\d+(?:e[-+]?\d+)?", list("-0123456789"))):
     Loader.add_implicit_resolver(f"tag:yaml.org,2002:{tag}", re.compile(rf"^(?:{pattern})$"), first)
+
+
+def text_keys(value: Any) -> Any:
+    """The data goes through JSON, where every key is text. Otherwise 17 in a case would never match "17" in the state."""
+    if isinstance(value, dict):
+        return {as_key(k): text_keys(v) for k, v in value.items()}
+    return [text_keys(v) for v in value] if isinstance(value, list) else value
+
+
+def as_key(key: Any) -> str:
+    return key if isinstance(key, str) else json.dumps(key, default=str)
 
 
 def need(ok: Any, message: str) -> None:

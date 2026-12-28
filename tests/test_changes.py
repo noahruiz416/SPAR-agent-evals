@@ -119,7 +119,9 @@ def test_text_and_numbers_that_look_the_same_are_told_apart():
 @pytest.mark.parametrize("phrase, text, found", [
     ("200", "Sales were 4,200.", False), ("200", "It is $200.", True), ("200", "It is $200.00.", True),
     ("200", "It is 200.75", False), ("200", "from 200, or more", True), ("4,200", "Sales were 4,200.", True),
-    ("5", "It is 3.5", False), ("2", "Rows 1,2,3", True), ("3pm", "at 13pm", False), ("4", "4,200", False)])
+    ("5", "It is 3.5", False), ("2", "Rows 1,2,3", True), ("3pm", "at 13pm", False), ("4", "4,200", False),
+    ("2027", "It arrives on 05.01.2027.", True), ("200", "sizes 100, 200, 300", True), ("1", "see 1.2.3", True),
+    ("200", "4,200 or 200", True), ("order 200", "order 200.75", False), ("$200", "$200.5", False), ("0.5", "10.5", False)])
 def test_a_number_is_not_found_inside_another(phrase, text, found):
     assert (missing_text({"contains": phrase}, text) == []) == found
 

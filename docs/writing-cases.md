@@ -75,7 +75,7 @@ A coding agent such as Claude Code or Codex can write drafts, from a list of thi
 
 A request is only the input of a case. The right result has to come from your requirements, so the coding agent leaves `expected` empty when they do not say, and a person approves each draft.
 
-First, write one request per line in a text file, the way a user would say it. Between 10 and 20 at a time is enough to review with care. Take out names and other private details.
+First, write one request per line in a text file, the way a user would say it. Do 10 to 20 at a time, so that you can review each one. Take out names and other private details.
 
 ```
 Move my 2pm with Sam to Thursday
@@ -125,7 +125,7 @@ agent-evals validate evals/drafts
 
 This finds mistakes in the format, tools that do not exist, duplicates, and cases that an agent that does nothing would pass. A draft with an empty `expected` is listed too, because it waits for your answer. Then read each draft and ask:
 
-- Is the expected result what the requirements say? It can also be a copy of what the agent does now.
+- Does the expected result come from the requirements, or did the coding agent copy what your agent does now?
 - Can a wrong agent fail it, with this setup?
 - Would you want to know if this went wrong? If not, delete it.
 
@@ -176,7 +176,7 @@ Each inner list is one conversation. The agent is started again for every conver
 
 These rules apply to the last reply.
 
-- `contains`: a phrase, or a list of phrases that all have to be there. Upper case does not matter. It has to be a whole word or number, so `3pm` does not match `13pm`, and `200` does not match `4,200`.
+- `contains`: a phrase, or a list of phrases that all have to be there. Upper case does not matter. It has to be a whole word or number, so `3pm` does not match `13pm`, and `200` does not match `4,200` or `200.75`.
 - `contains_any`: a list where one phrase is enough, such as `[3pm, "3:00 pm"]`.
 - `not_contains`: a phrase or a list of phrases that may not be there.
 - `bullets`: how many bullets or numbered lines the reply has.

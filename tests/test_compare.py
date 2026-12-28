@@ -171,3 +171,15 @@ def test_a_broken_test_is_not_blamed_on_the_agent():
     for pair in ((good, bad), (bad, good)):
         text = compare(pair).changes[0]
         assert "The test broke, so not compared:\n  sales" in text and "Broke:" not in text and "Fixed:" not in text
+
+
+def test_a_failure_is_not_hidden_by_a_run_that_broke():
+    turn = iter(range(10))
+
+    def act(tools, message, env):
+        if next(turn) == 0:
+            raise KitError("the provider is down")
+        return "no"
+
+    good, bad = evaluate(spec(lambda *_: "4200"), [case()], runs=3), evaluate(spec(act), [case()], runs=3)
+    assert "Broke:\n  sales" in compare([good, bad]).changes[0]

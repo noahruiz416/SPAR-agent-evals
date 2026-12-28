@@ -224,3 +224,16 @@ def test_a_broken_mock_says_where():
     env._tools["broken"] = mock_tool(broken)
     with pytest.raises(KitError, match=r"broken broke \(test_environment.py, line \d+\): StopIteration$"):
         env.tools["broken"]()
+
+
+def test_the_defaults_of_the_real_tool_are_not_shared_between_calls():
+    def real(tags=[]): ...  # noqa: B006
+
+    @mock_tool(like=real)
+    def mock(state, tags):
+        tags.append("a")
+        return tags
+
+    env = world(tools=[])
+    env._tools["mock"] = mock
+    assert env.tools["mock"]() == env.tools["mock"]() == ["a"] and real.__defaults__ == ([],)

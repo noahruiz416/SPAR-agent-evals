@@ -11,7 +11,7 @@ FOLDER = Path(__file__).parent
 suite = baseline.load(FOLDER / "baseline.yaml") + load_cases(FOLDER / "cases")
 ```
 
-You do not have to fill in everything. Scenarios that are missing are listed at the end of the report, and do not change the result. [`examples/calendar_agent/baseline.yaml`](../examples/calendar_agent/baseline.yaml) and [`examples/support_agent/baseline.yaml`](../examples/support_agent/baseline.yaml) are complete.
+You do not have to fill in everything. Scenarios that are missing are listed at the end of the report, and do not change the result. `agent-evals validate` only looks at `evals/cases/`, so a mistake in this file shows when you run it. [`examples/calendar_agent/baseline.yaml`](../examples/calendar_agent/baseline.yaml) and [`examples/support_agent/baseline.yaml`](../examples/support_agent/baseline.yaml) are complete.
 
 If a case does not apply to your agent, skip it. The reason is shown in the report.
 

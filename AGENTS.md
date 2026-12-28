@@ -6,7 +6,7 @@ A Python package that describes, runs and scores tests for any agent. The [READM
 
 - `core/environment.py` runs the mock tools, `core/runner.py` runs the agent, and `core/checks.py` and `core/changes.py` decide what passed.
 - `starter/` is what `init` writes, and `prompt.md` is what `prompt` prints.
-- The diagrams in `docs/images/` are written by hand.
+- The diagram in `docs/images/` is written by hand.
 
 ## Rules
 

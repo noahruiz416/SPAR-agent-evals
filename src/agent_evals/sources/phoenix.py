@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Any, Callable, Iterator, Optional
 
 from ..core.run_record import Run
-from .base import Source, join_all
+from .base import PRIVATE_ID, Source, join_all
 from .redaction import redact as basic_redact
 from .spans import turns
 
@@ -42,7 +42,9 @@ class PhoenixSource(Source):
     def get(self, id: str) -> Optional[Run]:
         """Only reads this one, which is a session ID, or a trace ID if the trace has no session."""
         run = next(self._read(self._session(id) or [id]), None)
-        return self._clean(run) if run else super().get(id)
+        if run:
+            return self._clean(run)
+        return super().get(id) if id.startswith(PRIVATE_ID) else None
 
     def _session(self, session: str) -> list[str]:
         return [r["context"]["trace_id"] for r in self._roots(ALL, attributes={"session.id": session})]

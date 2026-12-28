@@ -2,7 +2,7 @@
 
 import pytest
 
-from agent_evals import CaseError, load_cases
+from agent_evals import Case, CaseError, load_cases
 
 GOOD = """
 name: a
@@ -96,3 +96,10 @@ def test_a_mistake_in_a_shared_setup_names_that_file(tmp_path):
         load_cases(tmp_path)
     (tmp_path / "setup.yaml").write_text("# nothing yet")
     assert load_cases(tmp_path)
+
+
+def test_keys_are_text_in_python_as_well(tmp_path):
+    found = Case("a", {"now": "2026-12-28 09:00", "orders": {17: "x"}}, [["hi"]], {"changed": {"orders": {17: "y"}}})
+    assert found.state == {"orders": {"17": "x"}} and found.expected == {"changed": {"orders": {"17": "y"}}}
+    with pytest.raises(CaseError, match="17 is there twice"):
+        load(tmp_path, GOOD.replace("setup: {now: 2026-12-28 09:00}", 'setup: {now: 2026-12-28 09:00, orders: {17: a, "17": b}}'))

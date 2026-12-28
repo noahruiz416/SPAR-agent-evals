@@ -156,3 +156,22 @@ def test_validate_finds_the_folder_by_itself(tmp_path, monkeypatch, capsys):
     case_file = next((tmp_path / "evals" / "cases").glob("*.yaml"))
     case_file.write_text(case_file.read_text().replace("contains", "contain", 1))
     assert main(["validate"]) == 1 and "Did you mean contains" in capsys.readouterr().out
+
+
+def test_validate_never_skips_the_agent_quietly(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    main(["init", "evals/support"])
+    folder = tmp_path / "evals" / "support"
+    draft = folder / "drafts" / "a.yaml"
+    draft.parent.mkdir()
+    draft.write_text((folder / "cases" / "order_arrives.yaml").read_text().replace("call: find_order", "call: track"))
+    assert main(["validate", "evals/support/drafts"]) == 1
+    assert "path names track" in capsys.readouterr().out                # from the evals.py next to the folder
+    broken = folder / "cases" / "broken.yaml"
+    broken.write_text("name: x")
+    assert main(["validate", "evals/support/drafts"]) == 1 and "broken.yaml" in capsys.readouterr().out
+    broken.unlink()
+    (folder / "evals.py").write_text("import no_such_package")
+    assert main(["validate", "evals/support/cases"]) == 0
+    assert "not compared with the agent" in capsys.readouterr().err
+    assert main(["validate", "evals/support/cases", "--target", "evals/support/evals.py"]) == 2

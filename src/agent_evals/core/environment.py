@@ -249,10 +249,10 @@ class Environment:
     def _apply(self, tool: MockTool, bound: inspect.BoundArguments, step: Step) -> Any:
         """Run the mock on a copy, so that a call that fails leaves nothing half done."""
         state = copy.deepcopy(self._state)
-        given = inspect.BoundArguments(bound.signature, copy.deepcopy(bound.arguments))
+        given = inspect.BoundArguments(bound.signature, dict(bound.arguments))
         given.apply_defaults()      # those of the real tool, which the mock may not repeat
         try:
-            output = plain(tool.function(state, *given.args, **given.kwargs))
+            output = plain(tool.function(state, *copy.deepcopy(given.args), **copy.deepcopy(given.kwargs)))
             state = plain(state)
         except ToolError:
             raise

@@ -63,9 +63,12 @@ class BrokenTarget(Exception):
     """The Python file of the user does not load. It shows their lines of the traceback, and not those of the kit."""
 
     def __init__(self, target: str, cause: Exception):
-        lines = [f for f in traceback.extract_tb(cause.__traceback__)
-                 if not f.filename.startswith((str(HERE), "<frozen")) and "importlib" not in f.filename]
-        text = "".join(traceback.format_list(lines) + traceback.format_exception_only(type(cause), cause))
+        shown = error = traceback.TracebackException.from_exception(cause)
+        while error:
+            error.stack = traceback.StackSummary.from_list(
+                [f for f in error.stack if not f.filename.startswith((str(HERE), "<frozen")) and "importlib" not in f.filename])
+            error = error.__cause__ or error.__context__
+        text = "".join(shown.format())
         hint = (" Run it from the root of your project, in the environment that has your packages."
                 if isinstance(cause, ModuleNotFoundError) else "")
         super().__init__(f"{text}\nerror: could not load {target}.{hint}")
@@ -100,7 +103,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     check = commands.add_parser("validate", help="check that cases are complete, fit the agent and are not duplicates")
     check.add_argument("path", nargs="?", type=Path, default=Path("evals/cases"), help="a case file or a folder (default: evals/cases)")
-    check.add_argument("--target", help=f"the agent that the cases have to fit. It does not run. {TARGET} (default: {DEFAULT}, if it is there)")
+    check.add_argument("--target", help=f"the agent that the cases have to fit. It does not run. {TARGET} (default: evals.py next to the folder)")
     check.set_defaults(run=validate_command)
 
     look = commands.add_parser("traces", help="list recorded conversations, and point out the ones to read first")
@@ -171,16 +174,24 @@ def compare_command(args: argparse.Namespace) -> int:
 
 
 def validate_command(args: argparse.Namespace) -> int:
-    target = args.target or (DEFAULT if Path(DEFAULT).is_file() else None)
+    agent, checks, unreadable, problems, seen, count = None, [], None, [], {}, 0
+    folder = args.path if args.path.is_dir() else args.path.parent
+    target = args.target or next((str(f) for f in (folder / "evals.py", folder.parent / "evals.py") if f.is_file()), None)
     try:
-        agent, _, checks = load_target(target) if target else (None, None, [])
-    except CaseError:       # the file loads the same cases. They are listed below, and can be compared with the agent later
-        agent, checks = None, []
-    problems, seen, count = [], {}, 0
+        if target:
+            agent, _, checks = load_target(target)
+    except CaseError as error:      # in one of the cases that evals.py loads, which can be one of these
+        unreadable = str(error)
+    except BrokenTarget as error:
+        if args.target:
+            raise
+        reason = str(error.__cause__ or error).splitlines()[0]
+        print(f"The cases were not compared with the agent, because {target} does not load: {reason}\n", file=sys.stderr)
     for file, case in read_cases(args.path):
         count += 1
         if isinstance(case, CaseError):
             problems.append(str(case))
+            unreadable = None
             continue
         for kind, key in (("name", case.name), ("setup and input", json.dumps([case.setup, case.input], sort_keys=True))):
             if (kind, key) in seen:
@@ -200,7 +211,7 @@ def validate_command(args: argparse.Namespace) -> int:
             if is_vacuous(case, agent, checks):
                 problems.append(f"{file}: case {case.name!r} passes for a no-op agent, which calls no tools and sends an empty reply. "
                                 "Say what the reply or the result should be")
-    problems = list(dict.fromkeys(problems))
+    problems = list(dict.fromkeys([*problems, *([unreadable] if unreadable else [])]))
     print("\n".join([*problems, f"{count} case{'s' * (count != 1)}, {len(problems)} problem{'s' * (len(problems) != 1)}"]))
     return 1 if problems or not count else 0
 

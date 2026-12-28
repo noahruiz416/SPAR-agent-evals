@@ -188,7 +188,7 @@ def describe_changes(old: Report, new: Report, old_name: str, new_name: str) -> 
         a, b = before[name], after[name]
         if share(a) == share(b) and a.status == b.status:
             continue
-        kind = "The test broke, so not compared" if "error" in statuses(a) | statuses(b) else \
+        kind = "The test broke, so not compared" if "error" in (a.status, b.status) else \
             "Broke" if a.status == "pass" else "Fixed" if b.status == "pass" else "Also changed"
         lists[kind].append(f"{name}: {count(a)} before, {count(b)} now")
     lists["Edited, so not compared"] = [n for n in before if n in after and n not in same]
@@ -199,10 +199,6 @@ def describe_changes(old: Report, new: Report, old_name: str, new_name: str) -> 
                          for k in dict.fromkeys([*a, *b]) if a.get(k) != b.get(k)]
     lines = [f"{title}:\n" + "\n".join(f"  {i}" for i in items) for title, items in lists.items() if items]
     return "\n\n".join([f"{new_name} against {old_name}", *(lines or ["Nothing changed."])])
-
-
-def statuses(c: CaseResult) -> set[str]:
-    return {r.status for r in c.runs}
 
 
 def share(c: CaseResult) -> float:

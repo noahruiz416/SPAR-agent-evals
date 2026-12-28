@@ -1,6 +1,6 @@
 # Using Traces
 
-A trace is a record of what your agent did with a real user. Traces show you problems that you did not think to test. The loop looks like this:
+A trace is a record of what your agent did with a real user. The loop looks like this:
 
 1. List recent conversations with `agent-evals traces`.
 2. Read them, and write down what went wrong in your own words.
@@ -11,7 +11,7 @@ A trace is a record of what your agent did with a real user. Traces show you pro
 ## Phoenix
 
 ```bash
-pip install arize-phoenix-client
+uv add --dev arize-phoenix-client       # or pip install
 export PHOENIX_COLLECTOR_ENDPOINT=http://localhost:6006      # this is also the default
 export PHOENIX_API_KEY=...                                  # only if your Phoenix needs one
 
@@ -122,7 +122,7 @@ from agent_evals.sources import FileSource, redactor
 FileSource("traces/", redact=redactor({"customer": r"CUST-\d+"}))
 ```
 
-These rules miss things, such as the names of people, so read a trace yourself before you commit a case made from it. A session ID that has private data in it is shown as `id-` and a code, which `--id` also accepts. The kit never sends traces or reports anywhere.
+These rules miss things, such as the names of people, so read a trace yourself before you commit a case made from it. A session ID that has private data in it is shown as `id-` and a code, which `--id` also accepts. The draft leaves it out. The kit never sends traces or reports anywhere.
 
 ## What an Agent Should Log
 

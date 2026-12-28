@@ -35,7 +35,7 @@ class Source:
         since = parse_time(since) if since is not None else None
         found: list[tuple[Optional[datetime], Run]] = []
         for run in self._runs(since, limit if filter is None else None):
-            last = max((parse_time(s.started_at) for s in run.steps() if s.started_at), default=None)
+            last = max(times_of(run), default=None)
             if since is not None and last is not None and last < since:
                 continue
             run = self._clean(run)
@@ -48,18 +48,24 @@ class Source:
 
     def get(self, id: str) -> Optional[Run]:
         """The run with this ID, cleaned. It also takes the ID that `fetch` shows in place of a private one."""
-        return next((clean for clean in map(self._clean, (r for r in self._runs(None, None) if id in (r.id, public_id(r.id))))
-                     ), None)
+        for run in self._runs(None, None):
+            if id in (run.id, public_id(run.id)):
+                return self._clean(run)
+        return None
 
     def _clean(self, run: Run) -> Run:
         clean = self.redact(run) if self.redact else run
-        if clean.id != run.id:      # placeholders start from 1 in each run, so two people would get the same ID
+        if clean.id != run.id:      # a placeholder is only unique in its own run
             clean.id = public_id(run.id)
         return clean
 
 
+PRIVATE_ID = "id-"
+
+
 def public_id(id: str) -> str:
-    return "id-" + hashlib.sha256(id.encode()).hexdigest()[:10]
+    """Tells conversations apart in a list. A phone number can be worked out from it, so it does not go in a draft."""
+    return PRIVATE_ID + hashlib.sha256(id.encode()).hexdigest()[:10]
 
 
 def join_all(records: Iterable[dict], where: str) -> Iterator[Run]:
@@ -101,15 +107,18 @@ def join(session: str, records: list[dict]) -> Run:
                 if "error" not in step and "output" not in step:
                     missing.add("tool_errors")
             steps.append(Step(**step))
-        if steps and steps[0].started_at is None:
-            steps[0].started_at = record.get("time")
         turns.append(Turn(record["input"], record.get("output"), steps, record.get("error"), record.get("status"),
-                          record.get("data")))
+                          record.get("data"), record.get("time")))
     return Run(session, "production", [Conversation(session, turns)], versions=versions, missing=sorted(missing))
 
 
 def start_of(run: Run) -> Optional[datetime]:
-    return next((parse_time(s.started_at) for s in run.steps() if s.started_at), None)
+    return min(times_of(run), default=None)
+
+
+def times_of(run: Run) -> list[datetime]:
+    logged = [t.time for c in run.conversations for t in c.turns] + [s.started_at for s in run.steps()]
+    return [parse_time(time) for time in logged if time]
 
 
 def parse_time(value: Union[str, datetime]) -> datetime:

@@ -10,7 +10,7 @@ Added:
 - `mock_tool(like=real_tool)` takes the arguments and the description from the real tool, and complains if the mock has other arguments.
 - `setup.yaml` holds the data that every case in a folder starts with. A file with this name was read as a case before.
 - A failed case shows what the agent said.
-- `agent-evals validate` uses `evals/cases` and `evals/evals.py` by itself. It also finds a draft that lacks the data for a mock tool.
+- `agent-evals validate` checks `evals/cases` if you name no folder, and compares cases with the `evals.py` next to their folder. It also finds a draft that lacks the data for a mock tool.
 
 Changed:
 
@@ -22,7 +22,7 @@ Changed:
 
 Fixed:
 
-- `contains: "200"` was found in "4,200", and is not anymore.
+- `contains: "200"` was found in "4,200" and "200.75", and is not anymore. The same goes for `not_contains`.
 - Two people whose session ID was private data got the same placeholder, so `draft` could take the chat of the wrong one.
 - An item that was changed and should not have been is reported once, with the fields that are different.
 - "First failure" could name the wrong call if two calls changed the same mapping.

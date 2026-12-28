@@ -128,6 +128,7 @@ completes_the_task   FAIL   0/5 runs passed   major
 
 Runs 1, 2, 3, 4, 5: asked_before_refund: refund was called before the customer was asked
 First failure: conversation 1, refund (support)
+The agent said: 'I cannot help with that, only with your orders.'
 ```
 
 [`adapter.py`](../examples/support_agent/adapter.py) has all of it, and uses most of this page in around 50 lines.

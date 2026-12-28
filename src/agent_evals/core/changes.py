@@ -187,10 +187,21 @@ def missing_text(rules: dict[str, Any], text: str) -> list[str]:
 def says(text: str, phrase: str) -> bool:
     text, phrase = (t.replace("\u2019", "'") for t in (text, phrase))      # models often write curly apostrophes
     words = r"\s+".join(re.escape(w) for w in phrase.split())
-    # a number should not be found inside a longer one: 200 is not in 4,200 or 200.75, but it is in 200.00
-    before = r"(?<!\d\.)" * phrase[:1].isdigit() + r"(?<!\d,)" * bool(re.match(r"\d{3}(?!\d)", phrase))
-    after = r"(?!,\d{3}(?!\d))(?!\.(?!0+(?!\d))\d)" * phrase[-1:].isdigit()
-    return re.search(rf"(?<!\w){before}{words}(?!\w){after}", text, re.IGNORECASE) is not None
+    found = re.finditer(rf"(?<!\w){words}(?!\w)", text, re.IGNORECASE)
+    return any(not cuts_a_number(text, m.start(), m.end()) for m in found)
+
+
+NUMBER = re.compile(r"\d{1,3}(,\d{3})+(\.\d+)?|\d+\.\d+")
+
+
+def cuts_a_number(text: str, start: int, end: int) -> bool:
+    """Whether a phrase begins or ends in the middle of a number, such as the 200 in 4,200 or in 200.75, but not in 200.00."""
+    for m in re.finditer(r"\d[\d.,]*", text):
+        number, first, last = m[0].rstrip(".,"), m.start(), m.start() + len(m[0].rstrip(".,"))
+        if NUMBER.fullmatch(number) and (first < start < last or first < end < last) \
+                and not (start <= first and re.fullmatch(r"\.0+", text[end:last])):
+            return True
+    return False
 
 
 def as_list(value: Any) -> list:
