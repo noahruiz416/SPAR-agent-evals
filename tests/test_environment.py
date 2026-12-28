@@ -4,7 +4,7 @@ import inspect
 
 import pytest
 
-from agent_evals import CaseError, Environment, KitError, ToolError, fake_tool
+from agent_evals import CaseError, Environment, KitError, ToolError, mock_tool
 from tests.helpers import TOOLS, case, run_once
 
 
@@ -83,7 +83,7 @@ def test_wrong_arguments_are_the_mistake_of_the_agent():
 
 def test_a_tool_without_a_fake_version_is_a_problem_in_the_test():
     env = world()
-    with pytest.raises(KitError, match="no fake version"):
+    with pytest.raises(KitError, match="no mock version"):
         env.tools_for("reader")["send_email"](to="a")
     assert "send_email" in env._kit_error
 
@@ -96,7 +96,7 @@ def test_a_forbidden_tool_without_a_fake_version_is_a_problem_in_the_agent():
 
 
 def test_a_call_that_fails_leaves_nothing_half_done():
-    @fake_tool(changes=["sales"])
+    @mock_tool(changes=["sales"])
     def half(state):
         state["sales"]["Q4"] = 1
         raise ToolError("timeout")
@@ -110,7 +110,7 @@ def test_a_call_that_fails_leaves_nothing_half_done():
 
 
 def test_an_agent_cannot_change_the_data_through_what_a_tool_returned():
-    @fake_tool()
+    @mock_tool()
     def everything(state):
         return state["sales"]
 
@@ -147,7 +147,7 @@ def test_a_broken_fake_tool_is_an_error_and_not_a_failure(function, reason):
             pass                # even an agent that hides the problem cannot turn it into a pass
         return "4200"
 
-    result, bad = run_once(act, case(), tools=[fake_tool(name="bad")(function)])
+    result, bad = run_once(act, case(), tools=[mock_tool(name="bad")(function)])
     assert result.status == "error" and reason in bad["kit"].reason
 
 
@@ -162,7 +162,7 @@ def test_a_misspelled_name_in_a_case_is_caught(options, name):
 
 
 def test_a_tool_that_changes_nothing_needs_no_brackets():
-    @fake_tool
+    @mock_tool
     def read(state, day: str):
         """Read a day."""
 

@@ -14,7 +14,7 @@ from typing import Any, Callable, Iterable, Optional, Protocol, Union
 
 from .cases import Case
 from .checks import Check
-from .environment import Environment, FakeTool, KitError, plain
+from .environment import Environment, MockTool, KitError, plain
 from .report import CaseResult, Report, RunResult
 from .run_record import ReplyStatus, Run
 from .scoring import name_checks, score_run
@@ -44,7 +44,7 @@ class AgentSpec:
     """Everything the kit needs to know about an agent."""
 
     start: Callable[[Environment], Union[Ask, Session]]     # called once per conversation
-    tools: list[FakeTool] = field(default_factory=list)
+    tools: list[MockTool] = field(default_factory=list)
     forbidden: list[str] = field(default_factory=list)      # tools it must never call
     max_steps: Optional[int] = None             # tool and model calls in one run
     versions: dict[str, str] = field(default_factory=dict)  # saved with every run
@@ -52,8 +52,8 @@ class AgentSpec:
     def __post_init__(self) -> None:
         if isinstance(self.forbidden, str):
             raise TypeError("forbidden must be a list of tool names")
-        if not all(isinstance(t, FakeTool) for t in self.tools):
-            raise TypeError("tools must be made with @fake_tool, so that a test never calls a real one")
+        if not all(isinstance(t, MockTool) for t in self.tools):
+            raise TypeError("tools must be made with @mock_tool, so that a test never calls a real one")
         names = [t.name for t in self.tools]
         if len(set(names)) < len(names):
             raise ValueError("two tools have the same name")

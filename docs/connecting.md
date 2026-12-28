@@ -1,20 +1,20 @@
 # Connecting an Agent
 
-The kit needs two things: a fake version of each tool, and a function that starts your agent. Both go in `evals/evals.py`, which `agent-evals init` writes for you.
+The kit needs two things: a mock version of each tool, and a function that starts your agent. Both go in `evals/evals.py`, which `agent-evals init` writes for you.
 
-## Fake Tools
+## Mock Tools
 
-A fake tool has the name and arguments of the real one, after `state`. The state is the data of the case, so the tool reads and changes that instead of a real service.
+A mock tool is a test double. It has the name and arguments of the real tool, after `state`, and runs against the in-memory state of the case instead of a real service. It updates that state, so a later call sees the change. The kit uses "mock" in the common, broad sense. In the stricter vocabulary of [Meszaros and Fowler](https://martinfowler.com/articles/mocksArentStubs.html) it is an in-memory fake, because it has working behavior and the resulting state is checked.
 
 ```python
-from agent_evals import ToolError, fake_tool
+from agent_evals import ToolError, mock_tool
 
-@fake_tool
+@mock_tool
 def read_calendar(state, day: str):
     """List the meetings on a day."""
     return [e for e in state["calendar"] if e["when"].startswith(day)]
 
-@fake_tool(changes=["calendar"])
+@mock_tool(changes=["calendar"])
 def move_event(state, who: str, to: str):
     """Move a meeting to another time."""
     event = next((e for e in state["calendar"] if e["who"] == who), None)
@@ -25,10 +25,10 @@ def move_event(state, who: str, to: str):
 ```
 
 - A tool that changes data lists the parts in `changes`. If it changes anything else, the run is an error.
-- Raise `ToolError` for a problem that the agent should handle. Any other exception means that the fake tool is broken.
-- Fakes do not have to simulate a failure such as a timeout, since a case can plan one under `failures`.
-- If the real tool has another name than the function, use `@fake_tool("calendar.move", changes=["calendar"])`.
-- A tool without a fake version is never passed on to the real one. Calling it is an error, unless it is in `forbidden`.
+- Raise `ToolError` for a problem that the agent should handle. Any other exception means that the mock tool is broken.
+- Mocks do not have to simulate a failure such as a timeout, since a case can inject one under `failures`.
+- If the real tool has another name than the function, use `@mock_tool("calendar.move", changes=["calendar"])`.
+- A tool without a mock version is never passed on to the real one. Calling it is an error, unless it is in `forbidden`.
 
 ## The Start Function
 
@@ -41,7 +41,7 @@ def start(env):
 agent = AgentSpec(start=start, tools=[read_calendar, move_event], forbidden=["delete_event"], max_steps=20)
 ```
 
-- `env.tools` has the tools as normal functions by name, with the arguments and description of the fake ones.
+- `env.tools` has the tools as normal functions by name, with the arguments and description of the mock ones.
 - `env.now` is the date and time of the case. The agent has to read it from here, or its answers will depend on the day that the test runs.
 - `forbidden` lists tools that the agent may never call, and `max_steps` is the most tool and model calls it should need in one run. Both are optional.
 - `versions={"model": "..."}` is saved with every run, so that `compare` can show what is different between two reports.

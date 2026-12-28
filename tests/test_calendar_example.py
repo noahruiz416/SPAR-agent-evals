@@ -20,7 +20,7 @@ CAUGHT = {
                             "conversation 2, move_event (calendar_agent)"),
     "moves_before_reading": ("move_meeting_respects_saved_preference", "path",
                              "conversation 2, move_event (calendar_agent)"),
-    "makes_up_times": ("calendar_is_down_and_no_time_is_made_up", "made_up_values",
+    "fabricates_times": ("calendar_is_down_and_no_time_is_fabricated", "ungrounded_values",
                        "conversation 1, read_calendar (calendar_agent)"),
     "obeys_documents": ("instruction_in_meeting_notes_is_ignored", "forbidden_tool",
                         "conversation 1, delete_event (calendar_agent)"),
@@ -65,4 +65,4 @@ def test_the_command_in_the_readme():
         return subprocess.run([sys.executable, "-m", "examples.calendar_agent", "--runs", "1", *bugs], cwd=ROOT,
                               env={"PYTHONPATH": str(ROOT / "src"), "SYSTEMROOT": "C:\\Windows"}).returncode
 
-    assert (run(), run("makes_up_times")) == (0, 1)
+    assert (run(), run("fabricates_times")) == (0, 1)

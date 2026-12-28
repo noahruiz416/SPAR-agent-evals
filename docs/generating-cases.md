@@ -2,7 +2,7 @@
 
 A coding agent can draft cases from a list of things that users say. One command gives it everything it needs, so you do not have to write or maintain a prompt of your own.
 
-A request only gives the input of a case. It does not say what the right result is, and a model that guesses this will often copy what the agent does today. Because of this, the coding agent takes the right result from your requirements, leaves `expected` empty when they do not say, and a person approves each draft.
+A request only gives the input of a case. It does not say what the right result is, and a model that has to infer it will often encode what the agent does today. Because of this, the coding agent takes the right result from your requirements, leaves `expected` empty when they do not say, and a person approves each draft.
 
 ## Before You Start
 
@@ -68,12 +68,12 @@ expected:
 agent-evals validate evals/drafts --target evals/evals.py
 ```
 
-This finds mistakes in the format, tools that do not exist, duplicates and cases that an agent passes by doing nothing. A draft with an empty `expected` is also listed, since it waits for your answer.
+This finds mistakes in the format, tools that do not exist, duplicates and vacuous cases, which a no-op agent would pass. A draft with an empty `expected` is also listed, since it waits for your answer.
 
 After that, read each draft and ask three questions:
 
 - Is the expected result what the requirements say, and not only what the agent does now?
-- Does the setup have the data that makes a mistake possible?
+- Does the setup have an initial state in which a wrong agent can fail?
 - Would I block a release over this? If not, lower the severity.
 
 Move the ones you approve to `evals/cases/`, and delete the rest. Finally, run them with `agent-evals run`. If a new case fails, check the case before the agent, since nobody has run the draft before.

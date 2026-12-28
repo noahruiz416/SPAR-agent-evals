@@ -6,7 +6,7 @@ from .agent import BUGS, SupportAgent
 from .model import NAME, ModelUnavailable, scripted_model
 from .tools import TOOLS
 
-PRICE = {"tokens_in": 1e-6, "tokens_out": 5e-6}     # made up, in dollars per token
+PRICE = {"tokens_in": 1e-6, "tokens_out": 5e-6}     # fictional, in dollars per token
 
 
 class SupportSession:

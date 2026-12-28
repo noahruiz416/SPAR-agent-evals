@@ -19,9 +19,9 @@ class Summary:
     runs: int                           # runs where the kit broke are left out, and counted in errors
     errors: int
     success: float
-    low: float                          # the 95% range of the success
+    low: float                          # 95% confidence interval of the success rate, see interval()
     high: float
-    every_run: float                    # share of cases that passed on every attempt
+    pass_k: float                       # share of cases where all k runs passed, which estimates pass^k
     cost: Optional[float]
     cost_per_success: Optional[float]
     tokens_in: Optional[int]
@@ -39,15 +39,15 @@ class Comparison:
 
     def table(self) -> str:
         """The numbers as markdown."""
-        rows = [["Name", "Success", "95% range", "Passed every run", "Cost", "Cost per success", "Tokens in",
+        rows = [["Name", "Success rate", "95% CI", "pass^k", "Cost", "Cost per success", "Tokens in",
                  "Tokens out", "Median time", "Notes"]]
         for s in self.summaries:
-            rows.append([s.name, f"{s.success:.0%}", f"{s.low:.0%}-{s.high:.0%}", f"{s.every_run:.0%}",
+            rows.append([s.name, f"{s.success:.0%}", f"{s.low:.0%}-{s.high:.0%}", f"{s.pass_k:.0%}",
                          known(s.cost, "${:.4f}"), known(s.cost_per_success, "${:.4f}"), known(s.tokens_in, "{:,}"),
                          known(s.tokens_out, "{:,}"), known(s.seconds, "{:.1f}s"), s.note])
         parts = [markdown(rows)]
         for kind, tags in self.tables.items():
-            rows = [[f"Success by {kind}", *tags]]
+            rows = [[f"Success rate by {kind}", *tags]]
             for i, s in enumerate(self.summaries):
                 rows.append([s.name, *(known(rates[i], "{:.0%}") for rates in tags.values())])
             parts.append(markdown(rows))
@@ -63,7 +63,7 @@ def compare(reports: Iterable[Report], names: Optional[list[str]] = None, minimu
 
     minimum: the success rate that is needed to be ranked.
     group: a kind of tag, such as `world` for `world:3`. Cases that share one are not independent of each other,
-        so the 95% range is worked out from whole groups.
+        so the 95% confidence interval resamples whole groups.
     """
     reports = list(reports)
     names = list(names or [f"report {i}" for i in range(1, len(reports) + 1)])
@@ -123,7 +123,7 @@ def by_group(report: Report, group: Optional[str]) -> dict[str, float]:
 
 
 def interval(values: list[float], draws: int = 4000) -> tuple[float, float]:
-    """95% range from resampling whole groups, since runs of the same case are not independent."""
+    """95% CI from resampling whole groups, since runs of the same case are not independent."""
     if set(values) in ({0.0}, {1.0}):                       # a clean sweep still is not certainty
         slack = 0.025 ** (1 / len(values))
         return (slack, 1.0) if values[0] else (0.0, 1 - slack)
@@ -133,7 +133,9 @@ def interval(values: list[float], draws: int = 4000) -> tuple[float, float]:
 
 
 def rank(reports: list[Report], summaries: list[Summary], minimum: float) -> None:
-    """Say which ones are best. A gap that could be chance is a tie."""
+    """Compare each report with the best one, using a paired bootstrap over the groups.
+
+    It does not correct for the number of reports."""
     ranked = []
     for report, s in zip(reports, summaries):
         why = ([f"cut short because {report.stopped}"] if report.stopped else [])
@@ -149,7 +151,8 @@ def rank(reports: list[Report], summaries: list[Summary], minimum: float) -> Non
     for s in ranked:
         gaps = [best.groups[g] - s.groups[g] for g in best.groups if g in s.groups]
         behind = any(gaps) and interval(gaps)[0] > 0
-        s.note = "highest success" if s is best else "behind the best" if behind else "tied with the best"
+        s.note = ("highest success rate" if s is best else
+                  "significantly below the best" if behind else "not distinguishable from the best")
     priced = [s for s in ranked if s.cost_per_success is not None]
     if len(priced) > 1:
         min(priced, key=lambda s: s.cost_per_success).note += ", cheapest per success"

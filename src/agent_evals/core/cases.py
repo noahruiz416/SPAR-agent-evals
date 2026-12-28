@@ -13,7 +13,7 @@ import yaml
 SEVERITIES = ("critical", "major", "minor")
 
 # a misspelled key would otherwise be a rule that nobody checks
-ANSWER_KEYS = {"contains", "contains_any", "not_contains", "bullets", "no_made_up_values"}
+ANSWER_KEYS = {"contains", "contains_any", "not_contains", "bullets", "grounded_values"}
 SETTINGS = ("now", "failures", "replay")       # everything else in the setup is data
 FAILURE_KEYS = {"tool", "error", "times"}
 
@@ -24,7 +24,7 @@ class CaseError(ValueError):
 
 @dataclass
 class Case:
-    """One situation and what should be true after it."""
+    """One scenario: the initial state, the user messages and the assertions about the outcome."""
 
     name: str
     severity: str
@@ -98,7 +98,7 @@ class Case:
                      f"{key} must be text or a list of texts, so put numbers in quotes")
         need(type(answer.get("bullets", 1)) is int and answer.get("bullets", 1) > 0,
              "bullets must be a whole number above 0")
-        need(isinstance(answer.get("no_made_up_values", True), bool), "no_made_up_values must be true or false")
+        need(isinstance(answer.get("grounded_values", True), bool), "grounded_values must be true or false")
         path = expected.get("path", [])
         need(is_list_of(path, dict), "path must be a list of rules")
         for rule in path:

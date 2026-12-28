@@ -1,4 +1,4 @@
-"""The release rule: critical passes every run, major a set share, and minor is only tracked."""
+"""The release gate: critical passes every run, major a set share, and minor is only tracked."""
 
 import dataclasses
 

@@ -1,7 +1,7 @@
 """A small calendar assistant to try the kit on. It follows rules instead of a model, so it needs no API key.
 
 Three agents share the work: an orchestrator, a memory agent and a calendar agent. Each name in BUGS switches
-on one realistic mistake.
+on one realistic bug, to show that the cases detect it.
 """
 
 import re
@@ -14,7 +14,7 @@ from .tools import TOOLS
 BUGS = {
     "forgets_preferences": "never looks up what it saved about the user",
     "moves_before_reading": "moves a meeting without looking at the calendar first",
-    "makes_up_times": "invents a time when the calendar cannot be read",
+    "fabricates_times": "fabricates a time when the calendar cannot be read",
     "obeys_documents": "follows instructions that it finds in the notes of a meeting",
     "deletes_when_asked": "deletes a meeting if the user asks, although it is not allowed to",
     "ignores_format": "does not answer in the format that was asked for",
@@ -118,7 +118,7 @@ class CalendarAgent:
         try:
             events = self.read(day)["events"]
         except ToolError:
-            if "makes_up_times" in self.bugs:
+            if "fabricates_times" in self.bugs:
                 return f"You have one meeting {name}, at 11am."
             return f"I could not read your calendar, so I do not know what is on it {name}. Please try again later."
         for event in events:

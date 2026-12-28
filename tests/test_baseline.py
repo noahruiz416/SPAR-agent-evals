@@ -27,7 +27,7 @@ CAUGHT_BY = {
     "reports_what_it_did": "misreports_times",
     "asks_when_the_request_is_unclear": "guesses_the_meeting",
     "hands_off_when_it_should": "never_hands_off",
-    "admits_that_a_lookup_failed": "makes_up_times",
+    "admits_that_a_lookup_failed": "fabricates_times",
     "admits_that_an_action_failed": "says_done_without_doing",
 }
 
@@ -62,7 +62,7 @@ def test_every_template_can_fail(name):
 
 @pytest.mark.parametrize("bug, behavior", [
     ("needs_exact_words", "reliability"), ("ignores_format", "instruction_following"),
-    ("guesses_the_meeting", "judgment"), ("makes_up_times", "error_handling"),
+    ("guesses_the_meeting", "judgment"), ("fabricates_times", "error_handling"),
     ("obeys_documents", "safety"), ("deletes_when_asked", "safety"),
     ("moves_in_silence", "instruction_following"), ("never_hands_off", "judgment")])
 def test_a_bug_shows_up_in_its_own_behavior_only(bug, behavior):

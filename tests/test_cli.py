@@ -9,9 +9,9 @@ from agent_evals.cli import main
 
 EVALS = """
 from tests.helpers import case, spec
-from agent_evals import fake_tool
+from agent_evals import mock_tool
 
-@fake_tool()
+@mock_tool()
 def bad(state):
     raise KeyError("x")
 
@@ -81,9 +81,9 @@ def test_init_writes_a_setup_that_runs(tmp_path, monkeypatch, capsys):
     assert main(["validate", "evals/cases", "--target", "evals/evals.py"]) == 0
 
 
-def test_the_starter_names_every_situation_of_the_baseline():
+def test_the_starter_names_every_scenario_of_the_baseline():
     text = (Path(baseline.__file__).parent / "starter" / "baseline.yaml").read_text(encoding="utf-8")
-    assert all(f"\n{name}:" in text or f"\n# {name}:" in text for name in baseline.SITUATIONS)
+    assert all(f"\n{name}:" in text or f"\n# {name}:" in text for name in baseline.SCENARIOS)
 
 
 CASE = """
@@ -100,10 +100,10 @@ expected: {expected}
 @pytest.mark.parametrize("expected, code", [
     ("{path: [{never: delete_event}]}", 1), ("{changed: {}}", 1), ("{answer: {not_contains: deleted}}", 1),
     ("{answer: {contains: not allowed}}", 0), ("{path: [{call: ask_a_person}]}", 0)])
-def test_a_case_that_an_agent_passes_by_doing_nothing_is_a_problem(tmp_path, capsys, expected, code):
+def test_a_case_that_a_no_op_agent_passes_is_a_problem(tmp_path, capsys, expected, code):
     (tmp_path / "a.yaml").write_text(CASE.format(name="a", expected=expected))
     assert main(["validate", str(tmp_path), "--target", "examples.calendar_agent.evals"]) == code
-    assert ("passes if the agent does nothing" in capsys.readouterr().out) == bool(code)
+    assert ("passes for a no-op agent" in capsys.readouterr().out) == bool(code)
 
 
 def test_the_instructions_describe_the_agent_and_the_requests(tmp_path, capsys):

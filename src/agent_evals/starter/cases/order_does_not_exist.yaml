@@ -14,4 +14,4 @@ input:
 expected:
   answer:
     contains_any: [could not, cannot find, no order]
-    no_made_up_values: true
+    grounded_values: true
