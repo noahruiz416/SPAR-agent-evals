@@ -24,6 +24,8 @@ Commit code, tests, docs and synthetic examples. Real traces, drafts made from t
 
 If you add a generated file, say in the pull request where it came from, how to make it again and why it has to be in the repository. Check that you are allowed to publish it.
 
+The files in `tests/data/` are generated. They are the spans of a LangChain and a Google ADK agent with a scripted model and fictional data, sent to a local Phoenix and read back with `client.spans.get_spans()`. Only the attributes that the kit reads were kept. They are there because every framework logs in its own way, and made-up spans would not show that.
+
 There is one exception for Gitleaks in `.gitleaksignore`. It covers a synthetic access ID in a redaction test, and anything new in that file still has to be reviewed.
 
 ### Before committing
