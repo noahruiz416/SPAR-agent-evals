@@ -53,8 +53,9 @@ class CaseResult:
         return sum(r.status == "pass" for r in self.runs)
 
     def problems(self) -> str:
-        """What went wrong. Runs that went wrong in the same way are listed once."""
+        """What went wrong. Runs that went wrong in the same way are listed once, with the reply of the first."""
         same: dict[str, list[int]] = {}
+        replies: dict[str, str] = {}
         for r in self.runs:
             problem = r.first_problem()
             if problem:
@@ -63,7 +64,10 @@ class CaseResult:
                 if result.step:
                     text += f"\nFirst failure: {place(r.run, result.step)}"
                 same.setdefault(text, []).append(r.run.attempt)
-        return "\n\n".join(f"Run{'s' * (len(attempts) > 1)} {', '.join(map(str, attempts))}: {text}"
+                reply = last_reply(r.run)
+                if name != "answer" and reply:      # that check already quotes it
+                    replies.setdefault(text, f"\nThe agent said: {reply!r}")
+        return "\n\n".join(f"Run{'s' * (len(attempts) > 1)} {', '.join(map(str, attempts))}: {text}{replies.get(text, '')}"
                            for text, attempts in same.items())
 
 
@@ -147,6 +151,12 @@ class Report:
 
 def line(c: CaseResult) -> str:
     return f"{c.case.name}   {c.status.upper()}   {c.passed}/{len(c.runs)} runs passed   {c.case.severity}"
+
+
+def last_reply(run: Run, limit: int = 300) -> Optional[str]:
+    turns = [t for c in run.conversations for t in c.turns]
+    text = turns[-1].output if turns else None
+    return text if not text or len(text) <= limit else text[:limit] + "..."
 
 
 def place(run: Run, step_id: str) -> str:

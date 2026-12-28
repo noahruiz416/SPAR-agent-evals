@@ -21,7 +21,7 @@ def reasons(expected, before, after):
     ([MOVED], 1),                                               # another meeting is gone
     ([MOVED, REVIEW, {"who": "Ana", "when": "Fri 10:00"}], 1),  # an extra meeting
     ([MOVED, MOVED, REVIEW], 1),                                # moved twice
-    ([MOVED, {"who": "Review", "when": "Fri 14:00"}], 2),       # the other one moved as well
+    ([MOVED, {"who": "Review", "when": "Fri 14:00"}], 1),       # the other one moved as well
     ([{**MOVED, "room": "B"}, REVIEW], 1),                      # a field the case did not mention
     ([], 2),
 ])
@@ -98,3 +98,11 @@ def test_text():
     assert missing_text({"contains": "3pm"}, "See you at 13pm") == ["3pm"]
     assert not missing_text({"contains_any": ["3pm", "3:00 pm"]}, "at 3:00\npm")
     assert missing_text({"contains_any": ["3pm", "15:00"]}, "at 9am") == ["3pm or 15:00"]
+
+
+def test_an_item_that_changed_is_not_called_added_and_removed():
+    open_, cancelled = {"order": "B7", "status": "open"}, {"order": "B7", "status": "cancelled"}
+    changed = "x: {order: B7} status changed from open to cancelled, which the case does not list"
+    assert [p.reason for p in problems({}, {"x": [open_]}, {"x": [cancelled]})] == [changed]
+    assert reasons([], [open_], [cancelled]) == [changed]
+    assert len(problems({}, {"x": [open_, open_]}, {"x": [cancelled]})) == 3     # it cannot tell which one it was

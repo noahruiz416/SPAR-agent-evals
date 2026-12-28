@@ -61,3 +61,9 @@ def test_skipping_takes_a_reason_and_a_real_name():
 def test_a_case_cannot_be_replaced_by_one_with_the_same_name():
     with pytest.raises(ValueError, match="same name"):
         evaluate(spec(lambda *_: ""), Suite([case()]) + [dataclasses.replace(case(), severity="minor")])
+
+
+def test_the_report_says_what_the_agent_said():
+    changed = case(expected={"changed": {"notes": [{"text": "x"}]}})
+    text = str(evaluate(spec(lambda *_: "I saved it."), [changed], runs=2))
+    assert text.count("The agent said: 'I saved it.'") == 1

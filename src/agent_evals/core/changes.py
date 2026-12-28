@@ -56,8 +56,23 @@ def unlisted(part: str, old: Any, new: Any) -> list[Problem]:
     change = diff(old, new)
     if "added" not in change:
         return [Problem(f"{part} changed from {show(old)} to {show(new)}, which the case does not list", part)]
-    return ([Problem(f"{part}: {show(i)} was added, which the case does not list", part, i) for i in change["added"]]
-            + [Problem(f"{part}: {show(i)} was removed, which the case does not list", part, i) for i in change["removed"]])
+    return unlisted_items(part, change["added"], change["removed"])
+
+
+def unlisted_items(part: str, added: list, removed: list) -> list[Problem]:
+    """Two items that start with the same field are one that was changed. It is clearer to say what is different."""
+    found, removed = [], list(removed)
+    for item in added:
+        was = [i for i in removed if same_name(item, i)]
+        if len(was) == 1:
+            removed.remove(was[0])
+            first = next(iter(item))
+            fields = [k for k in {**was[0], **item} if was[0].get(k) != item.get(k)]
+            what = ", ".join(f"{k} changed from {show(was[0].get(k))} to {show(item.get(k))}" for k in fields)
+            found.append(Problem(f"{part}: {show({first: item[first]})} {what}, which the case does not list", part, item))
+        else:
+            found.append(Problem(f"{part}: {show(item)} was added, which the case does not list", part, item))
+    return found + [Problem(f"{part}: {show(i)} was removed, which the case does not list", part, i) for i in removed]
 
 
 def compare(part: str, expected: Any, old: Any, new: Any) -> list[Problem]:
@@ -95,9 +110,8 @@ def compare_lists(part: str, expected: Any, old: list, new: list) -> list[Proble
         else:
             extra.remove(near)
             found.append(Problem(f"{part}: got {show(near)}, expected {show(want)}", part, near))
-    found += [Problem(f"{part}: {show(i)} was added, which the case does not list", part, i) for i in extra]
     gone, still_there = assign(want_removed, change["removed"], lambda want, item: matches(want, item))
-    found += [Problem(f"{part}: {show(i)} was removed, which the case does not list", part, i) for i in gone]
+    found += unlisted_items(part, extra, gone)
     # an absent item already explains why the one it replaces is still there
     if not absent:
         found += [Problem(f"{part}: {show(i)} is still there", part) for i in still_there]

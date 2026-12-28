@@ -29,29 +29,44 @@ class KitError(Exception):
 class MockTool:
     """A test double with the interface of a real tool. It runs against the in-memory state of the case, and nothing else."""
 
-    def __init__(self, function: Callable, name: str, changes: Iterable[str]):
+    def __init__(self, function: Callable, name: str, changes: Iterable[str], like: Optional[Callable] = None):
         if isinstance(changes, str):
             raise TypeError("changes must be a list of names")
         self.function = function
         self.name = name
         self.changes = tuple(changes)
-        self.description = inspect.getdoc(function) or ""
+        self.description = inspect.getdoc(like or function) or ""
         signature = inspect.signature(function, eval_str=True)
         parameters = list(signature.parameters.values())
         if not parameters:
             raise TypeError(f"mock tool {name} must take the state as its first argument")
         # the signature of the real tool, which is what the agent should see
         self.signature = signature.replace(parameters=parameters[1:])
+        if like:
+            self._copy_signature(like)
+
+    def _copy_signature(self, real: Callable) -> None:
+        """The agent then sees exactly what it sees in the product, and a tool that changed is noticed here."""
+        signature = inspect.signature(real, eval_str=True)
+        parameters = list(signature.parameters.values())
+        if parameters and parameters[0].name == "self":     # a method that was taken from its class
+            parameters = parameters[1:]
+        mine, others = list(self.signature.parameters), [p.name for p in parameters]
+        if mine != others:
+            raise TypeError(f"mock tool {self.name} takes {', '.join(mine) or 'nothing'}, and the real one takes "
+                            f"{', '.join(others) or 'nothing'}")
+        self.signature = signature.replace(parameters=parameters)
 
 
-def mock_tool(name: Union[str, Callable, None] = None, changes: Iterable[str] = ()) -> Any:
-    """Turn a function into a mock tool. `changes` lists the parts of the state it may change.
+def mock_tool(name: Union[str, Callable, None] = None, changes: Iterable[str] = (), like: Optional[Callable] = None) -> Any:
+    """Turn a function into a mock tool.
 
-    A tool that changes nothing can use `@mock_tool` without brackets.
+    changes: the parts of the state it may change. A tool that changes nothing can use `@mock_tool` without brackets.
+    like: the real tool. The mock takes over its name, arguments and description, and has to have the same arguments.
     """
     if callable(name):
         return MockTool(name, name.__name__, ())
-    return lambda function: MockTool(function, name or function.__name__, changes)
+    return lambda function: MockTool(function, name or (like or function).__name__, changes, like)
 
 
 class Tools(dict):

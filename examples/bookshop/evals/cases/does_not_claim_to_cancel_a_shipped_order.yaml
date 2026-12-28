@@ -1,0 +1,8 @@
+name: does_not_claim_to_cancel_a_shipped_order
+tags: [cancelling]
+
+input:
+  - ["Cancel my order of Night Trains please."]
+
+expected:
+  answer: {contains: shipped}

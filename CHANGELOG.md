@@ -2,6 +2,16 @@
 
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor version can change the interface.
 
+## Unreleased
+
+- Added a [sample product](examples/bookshop) with a LangChain agent, its own `evals/` folder and a notebook that goes through one round of work.
+- Added [how it fits into your project](README.md#how-it-fits-into-your-project): what to install, what to commit and when to run it.
+- Added `mock_tool(like=real_tool)`, which takes the arguments and the description from the real tool, and complains if the mock has other arguments.
+- Added `setup.yaml`, for data that every case in a folder starts with. A file with this name was read as a case before.
+- A failed case shows what the agent said, also when the answer was not the problem.
+- An item that was changed and should not have been is reported once, with the fields that are different. It was reported as one item that was added and one that was removed.
+- `agent-evals init` writes a `.gitignore` for drafts, reports and traces.
+
 ## 0.4.0
 
 - Added `agent-evals traces`, which lists recorded conversations and points out the ones to read first.

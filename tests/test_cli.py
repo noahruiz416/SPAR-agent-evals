@@ -90,6 +90,7 @@ def test_init_writes_a_setup_that_runs(tmp_path, monkeypatch, capsys):
     assert main(["run", "--runs", "1"]) == 0           # evals/evals.py is the default
     assert "3 of 3 cases passed" in capsys.readouterr().out
     assert not (tmp_path / "evals" / "frameworks").exists()
+    assert "reports/\n" in (tmp_path / "evals" / ".gitignore").read_text()
     assert main(["validate", "evals/cases", "--target", "evals/evals.py"]) == 0
 
 

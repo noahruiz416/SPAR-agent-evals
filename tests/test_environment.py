@@ -167,3 +167,23 @@ def test_a_tool_that_changes_nothing_needs_no_brackets():
         """Read a day."""
 
     assert (read.name, read.changes, read.description) == ("read", (), "Read a day.")
+
+
+class Shop:
+    def cancel(self, order: str, reason: str = "none") -> str:
+        """Cancel an order for good."""
+
+
+def test_a_mock_can_take_over_what_the_agent_sees_of_the_real_tool():
+    @mock_tool(like=Shop.cancel)
+    def fake(state, order, reason):
+        return reason
+
+    assert (fake.name, fake.description) == ("cancel", "Cancel an order for good.")
+    assert str(fake.signature) == "(order: str, reason: str = 'none') -> str"
+    assert mock_tool("shop.cancel", like=Shop().cancel)(lambda state, order, reason: 1).name == "shop.cancel"
+
+
+def test_a_mock_that_no_longer_fits_the_real_tool_is_a_mistake():
+    with pytest.raises(TypeError, match="mock tool cancel takes order, and the real one takes order, reason"):
+        mock_tool(like=Shop.cancel)(lambda state, order: 1)

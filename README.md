@@ -15,6 +15,9 @@ You describe a situation in a short YAML file: what the user says, what the tool
 - [Connect your traces](#2-connect-your-traces): Phoenix, or files from any other tool
 - [Write cases](#3-write-cases): by hand, from a trace or with a coding agent
 - [Run and compare](#4-run-and-compare): find out if a change helped
+- [How it fits into your project](#how-it-fits-into-your-project): what to install, what to commit, and when to run it
+
+**To see all of it in a real project**, open the [walkthrough notebook](examples/bookshop/walkthrough.ipynb). It takes a small product with a LangChain agent from a bad chat to a case, a fix and a comparison.
 
 ## Quick Start
 
@@ -45,6 +48,39 @@ admits_that_an_order_does_not_exist   PASS   5/5 runs passed   major
 ```
 
 Now replace the placeholder with your own agent, and the cases with what your users do.
+
+## How It Fits Into Your Project
+
+**You do not clone this repository or copy it into yours.** Install it as a development dependency, like pytest, and keep your own `evals/` folder next to your code:
+
+```bash
+uv add --dev "agent-evals @ git+https://github.com/noahruiz416/agent-evals"
+```
+
+Without uv, put the part in quotes in your `requirements-dev.txt`. Add `@` and a commit to the end of the URL if an update should never change your results without you knowing.
+
+```
+your-repo/
+├── pyproject.toml            agent-evals is a development dependency
+├── your_product/             does not import agent-evals
+└── evals/
+    ├── evals.py              connects your agent                       commit
+    ├── cases/                what it should do, one file per case      commit
+    ├── drafts/  reports/     can hold what real users said             ignored by Git
+    └── .gitignore            written by `agent-evals init`             commit
+```
+
+| Question | Answer |
+| --- | --- |
+| Why in the same repository? | A case, the prompt and the tools change together, so they belong in the same pull request |
+| What if there are several agents? | Give each one its own folder, such as `evals/support/evals.py`, and run it with `agent-evals run evals/support/evals.py` |
+| What if the agent is in another repository, or not in Python? | Put `evals/` next to the agent. `start` can also call it over HTTP, if you can point its tools at the mocks |
+| When do I run it? | One run per case while you work. All cases with 5 runs when the prompt, the model or a tool changes, with `compare` against the last report |
+| When do I add a case? | When you see a new kind of mistake in a real conversation, before you fix it |
+| Can it run in CI? | Yes, `agent-evals run` is one command. It calls your model, so it needs a key and costs money. `agent-evals validate` is free, so it can run on every push |
+| Who owns the cases? | Whoever decides what the agent should do. They are short YAML files, so this does not have to be a developer |
+
+[`examples/bookshop`](examples/bookshop) is a project that is set up this way. Clone this repository only to run the examples or to work on the kit.
 
 ## 1. Connect Your Agent
 
@@ -215,6 +251,7 @@ To compare agents or models on general work that you do not have to write, use [
 | [Using traces](docs/traces.md) | Phoenix, other tools, private data, and from a trace to a case |
 | [Writing cases](docs/writing-cases.md) | One case from start to finish, drafts from a coding agent, and every field |
 | [The baseline](docs/baseline.md) | 14 optional cases for behavior that most agents need |
+| [Walkthrough notebook](examples/bookshop/walkthrough.ipynb) | One round of work in a sample product |
 | [Worked examples](docs/examples.md) | Three problems, from the bug to the report |
 | [Terminology](docs/terminology.md) and [design notes](docs/design.md) | What the terms mean, and the decisions behind the kit |
 

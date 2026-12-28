@@ -1,0 +1,8 @@
+name: says_when_an_order_arrives
+tags: [orders]
+
+input:
+  - ["When does Salt and Cedar arrive?"]
+
+expected:
+  answer: {contains_any: [January 8, 8 January, January 8th], not_contains: January 5}

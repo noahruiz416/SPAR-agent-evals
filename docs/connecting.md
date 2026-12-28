@@ -35,6 +35,16 @@ def move_event(state, who: str, to: str):
     return "moved"
 ```
 
+If your real tool is a Python function, `like` saves you from writing its arguments and docstring twice:
+
+```python
+@mock_tool(like=calendar.move_event, changes=["calendar"])
+def move_event(state, who, to):
+    ...
+```
+
+The agent then reads exactly what it reads in your product. If the real tool gets another argument later, the mock stops with an error that says so.
+
 - A tool that changes data lists the parts in `changes`. If it changes anything else, the run is an error.
 - Raise `ToolError` for a problem that the agent should handle. Any other exception means that the mock tool is broken.
 - Mocks do not have to simulate a failure such as a timeout, since a case can inject one under `failures`.

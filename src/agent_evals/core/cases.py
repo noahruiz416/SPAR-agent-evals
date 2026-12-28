@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import re
 from dataclasses import dataclass, field, fields
 from datetime import datetime
@@ -10,6 +11,7 @@ from typing import Any, Iterator, Union
 
 import yaml
 
+SHARED = "setup.yaml"         # what every case in the same folder starts with
 SEVERITIES = ("critical", "major", "minor")
 
 # a misspelled key would otherwise be a rule that nobody checks
@@ -109,7 +111,10 @@ class Case:
 
 
 def load_cases(path: Union[str, Path]) -> list[Case]:
-    """Read one YAML file, or every one in a folder. A file holds one case or a list of them."""
+    """Read one YAML file, or every one in a folder. A file holds one case or a list of them.
+
+    If a folder has a setup.yaml, its cases start with that setup, and each one can replace parts of it.
+    """
     cases = []
     for _, case in read_cases(Path(path)):
         if isinstance(case, CaseError):
@@ -123,16 +128,21 @@ def read_cases(path: Path) -> Iterator[tuple[Path, Union[Case, CaseError]]]:
     """Every case with its file. One that is written wrong comes out as its error, so that the rest can be read."""
     if not path.exists():
         raise CaseError(f"there is no {path}")
-    files = sorted(f for f in path.rglob("*") if f.suffix in (".yaml", ".yml")) if path.is_dir() else [path]
+    files = [path]
+    if path.is_dir():
+        files = sorted(f for f in path.rglob("*") if f.suffix in (".yaml", ".yml") and f.name != SHARED)
     for file in files:
         try:
-            data = read_yaml(file)
+            data, shared = read_yaml(file), read_shared(file.with_name(SHARED))
         except yaml.YAMLError as error:
             yield file, CaseError(f"{file}: {error}")
             continue
+        except CaseError as error:
+            yield file, error
+            continue
         for item in data if isinstance(data, list) else [data]:
             try:
-                yield file, read_case(item)
+                yield file, read_case(item, shared)
             except CaseError as error:
                 yield file, CaseError(f"{file}: {error}")
 
@@ -141,8 +151,16 @@ def read_yaml(file: Path) -> Any:
     return yaml.load(file.read_text(encoding="utf-8"), Loader=Loader)
 
 
-def read_case(data: Any) -> Case:
+def read_shared(file: Path) -> dict[str, Any]:
+    data = read_yaml(file) if file.is_file() else {}
+    need(isinstance(data, dict), f"{file} must be a mapping, with the same parts as a setup")
+    return data
+
+
+def read_case(data: Any, shared: dict[str, Any]) -> Case:
     need(isinstance(data, dict), "a case must be a mapping")
+    if shared and isinstance(data.get("setup", {}), dict):
+        data = {**data, "setup": {**copy.deepcopy(shared), **data.get("setup", {})}}
     only(data, {f.name for f in fields(Case) if f.init}, "the case")
     absent = sorted({"name", "setup", "input", "expected"} - set(data))
     need(not absent, f"the case has no {', '.join(absent)}")

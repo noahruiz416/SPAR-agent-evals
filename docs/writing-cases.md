@@ -148,6 +148,16 @@ Move the ones you approve to `evals/cases/`. If a new case fails, check the case
 
 Values stay as they are written, so `14:00` and `no` are text.
 
+If several cases need the same data, put it in a `setup.yaml` in their folder. It has the parts of a setup, without the word `setup`. Each case in that folder starts with it, and a part in the case replaces the whole part in the file:
+
+```yaml
+# cases/setup.yaml
+now: 2026-12-28 09:00
+orders: [{order: B7, status: open}, {order: B9, status: open}]
+```
+
+A case then only shows what is special about it, or no `setup` at all. [The bookshop](../examples/bookshop/evals/cases) does this.
+
 ### Input
 
 Each inner list is one conversation. The agent is started again for every conversation, and the data carries over.

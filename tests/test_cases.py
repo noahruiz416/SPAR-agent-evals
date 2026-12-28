@@ -69,3 +69,16 @@ def test_mistakes_are_named(tmp_path, old, new, reason):
 def test_an_empty_folder_is_not_a_passing_suite(tmp_path):
     with pytest.raises(CaseError, match="no cases"):
         load_cases(tmp_path)
+
+
+def test_the_cases_in_a_folder_can_share_a_setup(tmp_path):
+    (tmp_path / "setup.yaml").write_text("now: 2026-12-28 09:00\nbooks: [{title: A}]\norders: []")
+    (tmp_path / "a.yaml").write_text(GOOD.replace("setup: {now: 2026-12-28 09:00}", "setup: {orders: [{order: B7}]}"))
+    (tmp_path / "b.yaml").write_text(GOOD.replace("setup: {now: 2026-12-28 09:00}\n", "").replace("name: a", "name: b"))
+    a, b = load_cases(tmp_path)
+    assert a.state == {"books": [{"title": "A"}], "orders": [{"order": "B7"}]}
+    assert b.state["orders"] == [] and b.now == a.now and b.state["books"] is not a.state["books"]
+    assert load_cases(tmp_path / "a.yaml") == [a]
+    (tmp_path / "setup.yaml").write_text("[1]")
+    with pytest.raises(CaseError, match="setup.yaml must be a mapping"):
+        load_cases(tmp_path)

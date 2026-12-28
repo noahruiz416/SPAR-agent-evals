@@ -34,6 +34,12 @@ TARGET = "a Python file or module that defines `agent`, `suite` and, if you have
 TRACES = "phoenix:PROJECT, or a trace file or folder. See docs/traces.md"
 DEFAULT = "evals/evals.py"
 FRAMEWORKS = ("langchain", "adk")
+PRIVATE = """\
+# These can hold what real users said. The cases are meant to be committed
+drafts/
+reports/
+traces/
+"""
 HERE = Path(__file__).parent
 
 
@@ -104,6 +110,7 @@ def init_command(args: argparse.Namespace) -> int:
     if args.folder.exists():
         raise ValueError(f"{args.folder} exists already, so nothing was written. Name another folder")
     shutil.copytree(HERE / "starter", args.folder, ignore=shutil.ignore_patterns("__pycache__", "frameworks"))
+    (args.folder / ".gitignore").write_text(PRIVATE, encoding="utf-8")
     evals = args.folder / "evals.py"
     if args.framework:
         shutil.copyfile(HERE / "starter" / "frameworks" / f"{args.framework}_evals.py", evals)

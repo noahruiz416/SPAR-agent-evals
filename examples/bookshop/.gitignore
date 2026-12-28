@@ -1,0 +1,4 @@
+.venv/
+bookshop.db
+chats.jsonl
+uv.lock
