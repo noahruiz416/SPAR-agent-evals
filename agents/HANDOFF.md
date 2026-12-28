@@ -56,6 +56,8 @@ None of these block anyone from using the kit.
 
 ## Log
 
+**2026-12-28, Codex, `codex/agent-map`.** Grouped the handoff, writing guide and coding map in `agents/` so each task can start with the relevant files. Checked local links and staged files.
+
 **2026-12-28, Codex, `codex/open-source-readiness`.** Added file checks, credential scanning and a contributor guide to keep real traces, reports and draft cases out of Git. All 219 tests passed locally, along with file checks, workflow lint and a simulated credential test. No paid model ran.
 
 **2026-12-28, Claude Code, `claude/lucid-bohr-hkyz7b`.** Built steps 5 and 6: the command line, saved reports, compare, a cost limit, parallel runs, traces from files with redaction, drafts, `validate` and the instructions for coding agents. All 219 tests passed locally on Python 3.10 and 3.13.
