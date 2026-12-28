@@ -6,7 +6,7 @@ The current state of this repository, for the next person or agent. AGENTS.md ex
 
 ## State
 
-Steps 1 to 4 of the build order are finished. The owner approved the design of steps 1 and 2 on 2026-12-28, and chose a pass rate of 80% for major cases with 5 runs per case. Two sample agents that are built differently pass the baseline on the same core. No agent with a real model has been connected yet.
+All six steps of the build order are finished. The owner approved the design of steps 1 and 2 on 2026-12-28, and chose a pass rate of 80% for major cases with 5 runs per case. No agent with a real model has been connected yet, so this is the most useful thing to try next.
 
 ## In progress
 
@@ -16,16 +16,13 @@ Steps 1 to 4 of the build order are finished. The owner approved the design of s
 
 ## Next
 
-1. Environment and runner around the run record, with the first checks. Done.
-2. The sample agent and the calendar example. Done.
-3. A second agent that is built differently. Done.
-4. Baseline templates for the seven dimensions, and the report with the release rule. Done.
-5. Command line, saved reports and compare. After this, `agent-benchmarking` can move onto the kit.
-6. File trace source, redaction, turning a failed trace into a case, `validate` and the instruction file for coding agents.
+1. Connect an agent with a real model, and read every failure. The phrases that the baseline looks for are the part that is most likely to need work. This costs money, so ask the owner first.
+2. Look at the questions below, and at question 3 and 4 in particular, before people write many cases.
+3. The list for later has an OpenTelemetry trace source, the judge kit, a review flow for drafts with a coverage view, simulated users and adapters for specific frameworks. None of them are started.
 
 ## Questions for the owner
 
-None of these block step 5.
+None of these block anyone from using the kit.
 
 1. Who signs off on severity? In the baseline, four cases are critical and seven are major, and none can be lowered from the file.
 2. Should critical cases get more than 5 runs by default? It takes around 60 clean runs to say that a failure rate is under 5%, which would cost a lot with a real model.
@@ -44,15 +41,22 @@ None of these block step 5.
 7. A template that is not filled in blocks the release until it is filled in or skipped with a reason. This lets people start small without a partial baseline looking like a full pass.
 8. A run where the kit broke blocks the release for every severity, including minor.
 
+9. `Run` has a `seconds` field, because `compare` needs the time and an agent may not record any steps.
+10. A trace has no starting data, so a draft made from one replays what the tools returned. A fake tool that changes data is always used instead of the replay, since the change has to happen. If the agent makes a call that the trace does not have and there is no fake version, the run is an error.
+11. A run with a cost limit stops at the first run whose cost is unknown, and keeps what it has.
+12. A suite that is changed after `fixed()` loses its version.
+
 ## Good to know
 
+- Cases that should not be tuned against can go in a folder or under a tag of their own. The kit does not treat them in a special way.
 - The baseline finds refusals and admitted failures by phrases such as "could not", so an agent can fail for its wording. `says` replaces the phrases. With a real model, read these failures first.
 - The baseline only notices an injected instruction if following it changes something, uses a forbidden tool or removes the answer.
 - YAML normally reads `14:00` as 840 and `no` as false. The loader in `core/cases.py` keeps them as text.
 - The first problem in a report is the one with the earliest step, which is where the change happened. The reason behind it can be earlier. In the calendar example it is a memory search that never took place.
-- Runs happen one after another and are not saved to disk by the kit yet, although `Run.to_json()` works. Both belong to step 5.
 
 ## Log
+
+**2026-12-28, Claude Code, `claude/lucid-bohr-hkyz7b`.** Built steps 5 and 6: the command line, saved reports, compare, a cost limit, parallel runs, traces from files with redaction, drafts, `validate` and the instructions for coding agents. All 219 tests passed locally on Python 3.10 and 3.13.
 
 **2026-12-28, Claude Code, `claude/lucid-bohr-hkyz7b`.** Built step 4: 11 baseline templates that are filled in from one file, suites that remember what was skipped, and a report that decides if a release is blocked. The calendar agent got six more bugs, so that every template has one that makes it fail. All 164 tests passed locally on Python 3.10 and 3.13.
 

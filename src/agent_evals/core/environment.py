@@ -68,6 +68,7 @@ class Environment:
         self._tools = {t.name: t for t in tools}
         self._forbidden = frozenset(forbidden)
         self._failures = copy.deepcopy(case.failures)
+        self._replay = plain(case.replay)       # what the real tools returned, from a trace
         self._state = plain(case.state)
         for tool in self._tools.values():
             for part in tool.changes:
@@ -85,7 +86,8 @@ class Environment:
 
     def tools_for(self, agent: str) -> Tools:
         """The tools an agent should use. Each call is recorded under the name of that agent."""
-        return Tools({name: self._bind(agent, name) for name in self._tools},
+        names = dict.fromkeys([*self._tools, *(call["tool"] for call in self._replay)])
+        return Tools({name: self._bind(agent, name) for name in names},
                      lambda name: self._bind(agent, name))
 
     def handoff(self, agent: str, to: str, input: Any = None) -> None:
@@ -168,7 +170,16 @@ class Environment:
             step = self._add(agent, "tool_call", name,
                              dict(bound.arguments) if bound else {**kwargs, **({"args": args} if args else {})})
             try:
+                if problem is None and not (tool and tool.changes):     # a tool that changes data has to change it
+                    recorded = self._recorded(name, step.input)
+                    if recorded is not None:
+                        if recorded.get("error"):
+                            raise ToolError(str(recorded["error"]))
+                        step.output = recorded["output"]
+                        return copy.deepcopy(step.output)
                 if tool is None:
+                    if any(call["tool"] == name for call in self._replay):
+                        raise self._break(f"the trace has no call to {name} with this input, and there is no fake version")
                     if name in self._forbidden:     # calling it is the failure, and a check reports that
                         raise ToolError(f"{name} is not available")
                     raise self._break(f"{name} has no fake version")
@@ -182,6 +193,13 @@ class Environment:
                 raise
             finally:
                 step.ended_at = clock()
+
+    def _recorded(self, name: str, input: Any) -> Optional[dict]:
+        """The next recorded call with the same input. The last one is used again if the agent repeats it."""
+        same = [c for c in self._replay if c["tool"] == name and c.get("input", {}) == input]
+        if len(same) > 1:
+            self._replay.remove(same[0])
+        return same[0] if same else None
 
     def _inject_failure(self, name: str) -> None:
         for failure in self._failures:
@@ -231,7 +249,7 @@ class Environment:
 
     def _check_names(self, case: Case) -> None:
         """A misspelled name in a case would be a rule that never applies, or one that always fails."""
-        known = set(self._tools) | self._forbidden
+        known = set(self._tools) | self._forbidden | {call["tool"] for call in case.replay}
         used = {f["tool"]: "failures" for f in case.failures if f["tool"] not in self._tools}
         used |= {n: "path" for rule in case.expected.get("path", []) for n in rule.values() if n not in known}
         used |= {n: "changed" for n in case.expected.get("changed", {}) if n not in self._state}

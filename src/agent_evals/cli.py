@@ -8,16 +8,20 @@ from __future__ import annotations
 import argparse
 import importlib
 import importlib.util
+import json
 import sys
 import traceback
 from pathlib import Path
 from types import ModuleType
 from typing import Optional, Sequence
 
+from .core.cases import CaseError, read_cases
 from .core.compare import compare
+from .core.environment import Environment
 from .core.report import Report
 from .core.runner import AgentSpec, evaluate
 from .core.suite import Suite
+from .sources import FileSource, draft
 
 TARGET = "a Python file or module that defines `agent`, `suite` and, if you have any, a list of `checks`"
 
@@ -52,6 +56,20 @@ def build_parser() -> argparse.ArgumentParser:
     side.add_argument("reports", nargs="+", type=Path)
     side.add_argument("--minimum", type=float, default=0, help="success rate needed to be ranked (default: 0)")
     side.set_defaults(run=compare_command)
+
+    check = commands.add_parser("validate", help="check that cases are complete, fit the agent and are not duplicates")
+    check.add_argument("path", type=Path, help="a case file or a folder")
+    check.add_argument("--target", help="also check the cases against the tools of this agent, without running it. " + TARGET)
+    check.set_defaults(run=validate_command)
+
+    sketch = commands.add_parser("draft", help="turn a trace into a case that a person can finish")
+    sketch.add_argument("trace", type=Path, help="a trace file, see docs/traces.md")
+    sketch.add_argument("--id", help="which run to use, if the file has more than one")
+    sketch.add_argument("--out", type=Path, help="write the case here, and never over a file that exists")
+    sketch.set_defaults(run=draft_command)
+
+    guide = commands.add_parser("instructions", help="print the instructions for a coding agent that writes cases")
+    guide.set_defaults(run=lambda args: print((Path(__file__).parent / "instructions.md").read_text(encoding="utf-8")) or 0)
     return parser
 
 
@@ -77,6 +95,42 @@ def compare_command(args: argparse.Namespace) -> int:
     if len(set(names)) < len(names):
         names = [str(p) for p in args.reports]
     print(compare([Report.load(p) for p in args.reports], names, args.minimum))
+    return 0
+
+
+def validate_command(args: argparse.Namespace) -> int:
+    agent = load_target(args.target)[0] if args.target else None
+    problems, seen, count = [], {}, 0
+    for file, case in read_cases(args.path):
+        count += 1
+        if isinstance(case, CaseError):
+            problems.append(str(case))
+            continue
+        for kind, key in (("name", case.name), ("setup and input", json.dumps([case.setup, case.input], sort_keys=True))):
+            if (kind, key) in seen:
+                problems.append(f"{file}: case {case.name!r} has the same {kind} as {seen[kind, key]}")
+            seen.setdefault((kind, key), f"{case.name!r} in {file}")
+        if agent:
+            try:
+                Environment(case, agent.tools, agent.forbidden)
+            except (ValueError, TypeError) as error:
+                problems.append(f"{file}: case {case.name!r}: {error}")
+    print("\n".join([*dict.fromkeys(problems), f"{count} cases, {len(dict.fromkeys(problems))} problems"]))
+    return 1 if problems or not count else 0
+
+
+def draft_command(args: argparse.Namespace) -> int:
+    runs = FileSource(args.trace).fetch(filter=lambda run: args.id in (None, run.id))
+    if len(runs) != 1:
+        raise ValueError(f"no run {args.id} in {args.trace}" if not runs
+                         else f"pick one with --id: {', '.join(r.id for r in runs)}")
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        with args.out.open("x", encoding="utf-8") as file:
+            file.write(draft(runs[0]))
+        print(f"wrote {args.out}. Fill in what should have happened, and take out anything private.")
+    else:
+        print(draft(runs[0]))
     return 0
 
 
