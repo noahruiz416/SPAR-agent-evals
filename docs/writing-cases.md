@@ -176,7 +176,7 @@ Each inner list is one conversation. The agent is started again for every conver
 
 These rules apply to the last reply.
 
-- `contains`: a phrase, or a list of phrases that all have to be there. Upper case does not matter. It has to be a whole word or number, so `3pm` does not match `13pm`, and `200` does not match `4,200` or `200.75`.
+- `contains`: a phrase, or a list of phrases that all have to be there. Upper case does not matter. It has to be a whole word or number, so `3pm` does not match `13pm`, and `200` does not match `4,200` or `200.75`. If the reply has a list of numbers, it needs a space after each comma.
 - `contains_any`: a list where one phrase is enough, such as `[3pm, "3:00 pm"]`.
 - `not_contains`: a phrase or a list of phrases that may not be there.
 - `bullets`: how many bullets or numbered lines the reply has.

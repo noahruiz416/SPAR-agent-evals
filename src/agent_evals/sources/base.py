@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from datetime import datetime, timezone
 from typing import Callable, Iterable, Iterator, Optional, Union
 
@@ -60,12 +61,13 @@ class Source:
         return clean
 
 
-PRIVATE_ID = "id-"
-
-
 def public_id(id: str) -> str:
     """Tells conversations apart in a list. A phone number can be worked out from it, so it does not go in a draft."""
-    return PRIVATE_ID + hashlib.sha256(id.encode()).hexdigest()[:10]
+    return "id-" + hashlib.sha256(id.encode()).hexdigest()[:10]
+
+
+def is_public_id(id: str) -> bool:
+    return re.fullmatch("id-[0-9a-f]{10}", id) is not None
 
 
 def join_all(records: Iterable[dict], where: str) -> Iterator[Run]:

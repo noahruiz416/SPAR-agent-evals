@@ -200,7 +200,7 @@ def text_keys(value: Any) -> Any:
 
 
 def as_key(key: Any) -> str:
-    return key if isinstance(key, str) else json.dumps(key, default=str)
+    return json.dumps(key) if key is None or isinstance(key, (bool, int, float)) else str(key)
 
 
 def need(ok: Any, message: str) -> None:

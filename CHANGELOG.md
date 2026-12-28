@@ -10,7 +10,7 @@ Added:
 - `mock_tool(like=real_tool)` takes the arguments and the description from the real tool, and complains if the mock has other arguments.
 - `setup.yaml` holds the data that every case in a folder starts with. A file with this name was read as a case before.
 - A failed case shows what the agent said.
-- `agent-evals validate` checks `evals/cases` if you name no folder, and compares cases with the `evals.py` next to their folder. It also finds a draft that lacks the data for a mock tool.
+- `agent-evals validate` checks `evals/cases` if you name no folder, and compares cases with the nearest `evals.py` above them. It also finds a draft that lacks the data for a mock tool.
 
 Changed:
 

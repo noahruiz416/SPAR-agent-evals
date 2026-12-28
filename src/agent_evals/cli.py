@@ -9,6 +9,7 @@ import argparse
 import importlib
 import importlib.util
 import json
+import os
 import shutil
 import sys
 import traceback
@@ -20,7 +21,7 @@ from . import __version__
 from .baseline import BEHAVIORS
 from .core.cases import Case, CaseError, read_cases
 from .core.compare import compare
-from .core.environment import Environment
+from .core.environment import Environment, describe
 from .core.report import Report
 from .core.runner import AgentSpec, evaluate, run_case
 from .core.checks import Result, forbidden_tools, replied, step_limit, ungrounded_values
@@ -103,7 +104,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     check = commands.add_parser("validate", help="check that cases are complete, fit the agent and are not duplicates")
     check.add_argument("path", nargs="?", type=Path, default=Path("evals/cases"), help="a case file or a folder (default: evals/cases)")
-    check.add_argument("--target", help=f"the agent that the cases have to fit. It does not run. {TARGET} (default: evals.py next to the folder)")
+    check.add_argument("--target", help=f"the agent that the cases have to fit. It does not run. {TARGET} (default: the nearest evals.py above the cases)")
     check.set_defaults(run=validate_command)
 
     look = commands.add_parser("traces", help="list recorded conversations, and point out the ones to read first")
@@ -175,18 +176,20 @@ def compare_command(args: argparse.Namespace) -> int:
 
 def validate_command(args: argparse.Namespace) -> int:
     agent, checks, unreadable, problems, seen, count = None, [], None, [], {}, 0
-    folder = args.path if args.path.is_dir() else args.path.parent
-    target = args.target or next((str(f) for f in (folder / "evals.py", folder.parent / "evals.py") if f.is_file()), None)
+    target, reason = args.target or nearest_evals(args.path), None
     try:
         if target:
             agent, _, checks = load_target(target)
+        else:
+            reason = f"there is no evals.py above {args.path}. Name it with --target"
     except CaseError as error:      # in one of the cases that evals.py loads, which can be one of these
         unreadable = str(error)
     except BrokenTarget as error:
         if args.target:
             raise
-        reason = str(error.__cause__ or error).splitlines()[0]
-        print(f"The cases were not compared with the agent, because {target} does not load: {reason}\n", file=sys.stderr)
+        reason = f"{target} does not load: {describe(error.__cause__).splitlines()[0]}"
+    if reason:
+        print(f"The cases were not compared with the agent, because {reason}\n", file=sys.stderr)
     for file, case in read_cases(args.path):
         count += 1
         if isinstance(case, CaseError):
@@ -214,6 +217,16 @@ def validate_command(args: argparse.Namespace) -> int:
     problems = list(dict.fromkeys([*problems, *([unreadable] if unreadable else [])]))
     print("\n".join([*problems, f"{count} case{'s' * (count != 1)}, {len(problems)} problem{'s' * (len(problems) != 1)}"]))
     return 1 if problems or not count else 0
+
+
+def nearest_evals(path: Path) -> Optional[str]:
+    """The evals.py that belongs to a case file or folder, without leaving the repository."""
+    for folder in [path.resolve(), *path.resolve().parents]:
+        if (folder / "evals.py").is_file():
+            return os.path.relpath(folder / "evals.py")
+        if (folder / ".git").exists():
+            break
+    return None
 
 
 def is_vacuous(case: Case, agent: AgentSpec, checks: list) -> bool:

@@ -166,7 +166,10 @@ def test_validate_never_skips_the_agent_quietly(tmp_path, monkeypatch, capsys):
     draft.parent.mkdir()
     draft.write_text((folder / "cases" / "order_arrives.yaml").read_text().replace("call: find_order", "call: track"))
     assert main(["validate", "evals/support/drafts"]) == 1
-    assert "path names track" in capsys.readouterr().out                # from the evals.py next to the folder
+    assert "path names track" in capsys.readouterr().out                # from the nearest evals.py
+    monkeypatch.chdir(draft.parent)
+    assert main(["validate", "."]) == 1 and "path names track" in capsys.readouterr().out
+    monkeypatch.chdir(tmp_path)
     broken = folder / "cases" / "broken.yaml"
     broken.write_text("name: x")
     assert main(["validate", "evals/support/drafts"]) == 1 and "broken.yaml" in capsys.readouterr().out
@@ -175,3 +178,8 @@ def test_validate_never_skips_the_agent_quietly(tmp_path, monkeypatch, capsys):
     assert main(["validate", "evals/support/cases"]) == 0
     assert "not compared with the agent" in capsys.readouterr().err
     assert main(["validate", "evals/support/cases", "--target", "evals/support/evals.py"]) == 2
+    (folder / "evals.py").write_text("assert False")
+    assert main(["validate", "evals/support/cases"]) == 0 and "AssertionError" in capsys.readouterr().err
+    (folder / "evals.py").unlink()
+    (tmp_path / ".git").mkdir()
+    assert main(["validate", "evals/support/cases"]) == 0 and "there is no evals.py" in capsys.readouterr().err

@@ -8,7 +8,7 @@ from typing import Any
 import yaml
 
 from ..core.run_record import Run
-from .base import PRIVATE_ID, start_of
+from .base import is_public_id, start_of
 
 NOTES = """\
 # A draft from {id}. To finish it:
@@ -35,7 +35,7 @@ def draft(run: Run) -> str:
     setup: dict[str, Any] = {}
     started = start_of(run)
     calls = run.tool_calls()
-    id = "" if run.id.startswith(PRIVATE_ID) else " ".join(run.id.split())
+    id = "" if is_public_id(run.id) else " ".join(run.id.split())
     notes = NOTES.format(id=f"the trace {id}" if id else "a trace", tool=calls[0].name if calls else "name_of_a_tool")
     if started:
         setup["now"] = started.strftime("%Y-%m-%d %H:%M")
