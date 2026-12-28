@@ -69,6 +69,7 @@ class Run:
     kit_error: Optional[str] = None     # the kit broke, so don't blame the agent
     # what the trace source couldn't get: tool_calls, tool_inputs, tool_outputs, tool_errors, model_calls or replies
     missing: list[str] = field(default_factory=list)
+    seconds: Optional[float] = None     # how long the whole run took, None if unknown
     schema_version: str = SCHEMA_VERSION
 
     def __post_init__(self) -> None:

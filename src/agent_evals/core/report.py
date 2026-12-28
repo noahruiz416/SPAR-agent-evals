@@ -5,12 +5,17 @@ Critical cases have to pass every run, major ones a set share of them, and minor
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Optional
+import json
+from dataclasses import asdict, dataclass, field
+from datetime import date
+from pathlib import Path
+from typing import Any, Optional, Union
 
 from .cases import Case
 from .checks import Result, Status
 from .run_record import Run
+
+SCHEMA_VERSION = "0.1"
 
 
 @dataclass
@@ -41,7 +46,7 @@ class CaseResult:
     def status(self) -> Status:
         """A failure is a failure even if the kit broke in another run."""
         found = {r.status for r in self.runs}
-        return next((s for s in ("fail", "error", "n/a") if s in found), "pass")
+        return next((s for s in ("fail", "error", "n/a") if s in found), "pass" if found else "n/a")
 
     @property
     def passed(self) -> int:
@@ -49,7 +54,7 @@ class CaseResult:
 
     def good_enough(self, major_pass_rate: float) -> bool:
         """The release rule. If the kit broke, nothing is known about that run, so it never counts as good."""
-        if any(r.status == "error" for r in self.runs):
+        if not self.runs or any(r.status == "error" for r in self.runs):
             return False
         if self.case.severity == "minor":
             return True
@@ -77,6 +82,11 @@ class Report:
     major_pass_rate: float = 0.8
     skipped: dict[str, str] = field(default_factory=dict)       # name to reason
     unfilled: dict[str, str] = field(default_factory=dict)      # name to what is missing
+    suite_version: Optional[str] = None
+    runs: Optional[int] = None              # how many runs each case should have
+    stopped: Optional[str] = None           # why the run was cut short, if it was
+    only: list[str] = field(default_factory=list)       # the tags that were picked, if not everything ran
+    date: str = field(default_factory=lambda: date.today().isoformat())
 
     @property
     def passed(self) -> bool:
@@ -87,8 +97,41 @@ class Report:
         return [c for c in self.cases if not c.good_enough(self.major_pass_rate)]
 
     def can_release(self) -> bool:
-        """A case that is not filled in blocks as well. Skip it with a reason if it does not apply."""
-        return not self.blocking() and not self.unfilled
+        """A case that is not filled in blocks as well, and so does a run that was cut short."""
+        return not self.blocking() and not self.unfilled and not self.stopped
+
+    def kit_broke(self) -> bool:
+        return any(r.status == "error" for c in self.cases for r in c.runs)
+
+    def save(self, path: Union[str, Path]) -> None:
+        """Save everything, including what the agent said and did. Keep it private if the data is."""
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(self.to_json(), encoding="utf-8")
+
+    @classmethod
+    def load(cls, path: Union[str, Path]) -> "Report":
+        return cls.from_json(Path(path).read_text(encoding="utf-8"))
+
+    def to_json(self) -> str:
+        data: dict[str, Any] = {"schema_version": SCHEMA_VERSION,
+                                **{k: v for k, v in vars(self).items() if k != "cases"}}
+        data["cases"] = [{"case": c.case.to_dict(),
+                          "runs": [{"run": asdict(r.run), "checks": {n: asdict(x) for n, x in r.checks.items()}}
+                                   for r in c.runs]} for c in self.cases]
+        return json.dumps(data, indent=1)
+
+    @classmethod
+    def from_json(cls, text: str) -> "Report":
+        data = json.loads(text)
+        found = data.pop("schema_version", None) if isinstance(data, dict) else None
+        if found != SCHEMA_VERSION:
+            raise ValueError(f"this is not a report, or its version {found} is not supported")
+        data["cases"] = [
+            CaseResult(Case(**c["case"]), [RunResult(Run.from_json(json.dumps(r["run"])),
+                                                     {n: Result(**x) for n, x in r["checks"].items()})
+                                           for r in c["runs"]]) for c in data["cases"]]
+        return cls(**data)
 
     def __str__(self) -> str:
         blocking = self.blocking()
@@ -104,7 +147,9 @@ class Report:
         return "\n\n\n".join(sections)
 
     def summary(self, blocking: int, clean: int) -> str:
-        lines = ["CAN RELEASE" if self.can_release() else "BLOCKED",
+        good = f"PASSED, only the cases with {', '.join(self.only)}" if self.only else "CAN RELEASE"
+        lines = [good if self.can_release() else "BLOCKED",
+                 *([f"Cut short: {self.stopped}"] if self.stopped else []),
                  f"{clean} of {len(self.cases)} cases passed every run, {blocking} block the release"]
         tags: dict[str, list[bool]] = {}
         for c in self.cases:

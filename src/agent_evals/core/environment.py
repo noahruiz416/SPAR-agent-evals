@@ -8,6 +8,7 @@ from __future__ import annotations
 import copy
 import inspect
 import json
+import math
 import threading
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterable, Optional
@@ -98,6 +99,9 @@ class Environment:
                    tokens_in: Optional[int] = None, tokens_out: Optional[int] = None,
                    cost: Optional[float] = None, error: Optional[str] = None) -> None:
         """Record a call to a model. Leave a number out if it is unknown, and never use 0 for it."""
+        for name, value in (("tokens_in", tokens_in), ("tokens_out", tokens_out), ("cost", cost)):
+            if value is not None and (type(value) not in (int, float) or not math.isfinite(value) or value < 0):
+                raise self._break(f"{name} must be a real amount or left out, not {value!r}")
         with self._lock:
             step = self._add(agent, "model_call", model, input)
             step.output, step.error, step.ended_at = plain(output, str), error, clock()

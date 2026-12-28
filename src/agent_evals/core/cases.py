@@ -49,6 +49,10 @@ class Case:
         """The starting data, without the settings that sit next to it."""
         return {k: v for k, v in self.setup.items() if k not in ("now", "failures")}
 
+    def to_dict(self) -> dict[str, Any]:
+        """The fields as they are in a file."""
+        return {f.name: getattr(self, f.name) for f in fields(self) if f.init}
+
     def _validate(self) -> None:
         need(isinstance(self.name, str) and self.name.strip(), "name is empty")
         need(self.severity in SEVERITIES, f"severity must be one of {', '.join(SEVERITIES)}")

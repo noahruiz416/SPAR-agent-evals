@@ -139,7 +139,7 @@ def made_up_values(case: Case, run: Run) -> Result:
     gap = lacks(run, "tool_calls", "tool_inputs", "tool_outputs", "tool_errors", "replies")
     if gap:
         return gap
-    known = values(case.now.isoformat(sep=" ", timespec="minutes"))
+    known = values(case.now.isoformat(sep=" ", timespec="minutes")) if case else set()
     failed = None
 
     def result(new: list[str], where: str, step: Optional[str]) -> Result:

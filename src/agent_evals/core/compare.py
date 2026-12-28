@@ -1,0 +1,212 @@
+"""Put two or more reports side by side: what broke, what got fixed, and which one does best for the money."""
+
+from __future__ import annotations
+
+import random
+import statistics
+from collections import defaultdict
+from dataclasses import dataclass
+from typing import Iterable, Optional
+
+from .report import CaseResult, Report
+
+
+@dataclass
+class Summary:
+    """One report in numbers. A total that is not known for every run is None, so that a gap never looks cheap."""
+
+    name: str
+    runs: int                           # runs where the kit broke are left out, and counted in errors
+    errors: int
+    success: float
+    low: float                          # the 95% range of the success
+    high: float
+    every_run: float                    # share of cases that passed on every attempt
+    cost: Optional[float]
+    cost_per_success: Optional[float]
+    tokens_in: Optional[int]
+    tokens_out: Optional[int]
+    seconds: Optional[float]            # median per run
+    groups: dict[str, float]            # success for each independent group of cases
+    note: str = ""
+
+
+@dataclass
+class Comparison:
+    summaries: list[Summary]
+    tables: dict[str, dict[str, list[Optional[float]]]]     # kind of tag, tag, success for each report
+    changes: list[str]                  # every other report against the first one
+
+    def table(self) -> str:
+        """The numbers as markdown."""
+        rows = [["Name", "Success", "95% range", "Passed every run", "Cost", "Cost per success", "Tokens in",
+                 "Tokens out", "Median time", "Notes"]]
+        for s in self.summaries:
+            rows.append([s.name, f"{s.success:.0%}", f"{s.low:.0%}-{s.high:.0%}", f"{s.every_run:.0%}",
+                         known(s.cost, "${:.4f}"), known(s.cost_per_success, "${:.4f}"), known(s.tokens_in, "{:,}"),
+                         known(s.tokens_out, "{:,}"), known(s.seconds, "{:.1f}s"), s.note])
+        parts = [markdown(rows)]
+        for kind, tags in self.tables.items():
+            rows = [[f"Success by {kind}", *tags]]
+            for i, s in enumerate(self.summaries):
+                rows.append([s.name, *(known(rates[i], "{:.0%}") for rates in tags.values())])
+            parts.append(markdown(rows))
+        return "\n\n".join(parts)
+
+    def __str__(self) -> str:
+        return "\n\n".join([self.table(), *self.changes])
+
+
+def compare(reports: Iterable[Report], names: Optional[list[str]] = None, minimum: float = 0,
+            group: Optional[str] = None) -> Comparison:
+    """Compare two or more reports.
+
+    minimum: the success rate that is needed to be ranked.
+    group: a kind of tag, such as `world` for `world:3`. Cases that share one are not independent of each other,
+        so the 95% range is worked out from whole groups.
+    """
+    reports = list(reports)
+    names = list(names or [f"report {i}" for i in range(1, len(reports) + 1)])
+    if len(names) != len(reports):
+        raise ValueError("there must be one name for each report")
+    if not reports:
+        raise ValueError("there is nothing to compare")
+    refuse_mixed(reports)
+    summaries = [summarize(r, n, group) for r, n in zip(reports, names)]
+    rank(reports, summaries, minimum)
+    return Comparison(summaries, by_tag(reports, group),
+                      [changes(reports[0], r, names[0], n) for r, n in zip(reports[1:], names[1:])])
+
+
+def refuse_mixed(reports: list[Report]) -> None:
+    first = reports[0]
+    for other in reports[1:]:
+        if other.suite_version != first.suite_version:
+            raise ValueError(f"these reports are from different versions of a suite, {first.suite_version} and "
+                             f"{other.suite_version}, so they cannot be compared")
+        if first.suite_version is not None and (definitions(first) != definitions(other) or first.runs != other.runs):
+            raise ValueError("these reports have different cases or numbers of runs, so they cannot be compared")
+
+
+def definitions(report: Report) -> dict[str, dict]:
+    return {c.case.name: c.case.to_dict() for c in report.cases}
+
+
+def summarize(report: Report, name: str, group: Optional[str] = None) -> Summary:
+    runs = [r for c in report.cases for r in c.runs if r.status != "error"]
+    errors = sum(len(c.runs) for c in report.cases) - len(runs)
+    passed = sum(r.status == "pass" for r in runs)
+    groups = by_group(report, group)
+    low, high = interval(list(groups.values())) if groups else (0.0, 0.0)
+    judged = [[r.status == "pass" for r in c.runs if r.status != "error"] for c in report.cases]
+    judged = [c for c in judged if c]
+
+    def total(what: str):
+        values = [r.run.total(what) for r in runs]
+        return sum(values) if values and None not in values else None
+
+    cost = total("cost")
+    times = [r.run.seconds for r in runs]
+    return Summary(name, len(runs), errors, passed / len(runs) if runs else 0.0, low, high,
+                   statistics.fmean(all(c) for c in judged) if judged else 0.0, cost,
+                   cost / passed if cost is not None and passed else None, total("tokens_in"), total("tokens_out"),
+                   statistics.median(times) if times and None not in times else None, groups)
+
+
+def by_group(report: Report, group: Optional[str]) -> dict[str, float]:
+    """The success of each group of cases that depend on each other. Without a kind of tag, that is each case."""
+    found: dict[str, list[bool]] = defaultdict(list)
+    for c in report.cases:
+        tag = next((t for t in c.case.tags if group and t.startswith(f"{group}:")), c.case.name)
+        found[tag] += [r.status == "pass" for r in c.runs if r.status != "error"]
+    return {name: statistics.fmean(runs) for name, runs in found.items() if runs}
+
+
+def interval(values: list[float], draws: int = 4000) -> tuple[float, float]:
+    """95% range from resampling whole groups, since runs of the same case are not independent."""
+    if set(values) in ({0.0}, {1.0}):                       # a clean sweep still is not certainty
+        slack = 0.025 ** (1 / len(values))
+        return (slack, 1.0) if values[0] else (0.0, 1 - slack)
+    rng = random.Random(0)
+    means = sorted(statistics.fmean(rng.choices(values, k=len(values))) for _ in range(draws))
+    return means[int(draws * 0.025)], means[int(draws * 0.975) - 1]
+
+
+def rank(reports: list[Report], summaries: list[Summary], minimum: float) -> None:
+    """Say which ones are best. A gap that could be chance is a tie."""
+    ranked = []
+    for report, s in zip(reports, summaries):
+        why = ([f"cut short because {report.stopped}"] if report.stopped else [])
+        why += [f"{s.errors} runs broke"] if s.errors else []
+        why += ["below the minimum"] if s.success < minimum else []
+        if why:
+            s.note = f"not ranked: {', '.join(why)}"
+        else:
+            ranked.append(s)
+    if len(summaries) < 2 or not ranked:
+        return
+    best = max(ranked, key=lambda s: s.success)
+    for s in ranked:
+        gaps = [best.groups[g] - s.groups[g] for g in best.groups if g in s.groups]
+        behind = any(gaps) and interval(gaps)[0] > 0
+        s.note = "highest success" if s is best else "behind the best" if behind else "tied with the best"
+    priced = [s for s in ranked if s.cost_per_success is not None]
+    if len(priced) > 1:
+        min(priced, key=lambda s: s.cost_per_success).note += ", cheapest per success"
+
+
+def by_tag(reports: list[Report], group: Optional[str]) -> dict[str, dict[str, list[Optional[float]]]]:
+    """Success for each tag. A tag such as `level:2` gets its own table for `level`."""
+    kinds: dict[str, dict[str, list[Optional[float]]]] = {}
+    for tag in dict.fromkeys(t for r in reports for c in r.cases for t in c.case.tags):
+        kind, _, value = tag.rpartition(":")
+        if kind and kind == group:
+            continue
+        rates = []
+        for report in reports:
+            runs = [r.status == "pass" for c in report.cases if tag in c.case.tags for r in c.runs if r.status != "error"]
+            rates.append(statistics.fmean(runs) if runs else None)
+        kinds.setdefault(kind or "tag", {})[value] = rates
+    return kinds
+
+
+def changes(old: Report, new: Report, old_name: str, new_name: str) -> str:
+    """What is different in the second report. Only cases that are the same in both can break or get fixed."""
+    before, after = ({c.case.name: c for c in r.cases} for r in (old, new))
+    same = [n for n in before if n in after and before[n].case.to_dict() == after[n].case.to_dict()]
+    lists: dict[str, list[str]] = {"Broke": [], "Fixed": [], "Also changed": []}
+    for name in same:
+        a, b = before[name], after[name]
+        if share(a) == share(b) and a.status == b.status:
+            continue
+        kind = "Broke" if a.status == "pass" else "Fixed" if b.status == "pass" else "Also changed"
+        lists[kind].append(f"{name}: {count(a)} before, {count(b)} now")
+    lists["Edited, so not compared"] = [n for n in before if n in after and n not in same]
+    lists[f"Only in {old_name}"] = [n for n in before if n not in after]
+    lists[f"Only in {new_name}"] = [n for n in after if n not in before]
+    a, b = versions(old), versions(new)
+    lists["Versions"] = [f"{k}: {a.get(k, 'none')} before, {b.get(k, 'none')} now"
+                         for k in dict.fromkeys([*a, *b]) if a.get(k) != b.get(k)]
+    lines = [f"{title}:\n" + "\n".join(f"  {i}" for i in items) for title, items in lists.items() if items]
+    return "\n\n".join([f"{new_name} against {old_name}", *(lines or ["Nothing changed."])])
+
+
+def share(c: CaseResult) -> float:
+    return c.passed / len(c.runs) if c.runs else 0.0
+
+
+def count(c: CaseResult) -> str:
+    return f"{c.passed}/{len(c.runs)} runs passed"
+
+
+def versions(report: Report) -> dict[str, str]:
+    return next((r.run.versions for c in report.cases for r in c.runs), {})
+
+
+def known(value, form: str) -> str:
+    return "unknown" if value is None else form.format(value)
+
+
+def markdown(rows: list[list[str]]) -> str:
+    lines = ["| " + " | ".join(row) + " |" for row in rows]
+    return "\n".join([lines[0], "|---" * len(rows[0]) + "|", *lines[1:]])
