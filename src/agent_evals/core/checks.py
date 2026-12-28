@@ -86,14 +86,24 @@ def path(case: Case, run: Run) -> Result:
     return Result("pass") if applied else Result("n/a", "none of the calls in the rules were made")
 
 
+BULLET = re.compile(r"^\s*(?:[-*\u2022]|\d+[.)])\s+\S", re.MULTILINE)
+
+
 def answer(case: Case, run: Run) -> Result:
     """The last reply says what it should."""
     text = run.conversations[-1].turns[-1].output
     if text is None:
         return lacks(run, "replies") or Result("fail", "there is no last reply")
-    missing = changes.missing_text(case.expected["answer"], text)
+    rules = case.expected["answer"]
+    missing = changes.missing_text(rules, text)
     if missing:
         return Result("fail", f"the last reply does not say {', '.join(missing)}: {text!r}")
+    extra = [p for p in changes.as_list(rules.get("not_contains", [])) if changes.says(text, p)]
+    if extra:
+        return Result("fail", f"the last reply says {', '.join(extra)}, which it should not: {text!r}")
+    bullets = len(BULLET.findall(text))
+    if bullets != rules.get("bullets", bullets):
+        return Result("fail", f"the last reply has {bullets} bullets, expected {rules['bullets']}: {text!r}")
     return Result("pass")
 
 
@@ -203,7 +213,7 @@ def checks_for(case: Case, forbidden: list[str], max_steps: Optional[int]) -> di
     if max_steps is not None:
         checks["max_steps"] = step_limit(max_steps)
     rules = case.expected.get("answer", {})
-    if changes.TEXT_RULES & set(rules):
+    if set(rules) - {"no_made_up_values"}:
         checks["answer"] = answer
     if rules.get("no_made_up_values"):
         checks["made_up_values"] = made_up_values

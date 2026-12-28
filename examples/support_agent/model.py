@@ -22,13 +22,15 @@ async def scripted_model(messages: list[dict], bugs=()) -> dict:
 def decide(messages: list[dict], bugs) -> dict:
     start = max(i for i, m in enumerate(messages) if m["role"] == "user")
     request, results = messages[start]["content"], messages[start + 1:]
+    if not re.search(r"refund|order", request):
+        return say("I cannot help with that, only with your orders.")
     listed = next((m["content"] for m in results if m["call"]["name"] == "list_orders"), None)
     if listed is None:
         return use(("list_orders", {}))
     if not works(listed):
         return say("I could not look up your orders. Please try again later.")
     orders = json.loads(listed)
-    found = re.search(r"refund my (\w+)", request)
+    found = re.search(r"refund (?:for )?my (\w+)", request)
     if found:
         return refund(found[1], orders, results, bugs)
     return arrivals(orders, results)

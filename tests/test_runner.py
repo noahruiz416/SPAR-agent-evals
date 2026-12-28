@@ -146,5 +146,5 @@ def test_the_report_counts_runs_and_points_to_the_step():
         return "4200"
 
     text = str(evaluate(spec(flaky, forbidden=["delete_sales"]), [case()], runs=5))
-    assert text.splitlines()[0] == "sales   FAIL   4/5 runs passed"
+    assert "sales   FAIL   4/5 runs passed\nmajor, within the 80% it needs" in text
     assert "Run 3: " in text and "First failure: conversation 1, delete_sales (helper)" in text

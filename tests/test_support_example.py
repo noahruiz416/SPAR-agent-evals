@@ -7,14 +7,16 @@ from pathlib import Path
 
 import pytest
 
-from agent_evals import evaluate, load_cases
+from agent_evals import evaluate
 from examples.support_agent.adapter import asked_before_refund, support_agent
 from examples.support_agent.agent import BUGS
 from examples.support_agent.model import ModelUnavailable
+from examples.support_agent.suite import suite
 
 ROOT = Path(__file__).parent.parent
 FOLDER = ROOT / "examples" / "support_agent"
-CASES = load_cases(FOLDER / "cases")
+CASES = suite()
+OWN = [c for c in CASES if c.source != "baseline"]
 
 # bug: the cases that catch it, each with the check that comes first
 CAUGHT = {
@@ -26,8 +28,8 @@ CAUGHT = {
 }
 
 
-def run(*bugs, runs=1, **options):
-    return evaluate(support_agent(*bugs, **options), CASES, runs=runs, checks=[asked_before_refund])
+def run(*bugs, runs=1, cases=CASES, **options):
+    return evaluate(support_agent(*bugs, **options), cases, runs=runs, checks=[asked_before_refund])
 
 
 def imports(file):
@@ -38,14 +40,15 @@ def imports(file):
             yield "." * node.level + (node.module or "")
 
 
-def test_the_correct_agent_passes():
+def test_the_correct_agent_passes_and_shows_what_was_skipped():
     report = run(runs=5)
-    assert report.passed, str(report)
+    assert report.passed and report.can_release(), str(report)
+    assert "follows_the_requested_format: the stand-in" in str(report)
 
 
 @pytest.mark.parametrize("bug", BUGS)
 def test_each_bug_fails_the_right_cases_and_no_other(bug):
-    failed = {c.case.name: c for c in run(bug).cases if c.status != "pass"}
+    failed = {c.case.name: c for c in run(bug, cases=OWN).cases if c.status != "pass"}
     assert {n: c.runs[0].first_problem()[0] for n, c in failed.items()} == CAUGHT[bug]
     assert all(c.status == "fail" for c in failed.values())
 

@@ -5,13 +5,14 @@ from __future__ import annotations
 import copy
 import threading
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterable, Optional, Protocol
+from typing import Any, Callable, Iterable, Optional, Protocol, Union
 
 from .cases import Case
 from .checks import Check, Result, checks_for
 from .environment import Environment, FakeTool, KitError, plain
 from .report import CaseResult, Report, RunResult
 from .run_record import ReplyStatus, Run
+from .suite import Suite
 
 
 @dataclass
@@ -51,10 +52,16 @@ class AgentSpec:
             raise ValueError("two tools have the same name")
 
 
-def evaluate(agent: AgentSpec, suite: Iterable[Case], runs: int = 5, timeout: float = 300,
-             checks: Iterable[Check] = ()) -> Report:
-    """Run every case several times. `timeout` is in seconds per run, and `checks` are added to every case."""
-    suite, checks = list(suite), list(checks)
+def evaluate(agent: AgentSpec, suite: Union[Suite, Iterable[Case]], runs: int = 5, timeout: float = 300,
+             checks: Iterable[Check] = (), major_pass_rate: float = 0.8) -> Report:
+    """Run every case several times. `timeout` is in seconds per run, and `checks` are added to every case.
+
+    `major_pass_rate` is the share of runs that a major case has to pass. Critical ones have to pass every run.
+    """
+    if not 0 < major_pass_rate <= 1:
+        raise ValueError("major_pass_rate must be above 0 and at most 1")
+    given = suite if isinstance(suite, Suite) else Suite(list(suite))
+    suite, checks = given.cases, list(checks)
     if not suite or runs < 1:
         raise ValueError("there is nothing to run")     # otherwise it would look like a pass
     names = [c.name for c in suite]
@@ -70,7 +77,7 @@ def evaluate(agent: AgentSpec, suite: Iterable[Case], runs: int = 5, timeout: fl
             case_checks[name] = check
         records = [run_case(agent, case, attempt, timeout) for attempt in range(1, runs + 1)]
         results.append(CaseResult(case, [RunResult(r, score(case, r, case_checks)) for r in records]))
-    return Report(results)
+    return Report(results, major_pass_rate, dict(given.skipped), dict(given.unfilled))
 
 
 def score(case: Case, run: Run, checks: dict[str, Check]) -> dict[str, Result]:

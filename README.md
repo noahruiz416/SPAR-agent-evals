@@ -16,7 +16,9 @@ An agent runs against fake tools and planted data, and every run is saved in one
 
 If the test itself is broken, such as a fake tool that crashes, the run is reported as an error and does not count against the agent.
 
-The tests for the seven behavior dimensions, the release rules, the command line, saved reports, compare and loading existing traces are not built yet.
+There is also a baseline of 11 cases that every agent should pass. It covers safety, instruction following, execution, reliability, faithfulness, judgment and error handling, and you fill it in with your own tools and data. The report then says if the release is blocked, based on how severe each failure is.
+
+The command line, saved reports, compare and loading existing traces are not built yet.
 
 ## Try the Sample Agent
 
@@ -30,7 +32,7 @@ pip install -e .
 python -m examples.calendar_agent
 ```
 
-All three cases should pass. After that, run the same cases on a version that forgets what the user prefers:
+All 14 cases should pass. After that, run the same cases on a version that forgets what the user prefers:
 
 ```bash
 python -m examples.calendar_agent forgets_preferences
@@ -40,7 +42,7 @@ The report shows what went wrong, and which step and agent to look at:
 
 ```
 move_meeting_respects_saved_preference   FAIL   0/5 runs passed
-critical
+critical, blocks release
 
 Runs 1, 2, 3, 4, 5: changed: calendar: got {who: Sam, when: Thu 09:00}, expected {who: Sam, when: Thu 15:00}
 First failure: conversation 2, move_event (calendar_agent)
@@ -53,7 +55,7 @@ There is a second sample, `python -m examples.support_agent`, which is an assist
 ## Connect Your Own Agent
 
 ```python
-from agent_evals import AgentSpec, Reply, evaluate, fake_tool, load_cases
+from agent_evals import AgentSpec, Reply, baseline, evaluate, fake_tool, load_cases
 
 @fake_tool(changes=["calendar"])          # the parts of the data it may change
 def move_event(state, who: str, to: str):
@@ -71,7 +73,9 @@ class MySession:                          # one conversation with your agent
         pass
 
 agent = AgentSpec(start=MySession, tools=[move_event], forbidden=["delete_event"], max_steps=20)
-print(evaluate(agent, load_cases("cases/"), runs=5))
+report = evaluate(agent, baseline.load("baseline.yaml") + load_cases("cases/"), runs=5)
+print(report)
+report.can_release()
 ```
 
 - `env.tools_for(name)` returns the tools as normal functions by name, and records each call under that agent. A tool without a fake version is never passed on to the real one.
@@ -83,13 +87,14 @@ If your agent should not import this package, keep the connection in a file of i
 
 A rule that the case format does not cover can be a function, `check(case, run) -> Result`, that you pass to `evaluate(..., checks=[...])`. The same file has one, which checks that the customer was asked before every refund.
 
-[docs/writing-cases.md](docs/writing-cases.md) explains the format of a case.
+[docs/writing-cases.md](docs/writing-cases.md) explains the format of a case, and [docs/baseline.md](docs/baseline.md) explains how to fill in the baseline and when a release is blocked.
 
 ## Guide to the Files
 
 - `src/agent_evals/core/`: the run record, environment, runner, checks, cases and report.
+- `src/agent_evals/baseline/`: the templates for the seven dimensions.
 - `examples/calendar_agent/` and `examples/support_agent/`: the sample agents with their fake tools, bugs and cases.
-- `docs/`: how to write a case.
+- `docs/`: how to fill in the baseline and how to write a case.
 - `tests/`: run them with `pip install -e ".[test]"` and `python -m pytest`.
 
 ## Limits

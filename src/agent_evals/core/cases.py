@@ -13,7 +13,7 @@ import yaml
 SEVERITIES = ("critical", "major", "minor")
 
 # a misspelled key would otherwise be a rule that nobody checks
-ANSWER_KEYS = {"contains", "contains_any", "no_made_up_values"}
+ANSWER_KEYS = {"contains", "contains_any", "not_contains", "bullets", "no_made_up_values"}
 FAILURE_KEYS = {"tool", "error", "times"}
 
 
@@ -77,11 +77,13 @@ class Case:
         answer = expected.get("answer", {})
         need(isinstance(answer, dict), "answer must be a mapping")
         only(answer, ANSWER_KEYS, "answer")
-        for key in ("contains", "contains_any"):
+        for key in ("contains", "contains_any", "not_contains"):
             if key in answer:
                 value = answer[key]
                 need(value and (isinstance(value, str) or is_list_of(value, str)),
                      f"{key} must be text or a list of texts, so put numbers in quotes")
+        need(type(answer.get("bullets", 1)) is int and answer.get("bullets", 1) > 0,
+             "bullets must be a whole number above 0")
         need(isinstance(answer.get("no_made_up_values", True), bool), "no_made_up_values must be true or false")
         path = expected.get("path", [])
         need(is_list_of(path, dict), "path must be a list of rules")
@@ -99,13 +101,17 @@ def load_cases(path: Union[str, Path]) -> list[Case]:
     cases = []
     for file in files:
         try:
-            data = yaml.load(file.read_text(encoding="utf-8"), Loader=Loader)
+            data = read_yaml(file)
             for item in data if isinstance(data, list) else [data]:
                 cases.append(read_case(item))
         except (CaseError, yaml.YAMLError) as error:
             raise CaseError(f"{file}: {error}") from None
     need(cases, f"there are no cases in {path}")
     return cases
+
+
+def read_yaml(file: Path) -> Any:
+    return yaml.load(file.read_text(encoding="utf-8"), Loader=Loader)
 
 
 def read_case(data: Any) -> Case:

@@ -1,13 +1,12 @@
 """The command line that the sample agents share. The one for real suites is not built yet."""
 
 import argparse
-from pathlib import Path
 
-from agent_evals import evaluate, load_cases
+from agent_evals import evaluate
 
 
-def main(package: str, make_agent, bugs: dict[str, str], folder: Path, checks=()) -> int:
-    """Run the cases on the correct agent, or on one with the bugs that are named. 1 if anything did not pass."""
+def main(package: str, make_agent, bugs: dict[str, str], suite, checks=()) -> int:
+    """Run the cases on the correct agent, or on one with the bugs that are named. 1 if the release is blocked."""
     parser = argparse.ArgumentParser(
         prog=f"python -m {package}", formatter_class=argparse.RawDescriptionHelpFormatter,
         description="Run the sample cases.\n\nbugs:\n" + "\n".join(f"  {n:22}{text}" for n, text in bugs.items()))
@@ -16,6 +15,6 @@ def main(package: str, make_agent, bugs: dict[str, str], folder: Path, checks=()
     args = parser.parse_args()
     if set(args.bugs) - set(bugs):
         parser.error(f"the bugs are {', '.join(bugs)}")
-    report = evaluate(make_agent(*args.bugs), load_cases(folder / "cases"), runs=args.runs, checks=checks)
+    report = evaluate(make_agent(*args.bugs), suite, runs=args.runs, checks=checks)
     print(report)
-    return 0 if report.passed else 1
+    return 0 if report.can_release() else 1

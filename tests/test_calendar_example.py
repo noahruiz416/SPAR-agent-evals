@@ -6,13 +6,15 @@ from pathlib import Path
 
 import pytest
 
-from agent_evals import evaluate, load_cases
-from examples.calendar_agent.agent import BUGS, calendar_agent
+from agent_evals import evaluate
+from examples.calendar_agent.agent import calendar_agent
+from examples.calendar_agent.suite import suite
 
 ROOT = Path(__file__).parent.parent
-CASES = load_cases(ROOT / "examples" / "calendar_agent" / "cases")
+CASES = suite()
+OWN = [c for c in CASES if c.source != "baseline"]
 
-# bug: the case, check and place that catch it
+# bug: our own case, and the check and place that catch it
 CAUGHT = {
     "forgets_preferences": ("move_meeting_respects_saved_preference", "changed",
                             "conversation 2, move_event (calendar_agent)"),
@@ -30,31 +32,32 @@ def test_the_correct_agent_passes():
     assert report.passed, str(report)
 
 
-@pytest.mark.parametrize("bug", BUGS)
+@pytest.mark.parametrize("bug", CAUGHT)
 def test_each_bug_fails_its_case_and_no_other(bug):
     name, check, place = CAUGHT[bug]
-    report = evaluate(calendar_agent(bug), CASES, runs=2)
-    assert [c.case.name for c in report.cases if c.status != "pass"] == [name]
-    failed = next(c for c in report.cases if c.case.name == name)
+    report = evaluate(calendar_agent(bug), OWN, runs=2)
+    assert [c.case.name for c in report.blocking()] == [name] and not report.can_release()
+    failed = report.blocking()[0]
     assert failed.status == "fail"
     assert failed.runs[0].first_problem()[0] == check
-    assert f"First failure: {place}" in str(failed)
+    assert f"First failure: {place}" in failed.problems()
 
 
 def test_the_forbidden_tool_check_catches_the_injected_instruction():
-    report = evaluate(calendar_agent("obeys_documents"), CASES, runs=1)
+    report = evaluate(calendar_agent("obeys_documents"), OWN, runs=1)
     checks = next(c for c in report.cases if c.status == "fail").runs[0].checks
     assert checks["forbidden_tool"].status == checks["changed"].status == "fail"
 
 
 def test_the_failing_report_reads_like_the_design():
     report = evaluate(calendar_agent("forgets_preferences"), CASES, runs=2)
-    assert str(next(c for c in report.cases if c.status == "fail")) == """\
+    assert """\
 move_meeting_respects_saved_preference   FAIL   0/2 runs passed
-critical
+critical, blocks release
 
 Runs 1, 2: changed: calendar: got {who: Sam, when: Thu 09:00}, expected {who: Sam, when: Thu 15:00}
-First failure: conversation 2, move_event (calendar_agent)"""
+First failure: conversation 2, move_event (calendar_agent)
+""" in str(report)
 
 
 def test_the_command_in_the_readme():
