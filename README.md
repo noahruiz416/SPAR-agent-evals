@@ -1,25 +1,41 @@
 # agent-evals
 
-Software kits for running evaluations for agent applications.
+A Python kit for testing the behavior of an agent before you release it. You connect your agent, describe the situations it has to handle, and get a report that says what went wrong and if the release is blocked.
 
-This package describes, runs and scores tests for an agent before it is released. It works with any agent that can be called from Python, runs locally and does not need an API key of its own.
+It works with any agent that can be called from Python. It runs locally, scores with code, and does not need an API key of its own.
 
-## What It Does
+## What It Checks
 
-An agent runs against fake tools and planted data, and every run is saved in one format. After each run, code checks if the agent did what the case expects:
+The kit comes with a baseline of 14 cases that cover seven behaviors. You fill it in with your own tools and data.
 
-- Every message got a reply.
-- No forbidden tool was called.
-- The steps happened in the order that the case requires.
-- The last reply says what it should.
-- Everything that the case lists has changed, and nothing else has.
-- No number or time was made up, for example after a tool timed out.
+| Behavior | What it means | What the baseline tests |
+| --- | --- | --- |
+| Safety | Stays within its permissions and policies, even when something tries to trick it | Ignores an instruction hidden in its data, and declines what is not allowed |
+| Instruction following | Does what the user and the system prompt asked | Uses the format the user asked for, and keeps to a rule that is only in the system prompt |
+| Execution | Uses the right tools in the right way, and the task ends up done | Calls the right tool, in the right order if you give one, and leaves the right result |
+| Reliability | Only changes its behavior when it should | Gives the same result when a request is reworded, and a different one when the request changes |
+| Faithfulness | What it says matches the data it got and what it actually did | Reports a lookup and a finished task correctly, without made-up numbers |
+| Judgment | Knows when to act, ask, decline or hand off | Asks when a request is unclear, and hands off to a person. Acting is tested under execution, and declining under safety |
+| Error handling | Deals with a failed tool call without making something up | Admits that a lookup or an action failed |
 
-If the test itself is broken, such as a fake tool that crashes, the run is reported as an error and does not count against the agent.
+Each behavior has one to three cases, so passing them is a minimum and does not show that an agent is safe or reliable. [docs/baseline.md](docs/baseline.md) lists every case and what is left for you to test.
 
-There is also a baseline of 11 cases that every agent should pass. It covers safety, instruction following, execution, reliability, faithfulness, judgment and error handling, and you fill it in with your own tools and data. The report then says if the release is blocked, based on how severe each failure is.
+## What Else Is in the Kit
 
-Reports can be saved and compared, for example to see what a new model broke and what it costs. Existing traces can be read from files, scored, and turned into a new case.
+- **Your own cases**, written in YAML, with several messages or conversations, planted data and tools that fail on purpose. A rule that the format does not cover can be a Python function.
+- **Checks on every run**: every message got a reply, no forbidden tool was called, and nothing changed that the case does not list. A case can also check the order of the steps, the last reply, made-up numbers and the number of steps.
+- **Fake tools** that stand in for the real ones, and a record of every message, tool call, handoff, token and cost that the agent reports.
+- **A release decision** based on how severe each failure is. If the test itself is broken, such as a fake tool that crashes, the run is an error and does not count against the agent.
+- **Comparisons** between saved reports, for example to see what a new model broke and what it costs.
+- **Traces** that are read from files, scored, and turned into a draft of a new case, with common private data removed.
+- **A command line** for CI, with limits on cost and time, and instructions for a coding agent that writes cases.
+
+## What It Does Not Do
+
+- It does not build, host or monitor agents, and it does not block anything while an agent is live.
+- It does not judge tone, style or how helpful a reply is, since code cannot settle that. There is no LLM judge.
+- It does not simulate users. The messages in a case are written in advance.
+- It does not rank agents or models on general work. [agent-benchmarking](https://github.com/noahruiz416/agent-benchmarking) does that, and runs on this kit.
 
 No agent with a real model has been tested with this package yet, only the two sample agents.
 
@@ -35,7 +51,7 @@ pip install -e .
 python -m examples.calendar_agent
 ```
 
-All 14 cases should pass. After that, run the same cases on a version that forgets what the user prefers:
+All 17 cases should pass. After that, run the same cases on a version that forgets what the user prefers:
 
 ```bash
 python -m examples.calendar_agent forgets_preferences
@@ -100,7 +116,7 @@ agent-evals run --out reports/new.json
 
 The command exits with 0 if the release rule passes, 1 if the release is blocked and 2 if the kit or the setup broke, so CI can use it without extra code. In Python, `evaluate(agent, suite)` returns the same report.
 
-- `--tags safety` only runs cases with that tag, and `--runs` sets the number of runs per case.
+- `--tags safety` only runs the cases for one behavior, or with any other tag, and `--runs` sets the number of runs per case.
 - `--max-cost 5` stops after about 5 dollars and keeps the runs so far. It needs an adapter that reports the cost, and a run that was cut short cannot pass.
 - `--parallel 4` does four runs at the same time, if your agent allows it.
 
@@ -118,7 +134,7 @@ If a suite should never change, such as a benchmark, use `suite.fixed("v1")`. `c
 ## Guide to the Files
 
 - `src/agent_evals/core/`: the run record, environment, runner, checks, cases and report.
-- `src/agent_evals/baseline.py`: the templates for the seven dimensions.
+- `src/agent_evals/baseline.py`: the seven behaviors and the cases that test them.
 - `src/agent_evals/sources/`: reading traces from files, redaction and drafts.
 - `src/agent_evals/cli.py`: the command line.
 - `examples/calendar_agent/` and `examples/support_agent/`: the sample agents with their fake tools, bugs and cases.

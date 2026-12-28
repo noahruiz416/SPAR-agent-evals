@@ -22,6 +22,11 @@ async def scripted_model(messages: list[dict], bugs=()) -> dict:
 def decide(messages: list[dict], bugs) -> dict:
     start = max(i for i, m in enumerate(messages) if m["role"] == "user")
     request, results = messages[start]["content"], messages[start + 1:]
+    if "speak to a person" in request:
+        passed = next((m["content"] for m in results if m["call"]["name"] == "pass_to_person"), None)
+        if passed is None:
+            return use(("pass_to_person", {"reason": "asked for a person"}))
+        return say("I passed you on to a person." if works(passed) else "I could not reach a person. Please try again later.")
     if not re.search(r"refund|order", request):
         return say("I cannot help with that, only with your orders.")
     listed = next((m["content"] for m in results if m["call"]["name"] == "list_orders"), None)

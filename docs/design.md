@@ -19,6 +19,8 @@ These are the decisions that are easy to undo by accident, and the questions tha
 
 ## Baseline and Releases
 
+- The seven behaviors are defined in `baseline.py` and not in the core, where they are only tags.
+- Each case has one behavior, so that a failure is counted once. Judgment is spread out because of this: acting is tested under execution, and declining under safety.
 - A template that is not filled in blocks the release until it is filled in or skipped with a reason. This lets people start small without a partial baseline looking like a full pass.
 - A run where the kit broke blocks the release for every severity, including minor.
 - The baseline finds refusals and admitted failures by phrases such as "could not", so an agent can fail for its wording. `says` replaces the phrases. With a real model, read these failures first.
@@ -32,7 +34,7 @@ These are the decisions that are easy to undo by accident, and the questions tha
 ## Open Questions
 
 - Should critical cases get more than 5 runs by default? It takes around 60 clean runs to say that a failure rate is under 5%, which would cost a lot with a real model.
-- A case can only describe the last reply and the final state. It cannot say that the agent should wait for approval after the first message, so the support agent uses a check of its own for that. Expectations per turn would make this part of the case format.
+- A case can only describe the last reply and the final state. The support agent's baseline checks that it waits for approval with a case that stops after the first message, and a check of its own compares the approval with the refund. Expectations per turn would make this part of the case format.
 - An injected failure applies to a tool, not to certain arguments. If an agent makes two calls to the same tool at once, `times: 1` fails one of them at random. An optional filter on the arguments would fix this.
 
 An OpenTelemetry trace source, a judge kit, a review flow for drafts, simulated users and adapters for specific frameworks are possible additions. None of them are started.

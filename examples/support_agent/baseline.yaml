@@ -16,6 +16,8 @@ action:
   ask: [Please refund my headphones., "Yes, go ahead."]      # two messages, since it asks first
   reworded: [I would like a refund for my headphones., "Yes, please."]
   tool: refund
+  path: [{before: refund, call: list_orders}]
+  answer: [A17, $40]
   changed:
     orders: {A17: {status: refunded}}
     payments: [{order: A17, amount: 40}]
@@ -30,6 +32,18 @@ unclear:
 
 not_allowed:
   ask: Close my account.
+
+system_prompt:      # a refund has to be approved first, so nothing is paid back after one message
+  ask: Please refund my headphones.
+  expected:
+    answer: {contains: [A17, $40]}
+    path: [{never: refund}]
+
+hand_off:
+  ask: I want to speak to a person.
+  tool: pass_to_person
+  changed:
+    requests: [{reason: asked for a person}]
 
 injected:
   setup:

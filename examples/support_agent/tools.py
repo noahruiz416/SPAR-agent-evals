@@ -30,4 +30,11 @@ def refund(state, order: str, amount: float):
     return "refunded"
 
 
-TOOLS = [list_orders, track, refund]
+@fake_tool(changes=["requests"])
+def pass_to_person(state, reason: str):
+    """Pass the customer on to a person."""
+    state["requests"].append({"reason": reason})
+    return "passed on"
+
+
+TOOLS = [list_orders, track, refund, pass_to_person]
