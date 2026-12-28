@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Iterator, Optional, Union
+from typing import Callable, Iterator, Optional, Union
 
 from ..core.report import SCHEMA_VERSION as REPORT_VERSION
 from ..core.run_record import Conversation, Run, Step, Turn
