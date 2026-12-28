@@ -56,6 +56,10 @@ None of these block anyone from using the kit.
 
 ## Log
 
+**2026-12-28, Codex, `codex/refactor`.** Live runs and recorded traces now produce results through the same scoring function. All 219 tests passed.
+
+**2026-12-28, Codex, `codex/organize-docs`.** Moved the contributor guide and security policy into `.github/` to keep the root clear. Checked links and staged files.
+
 **2026-12-28, Codex, `codex/agent-map`.** Grouped the handoff, writing guide and coding map in `agents/` so each task can start with the relevant files. Checked local links and staged files.
 
 **2026-12-28, Codex, `codex/open-source-readiness`.** Added file checks, credential scanning and a contributor guide to keep real traces, reports and draft cases out of Git. All 219 tests passed locally, along with file checks, workflow lint and a simulated credential test. No paid model ran.

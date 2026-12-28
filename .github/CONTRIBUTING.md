@@ -13,7 +13,7 @@ Commit source, tests, documentation, reusable instructions and fictional example
 
 Use the calendar and support agents under `examples/` for reproducible cases. Keep the case YAML and baselines with the tools they exercise. A new check needs one passing case and one failing case. Preserve the distinction between an agent failure and a broken test.
 
-Keep real traces, drafts derived from traces and generated reports local. Redaction can miss personal details. Recreate a failure with fictional inputs, tool responses and identifiers. See [the trace guide](docs/traces.md). The one historical Gitleaks exception identifies a fabricated access ID in a redaction test by commit, path, rule and line. New findings in that file still require review.
+Keep real traces, drafts derived from traces and generated reports local. Redaction can miss personal details. Recreate a failure with fictional inputs, tool responses and identifiers. See [the trace guide](../docs/traces.md). The one historical Gitleaks exception identifies a fabricated access ID in a redaction test by commit, path, rule and line. New findings in that file still require review.
 
 ### Before committing
 

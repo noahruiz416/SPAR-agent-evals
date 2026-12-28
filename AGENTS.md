@@ -24,4 +24,4 @@ Update the handoff with open work, next steps and any surprises. Prepend a dated
 
 ## Files for review
 
-Read [what belongs in Git](CONTRIBUTING.md#what-belongs-in-git). Review `git diff --cached` and run `sh .github/check-files.sh` before committing. Document generated files and keep personal context out of public notes.
+Read [what belongs in Git](.github/CONTRIBUTING.md#what-belongs-in-git). Review `git diff --cached` and run `sh .github/check-files.sh` before committing. Document generated files and keep personal context out of public notes.
