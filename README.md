@@ -1,4 +1,5 @@
 # agent-evals
+
 Software kits for running evaluations for agent applications.
 
 This package describes, runs and scores tests for an agent before it is released. It works with any agent that can be called from Python, runs locally and does not need an API key of its own.
@@ -117,11 +118,11 @@ If a suite should never change, such as a benchmark, use `suite.fixed("v1")`. `c
 ## Guide to the Files
 
 - `src/agent_evals/core/`: the run record, environment, runner, checks, cases and report.
-- `src/agent_evals/baseline/`: the templates for the seven dimensions.
+- `src/agent_evals/baseline.py`: the templates for the seven dimensions.
 - `src/agent_evals/sources/`: reading traces from files, redaction and drafts.
 - `src/agent_evals/cli.py`: the command line.
 - `examples/calendar_agent/` and `examples/support_agent/`: the sample agents with their fake tools, bugs and cases.
-- `docs/`: how to fill in the baseline, write a case and use traces.
+- `docs/`: how to fill in the baseline, write a case and use traces, and the [design notes](docs/design.md).
 - `tests/`: run them with `pip install -e ".[test]"` and `python -m pytest`.
 
 ## Limits

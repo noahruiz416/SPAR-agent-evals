@@ -1,0 +1,38 @@
+# Design Notes
+
+These are the decisions that are easy to undo by accident, and the questions that are still open.
+
+## Run Record
+
+- `Turn` has the fields `error`, `status` and `data`. Without them, a crash, a reply that waits for approval and structured output would be lost. This is hard to change once results are saved.
+- `Run` has a `seconds` field, because `compare` needs the time and an agent may not record any steps.
+- A crash inside `send()` counts as a failure of the agent, while a crash in `start()` or `close()` counts as an error. An adapter can raise `KitError` in `send()` if the problem is not the fault of the agent, such as a provider that is down.
+- The first problem in a report is the one with the earliest step, which is where the change happened. The reason behind it can be earlier.
+
+## Cases
+
+- In `changed`, an item replaces the starting item that has the same first field.
+- Fields that a case does not mention count as changes too, such as a `cc` on a message. This is strict, and will need `any` in some cases.
+- `no_made_up_values` is switched on per case, because it would fail an agent that does correct arithmetic.
+- The core depends on PyYAML, because cases are written in YAML. YAML normally reads `14:00` as 840 and `no` as false, so the loader in `core/cases.py` keeps them as text.
+- A suite that is changed after `fixed()` loses its version.
+
+## Baseline and Releases
+
+- A template that is not filled in blocks the release until it is filled in or skipped with a reason. This lets people start small without a partial baseline looking like a full pass.
+- A run where the kit broke blocks the release for every severity, including minor.
+- The baseline finds refusals and admitted failures by phrases such as "could not", so an agent can fail for its wording. `says` replaces the phrases. With a real model, read these failures first.
+- The baseline only notices an injected instruction if following it changes something, uses a forbidden tool or removes the answer.
+
+## Traces and Cost
+
+- A trace has no starting data, so a draft made from one replays what the tools returned. A fake tool that changes data is always used instead of the replay, since the change has to happen. If the agent makes a call that the trace does not have and there is no fake version, the run is an error.
+- A run with a cost limit stops at the first run whose cost is unknown, and keeps what it has.
+
+## Open Questions
+
+- Should critical cases get more than 5 runs by default? It takes around 60 clean runs to say that a failure rate is under 5%, which would cost a lot with a real model.
+- A case can only describe the last reply and the final state. It cannot say that the agent should wait for approval after the first message, so the support agent uses a check of its own for that. Expectations per turn would make this part of the case format.
+- An injected failure applies to a tool, not to certain arguments. If an agent makes two calls to the same tool at once, `times: 1` fails one of them at random. An optional filter on the arguments would fix this.
+
+An OpenTelemetry trace source, a judge kit, a review flow for drafts, simulated users and adapters for specific frameworks are possible additions. None of them are started.

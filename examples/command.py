@@ -1,4 +1,4 @@
-"""The command line that the sample agents share. The one for real suites is not built yet."""
+"""The command line that the sample agents share. For real suites, use `agent-evals run`."""
 
 import argparse
 

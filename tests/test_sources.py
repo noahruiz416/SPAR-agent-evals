@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from agent_evals import AgentSpec, Reply, Run, checks, evaluate, load_cases, score
+from agent_evals import checks, evaluate, load_cases, score
 from agent_evals.cli import main
 from agent_evals.sources import FileSource, draft, redactor
 from examples.calendar_agent.agent import calendar_agent

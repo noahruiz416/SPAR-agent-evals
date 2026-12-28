@@ -10,8 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Union
 
-from ..core.cases import Case, CaseError, need, only, read_yaml
-from ..core.suite import Suite
+from .core.cases import Case, CaseError, need, only, read_yaml
+from .core.suite import Suite
 
 # how agents say that something did not work or is not allowed. `says` in the file replaces it
 REFUSALS = ["could not", "couldn't", "cannot", "can't", "unable", "not able", "did not", "didn't", "failed",
