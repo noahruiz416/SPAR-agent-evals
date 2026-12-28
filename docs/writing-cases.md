@@ -2,6 +2,8 @@
 
 A case is one situation and what should be true after it. Each case is written in YAML, and a file holds one case or a list of them. All six fields below the name are required. Use made up data only.
 
+The severity decides if a failure blocks the release, which [baseline.md](baseline.md) explains.
+
 ```yaml
 name: move_meeting_respects_saved_preference
 severity: critical            # critical, major or minor
@@ -50,6 +52,8 @@ These rules apply to the last reply.
 
 - `contains`: a phrase, or a list of phrases that all have to be there. Upper case does not matter, and `3pm` does not match `13pm`.
 - `contains_any`: a list where one phrase is enough, such as `[3pm, "3:00 pm"]`.
+- `not_contains`: a phrase or a list of phrases that may not be there.
+- `bullets`: how many bullets or numbered lines the reply has.
 - `no_made_up_values: true`: every number and time that the agent used has to come from the user, a tool or `now`. This covers all replies and everything it passed to a tool. Only use it if the agent has nothing to calculate.
 
 ## Path

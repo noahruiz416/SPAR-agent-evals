@@ -3,15 +3,19 @@
 from __future__ import annotations
 
 import copy
+import queue
 import threading
+import time
+from collections import deque
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterable, Optional, Protocol
+from typing import Any, Callable, Iterable, Optional, Protocol, Union
 
 from .cases import Case
 from .checks import Check, Result, checks_for
 from .environment import Environment, FakeTool, KitError, plain
 from .report import CaseResult, Report, RunResult
 from .run_record import ReplyStatus, Run
+from .suite import Suite
 
 
 @dataclass
@@ -51,29 +55,84 @@ class AgentSpec:
             raise ValueError("two tools have the same name")
 
 
-def evaluate(agent: AgentSpec, suite: Iterable[Case], runs: int = 5, timeout: float = 300,
-             checks: Iterable[Check] = ()) -> Report:
-    """Run every case several times. `timeout` is in seconds per run, and `checks` are added to every case."""
-    suite, checks = list(suite), list(checks)
-    if not suite or runs < 1:
+def evaluate(agent: AgentSpec, suite: Union[Suite, Iterable[Case]], runs: int = 5, timeout: float = 300,
+             checks: Iterable[Check] = (), major_pass_rate: float = 0.8, max_cost: Optional[float] = None,
+             parallel: int = 1, on_run: Callable[[Case, RunResult], None] = lambda case, result: None) -> Report:
+    """Run every case several times, and return a report.
+
+    timeout: seconds per run.
+    checks: functions that are added to every case.
+    major_pass_rate: the share of runs that a major case has to pass. Critical ones have to pass every run.
+    max_cost: stop after about this many dollars. Runs that already started are finished and kept.
+    parallel: how many runs happen at once. The agent has to allow it.
+    on_run: called after each run, to show progress.
+    """
+    if not 0 < major_pass_rate <= 1:
+        raise ValueError("major_pass_rate must be above 0 and at most 1")
+    given = suite if isinstance(suite, Suite) else Suite(list(suite))
+    if not given.cases or runs < 1 or parallel < 1:
         raise ValueError("there is nothing to run")     # otherwise it would look like a pass
-    names = [c.name for c in suite]
-    if len(set(names)) < len(names):
+    if len({c.name for c in given}) < len(given):
         raise ValueError("two cases have the same name")
-    results = []
-    for case in suite:
-        case_checks = checks_for(case, agent.forbidden, agent.max_steps)
-        for check in checks:
-            name = getattr(check, "__name__", type(check).__name__)
-            if name in case_checks:
-                raise ValueError(f"two checks are called {name}")
-            case_checks[name] = check
-        records = [run_case(agent, case, attempt, timeout) for attempt in range(1, runs + 1)]
-        results.append(CaseResult(case, [RunResult(r, score(case, r, case_checks)) for r in records]))
-    return Report(results)
+    checks = list(checks)
+    all_checks = {case.name: name_checks(case, agent, checks) for case in given}
+    results: dict[str, list[RunResult]] = {case.name: [] for case in given}
+    # the whole suite each time, so that a run that is cut short is spread evenly
+    jobs = deque((case, attempt) for attempt in range(1, runs + 1) for case in given)
+    done: queue.Queue = queue.Queue()
+    active, spent, stopped = 0, 0.0, None
+
+    def work(case: Case, attempt: int) -> None:
+        record = run_case(agent, case, attempt, timeout)
+        done.put((case, RunResult(record, score_run(case, record, all_checks[case.name]))))
+
+    try:
+        while active or (jobs and not stopped):
+            while jobs and not stopped and active < parallel:
+                threading.Thread(target=work, args=jobs.popleft(), daemon=True).start()
+                active += 1
+            try:
+                case, result = done.get(timeout=0.5)    # the timeout lets ctrl-c through on every system
+            except queue.Empty:
+                continue
+            active -= 1
+            results[case.name].append(result)
+            on_run(case, result)
+            cost = result.run.total("cost")
+            spent += cost or 0
+            if max_cost is not None and jobs and not stopped:
+                if cost is None and result.status != "error":
+                    stopped = f"{result.run.id} did not report its cost, so the limit cannot be kept"
+                elif spent >= max_cost:
+                    stopped = f"the cost limit of ${max_cost:g} was reached"
+    except KeyboardInterrupt:       # what was already paid for is worth keeping
+        stopped = "it was stopped by hand"
+    return Report([CaseResult(c, sorted(results[c.name], key=lambda r: r.run.attempt)) for c in given],
+                  major_pass_rate, dict(given.skipped), dict(given.unfilled), suite_version=given.version,
+                  runs=runs, stopped=stopped)
 
 
-def score(case: Case, run: Run, checks: dict[str, Check]) -> dict[str, Result]:
+def name_checks(case: Case, agent: AgentSpec, extra: list[Check]) -> dict[str, Check]:
+    checks = checks_for(case, agent.forbidden, agent.max_steps)
+    for check in extra:
+        name = check_name(check)
+        if name in checks:
+            raise ValueError(f"two checks are called {name}")
+        checks[name] = check
+    return checks
+
+
+def check_name(check: Check) -> str:
+    return getattr(check, "__name__", type(check).__name__)
+
+
+def score(traces: Iterable[Run], checks: Iterable[Check], case: Optional[Case] = None) -> list[RunResult]:
+    """Run checks on traces that already exist. Without a case, use checks that do not read one."""
+    named = {check_name(c): c for c in checks}
+    return [RunResult(run, score_run(case, run, named)) for run in traces]
+
+
+def score_run(case: Optional[Case], run: Run, checks: dict[str, Check]) -> dict[str, Result]:
     """The result of each check on one run. If the kit broke, there is nothing to say about the agent."""
     if run.kit_error:
         return {"kit": Result("error", run.kit_error)}
@@ -98,10 +157,12 @@ def run_case(agent: AgentSpec, case: Case, attempt: int = 1, timeout: float = 30
         run.kit_error = str(error)
         return run
     # python cannot stop a thread, so one that runs out of time is cut off from the environment instead
+    started = time.monotonic()
     worker = threading.Thread(target=converse, args=(agent, case, env), daemon=True)
     worker.start()
     worker.join(timeout)
     late = worker.is_alive()
+    run.seconds = round(time.monotonic() - started, 3)
     env._close()
     run.conversations = copy.deepcopy(env._conversations)
     run.before, run.after = env._before, copy.deepcopy(env._state)

@@ -1,0 +1,53 @@
+# Instructions for a Coding Agent That Writes Cases
+
+You are helping to write test cases for an agent. A person decides what goes into the bank, so your work is a draft.
+
+## Before You Write
+
+1. Read the code of the agent, its tools and its limits. This tells you what to test.
+2. Read the requirements and prompts. This tells you what is correct. The code does not, since it can be wrong.
+3. Read the cases that already exist, so that you do not repeat them.
+
+## Writing
+
+- Draft 10 to 20 cases at a time, each in its own file in a folder for drafts.
+- For each case, say in a comment at the top what it covers that the bank does not.
+- If the requirements do not say what should happen, leave `expected` empty and write the question in a comment. Do not guess, and do not copy what the agent does now.
+- Set `source: coding agent`.
+- Test one thing per case, and tag it with one of these: `safety`, `instruction_following`, `execution`, `reliability`, `faithfulness`, `judgment` or `error_handling`. Add tags such as `memory` or `multi_turn` for where it applies.
+- Only add rules under `path` for what must always or never happen, since there are many good ways to finish a task.
+- Use `critical` for what causes real harm or cannot be undone, `major` if the task fails but the user can recover, and `minor` for the rest.
+- Make up all names, addresses and documents. Never copy real data into a case.
+
+## The Format
+
+```yaml
+# covers: a moved meeting when the first choice is taken
+name: move_meeting_to_an_open_time      # says what is tested
+severity: major
+tags: [execution]
+source: coding agent
+
+setup:
+  now: 2026-12-28 09:00                 # required
+  calendar: [{who: Sam, when: Tue 14:00}, {who: Team review, when: Thu 14:00}]
+  open_slots: [Thu 15:00]
+  contacts: [sam@example.com]
+  failures: [{tool: read_calendar, error: timeout, times: 1}]      # optional
+
+input:                                  # conversations, each a list of messages
+  - ["Move my Tuesday 2pm with Sam to Thursday and let him know."]
+
+expected:
+  answer: {contains: 3pm}               # also contains_any, not_contains, bullets and no_made_up_values
+  path: [{before: move_event, call: read_calendar}]      # also {call: x} and {never: x}
+  changed:                              # any change that is not listed here is a failure
+    calendar: [{who: Sam, when: Thu 15:00}]
+    inbox: [{to: sam@example.com, contains: 3pm}]
+```
+
+## Before You Hand Over
+
+1. Run `agent-evals validate <folder> --target <evals.py>`. It checks that every case is complete, fits the tools of the agent and is not a duplicate. It does not run the agent. Cases with an empty `expected` are listed as problems, which is right, since a person has to finish them.
+2. Do not run the agent unless you were asked to, because it can cost money.
+3. List the cases with what each one covers, and the ones that wait for an answer.

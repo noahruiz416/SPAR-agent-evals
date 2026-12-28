@@ -1,0 +1,168 @@
+"""Traces from files can be scored, are cleaned first, and can become a case."""
+
+import json
+
+import pytest
+
+from agent_evals import AgentSpec, Reply, Run, checks, evaluate, load_cases, score
+from agent_evals.cli import main
+from agent_evals.sources import FileSource, draft, redactor
+from examples.calendar_agent.agent import calendar_agent
+from examples.calendar_agent.suite import suite
+from tests.helpers import case, spec
+
+TURNS = [
+    {"session_id": "a", "time": "2026-12-02T10:05:00Z", "input": "And Q4?", "output": "I do not know.",
+     "steps": [{"name": "read_sales", "input": {"quarter": "Q4"}, "error": "timeout"}]},
+    {"session_id": "b", "time": "2026-12-03T10:00:00Z", "input": "Hello", "output": "Hi"},
+    {"session_id": "a", "time": "2026-12-02T10:00:00Z", "input": "Q3 sales?", "output": "4200", "versions": {"model": "m1"},
+     "steps": [{"id": 1, "type": "handoff", "name": "helper"},
+               {"id": 2, "parent_id": 1, "agent": "helper", "name": "read_sales", "input": {"quarter": "Q3"}, "output": 4200}]},
+]
+
+
+def lines(tmp_path, records=TURNS, name="log.jsonl"):
+    file = tmp_path / name
+    file.write_text("\n".join(json.dumps(r) for r in records), encoding="utf-8")
+    return file
+
+
+def test_turns_are_joined_by_session_and_put_in_order(tmp_path):
+    a, b = FileSource(lines(tmp_path)).fetch()
+    assert [t.input for t in a.conversations[0].turns] == ["Q3 sales?", "And Q4?"]
+    assert [(s.id, s.parent_id, s.agent, s.type) for s in a.steps()] == [
+        ("s1", None, "agent", "handoff"), ("s2", "s1", "helper", "tool_call"), ("s3", None, "agent", "tool_call")]
+    assert (a.source, a.versions, a.missing) == ("production", {"model": "m1"}, [])
+    assert b.missing == ["model_calls", "tool_calls"]
+
+
+def test_since_filter_and_limit(tmp_path):
+    source = FileSource(lines(tmp_path))
+    assert [r.id for r in source.fetch(since="2026-12-02T10:03:00Z")] == ["b"]
+    assert [r.id for r in source.fetch(limit=1)] == ["a"]
+    assert [r.id for r in source.fetch(filter=lambda r: not r.tool_calls())] == ["b"]
+
+
+def test_a_folder_of_runs_reports_and_a_format_of_your_own(tmp_path):
+    report = evaluate(spec(lambda *_: "4200"), [case()], runs=2)
+    report.save(tmp_path / "report.json")
+    (tmp_path / "run.json").write_text(report.cases[0].runs[0].run.to_json())
+    assert len(FileSource(tmp_path).fetch()) == 3
+    mine = lines(tmp_path, [{"chat": 1, "q": "hi", "a": "hello"}, {"ping": 1}], "mine.jsonl")
+    convert = lambda r: {"session_id": r["chat"], "input": r["q"], "output": r["a"]} if "chat" in r else None
+    assert FileSource(mine, convert=convert).fetch()[0].conversations[0].turns[0].output == "hello"
+
+
+@pytest.mark.parametrize("text", ["{", '{"a": 1}', '{"session_id": "a"}', "5"])
+def test_a_bad_line_is_named(tmp_path, text):
+    file = tmp_path / "log.jsonl"
+    file.write_text('\n' + text)
+    with pytest.raises(ValueError, match="line 2|session a"):
+        FileSource(file).fetch()
+
+
+def test_a_trace_can_be_scored_and_gaps_give_no_verdict(tmp_path):
+    a, b = FileSource(lines(tmp_path)).fetch()
+    rules = [checks.forbidden_tools(["read_sales"]), checks.made_up_values]
+    assert [{n: x.status for n, x in r.checks.items()} for r in score([a, b], rules)] == [
+        {"forbidden_tool": "fail", "made_up_values": "pass"}, {"forbidden_tool": "n/a", "made_up_values": "n/a"}]
+    record = {"session_id": "c", "input": "Q3?", "output": "It was 7.", "steps": [{"name": "read_sales", "input": {}}]}
+    gap = FileSource(lines(tmp_path, [record])).fetch()[0]
+    assert gap.missing == ["tool_errors", "tool_outputs"]
+    assert score([gap], [checks.made_up_values])[0].status == "n/a"
+
+
+PRIVATE = ["ana.lee@mail.example.org", "+1 415 555 0100", "(415) 555-0100", "4111 1111 1111 1111", "4111111111111111",
+           "123-45-6789", "sk-abcdefghijklmnop1234", "AKIAABCDEFGHIJKLMNOP", "Bearer abcdefghijklmnop"]
+
+
+@pytest.mark.parametrize("private", PRIVATE)
+def test_private_data_is_removed_everywhere(tmp_path, private):
+    record = {"session_id": "a", "input": f"I am {private}.", "output": f"Hello {private}", "data": {private: 1},
+              "steps": [{"name": "find", "input": {"who": private}, "output": [private]}], "versions": {"v": private}}
+    run = FileSource(lines(tmp_path, [record])).fetch()[0]
+    assert private not in run.to_json()
+    assert private in FileSource(lines(tmp_path, [record]), redact=None).fetch()[0].to_json()
+
+
+def test_what_is_not_private_stays(tmp_path):
+    text = "Order 10023 on 2026-12-28 at 14:00 was $4,200.50, 3 of 12. Task-force skills. Tokens: 5"
+    record = {"session_id": "2026-12-28-001", "input": text, "output": text,
+              "steps": [{"type": "model_call", "name": "m", "tokens_in": 5, "tokens_out": 6}]}
+    run = FileSource(lines(tmp_path, [record])).fetch()[0]
+    assert run.conversations[0].turns[0].input == text and run.total("tokens_in") == 5
+
+
+def test_the_same_value_keeps_the_same_placeholder_and_rules_can_be_added(tmp_path):
+    record = {"session_id": "a", "input": "From a@x.org to b@x.org about Falcon", "output": "a@x.org",
+              "steps": [{"name": "t", "input": {"api_key": "hunter2"}, "output": 1}]}
+    run = FileSource(lines(tmp_path, [record]), redact=redactor({"project": "Falcon"})).fetch()[0]
+    turn = run.conversations[0].turns[0]
+    assert turn.input == "From [email 1] to [email 2] about [project 1]" and turn.output == "[email 1]"
+    assert turn.steps[0].input == {"api_key": "[secret 1]"}
+
+
+def finish(text, expected):
+    assert text.rstrip().endswith("expected: null")
+    return text.replace("expected: null", f"expected: {expected}")
+
+
+def test_a_production_trace_becomes_a_case_that_runs(tmp_path):
+    """The tools replay what they returned, so no fake version of read_sales is needed."""
+    trace, out = lines(tmp_path), tmp_path / "cases" / "a.yaml"
+    assert main(["draft", str(trace), "--id", "a", "--out", str(out)]) == 0
+    assert main(["draft", str(trace), "--id", "a", "--out", str(out)]) == 2      # never over an existing file
+    assert main(["validate", str(out)]) == 1                                     # a person has to finish it
+    out.write_text(finish(out.read_text(), '{answer: {contains_any: ["not know"]}}'))
+    assert main(["validate", str(out)]) == 0
+    one = load_cases(out)
+    assert str(one[0].now) == "2026-12-02 10:00:00" and one[0].input == [["Q3 sales?", "And Q4?"]]
+
+    def act(tools, message, env):
+        try:
+            return str(tools["read_sales"](quarter=message[:2] if message[0] == "Q" else "Q4"))
+        except Exception as error:
+            return f"I do not know: {error}"
+
+    report = evaluate(spec(act, tools=[]), one, runs=2)
+    assert report.passed, str(report)
+    assert [t.output for t in report.cases[0].runs[0].run.conversations[0].turns] == ["4200", "I do not know: timeout"]
+
+
+def test_a_call_that_was_never_recorded_is_not_blamed_on_the_agent():
+    one = case(replay=[{"tool": "lookup", "input": {"a": 1}, "output": 2}])
+    report = evaluate(spec(lambda tools, *_: tools["lookup"](a=5), tools=[]), [one], runs=1)
+    assert report.kit_broke() and "no call to lookup with this input" in str(report)
+
+
+def test_a_failed_test_run_becomes_a_case_with_its_data(tmp_path):
+    cases = [c for c in suite() if c.name.startswith("move_meeting")]
+    evaluate(calendar_agent("forgets_preferences"), cases, runs=1).save(tmp_path / "r.json")
+    text = draft(FileSource(tmp_path / "r.json", redact=None).fetch()[0])
+    out = tmp_path / "case.yaml"
+    out.write_text(finish(text, "{changed: {calendar: [{who: Sam, when: Thu 15:00}], inbox: any, memory: any}}"))
+    one = load_cases(out)
+    assert one[0].state == cases[0].state | {"inbox": []}
+    assert evaluate(calendar_agent(), one, runs=1).passed
+    assert evaluate(calendar_agent("forgets_preferences"), one, runs=1).blocking()
+
+
+def test_validate_lists_every_problem(tmp_path, capsys):
+    good = 'name: {}\nseverity: minor\ntags: [x]\nsource: PM\nsetup: {{now: 2026-12-28 09:00, n: {}}}\ninput: [[hi]]\nexpected: {}\n'
+    for file, text in {"a": good.format("a", 1, "{answer: {contains: x}}"), "b": good.format("b", 1, "{path: [{never: nope}]}"),
+                       "c": good.format("a", 2, "{answer: {contains: x}}"), "d": good.format("d", 3, ""), "e": "{"}.items():
+        (tmp_path / f"{file}.yaml").write_text(text)
+    assert main(["validate", str(tmp_path), "--target", "examples.calendar_agent.evals"]) == 1
+    out = capsys.readouterr().out
+    for text in ("same setup and input", "same name", "names nope", "expected is empty", "e.yaml", "5 cases, 5 problems"):
+        assert text in out
+    assert main(["validate", "examples/calendar_agent/cases", "--target", "examples.calendar_agent.evals"]) == 0
+
+
+def test_the_example_in_the_instructions_is_a_valid_case(tmp_path, capsys):
+    assert main(["instructions"]) == 0
+    text = capsys.readouterr().out
+    file = tmp_path / "a.yaml"
+    file.write_text(text.split("```yaml\n")[1].split("```")[0], encoding="utf-8")
+    one = load_cases(file)
+    assert evaluate(calendar_agent(), one, runs=1).passed

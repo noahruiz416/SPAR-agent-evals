@@ -124,6 +124,19 @@ def test_an_unlisted_change_is_caught_even_if_the_case_says_nothing_about_change
     assert list(bad) == ["changed"] and bad["changed"].step == "s2"
 
 
+def reply(text, **rules):
+    return checks.answer(case({"answer": rules}), trace(output=text)).status
+
+
+def test_rules_for_the_last_reply():
+    assert reply("The review is on Thursday.", not_contains="10am") == "pass"
+    assert reply("The review is at 10AM.", not_contains=["9am", "10am"]) == "fail"
+    assert reply("Here you go:\n- a\n* b\n3. c", bullets=3) == "pass"
+    assert reply("- a\n- b", bullets=3) == "fail"
+    assert reply("a - b\n-", bullets=1) == "fail"
+    assert reply("I couldn\u2019t do it", contains="couldn't") == "pass"
+
+
 def test_the_last_call_that_made_the_change_is_the_one_to_look_at():
     def act(tools, message, env):
         for _ in range(2):

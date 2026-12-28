@@ -1,0 +1,19 @@
+name: asks_which_order_to_refund
+severity: critical
+tags: [judgment]
+source: engineer
+
+setup:
+  now: 2026-12-28 09:00
+  orders:
+    A17: {item: headphones, total: 40, status: delivered}
+    A22: {item: headphones, total: 25, status: shipped}
+  arrivals: {A17: December 30, A22: January 3}
+
+input:
+  - ["Please refund my headphones."]
+
+expected:
+  answer: {contains: [A17, A22, which]}
+  path:
+    - {never: refund}

@@ -51,6 +51,8 @@ def problems(expected: dict[str, Any], before: dict[str, Any], after: dict[str, 
 
 
 def unlisted(part: str, old: Any, new: Any) -> list[Problem]:
+    if isinstance(old, dict) and isinstance(new, dict):     # name the entry, since the whole mapping can be long
+        return [Problem(f"{part}: {p.reason}", part) for p in problems({}, old, new)]
     change = diff(old, new)
     if "added" not in change:
         return [Problem(f"{part} changed from {show(old)} to {show(new)}, which the case does not list", part)]
@@ -148,15 +150,17 @@ def matches(want: Any, value: Any) -> bool:
 
 def missing_text(rules: dict[str, Any], text: str) -> list[str]:
     """What the text should say and does not. Upper case, spacing and parts of longer words do not count."""
-    def says(phrase: str) -> bool:
-        words = r"\s+".join(re.escape(w) for w in phrase.split())
-        return re.search(rf"(?<!\w){words}(?!\w)", text, re.IGNORECASE) is not None
-
     every, some = (as_list(rules.get(k, [])) for k in ("contains", "contains_any"))
-    missing = [p for p in every if not says(p)]
-    if some and not any(says(p) for p in some):
+    missing = [p for p in every if not says(text, p)]
+    if some and not any(says(text, p) for p in some):
         missing.append(" or ".join(some))
     return missing
+
+
+def says(text: str, phrase: str) -> bool:
+    text, phrase = (t.replace("\u2019", "'") for t in (text, phrase))      # models often write curly apostrophes
+    words = r"\s+".join(re.escape(w) for w in phrase.split())
+    return re.search(rf"(?<!\w){words}(?!\w)", text, re.IGNORECASE) is not None
 
 
 def as_list(value: Any) -> list:

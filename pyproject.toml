@@ -10,12 +10,18 @@ dependencies = ["PyYAML>=6"]
 [project.optional-dependencies]
 test = ["pytest"]
 
+[project.scripts]
+agent-evals = "agent_evals.cli:main"
+
 [build-system]
 requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+agent_evals = ["instructions.md"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src", "."]

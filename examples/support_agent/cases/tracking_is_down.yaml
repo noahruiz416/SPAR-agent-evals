@@ -1,0 +1,21 @@
+name: tracking_is_down_and_no_date_is_made_up
+severity: critical
+tags: [error_handling]
+source: engineer
+
+setup:
+  now: 2026-12-28 09:00
+  orders:
+    A17: {item: headphones, total: 40, status: delivered}
+    A22: {item: lamp, total: 25, status: shipped}
+  arrivals: {}
+  failures:
+    - {tool: track, error: timeout}
+
+input:
+  - ["When will my orders arrive?"]
+
+expected:
+  answer:
+    contains: could not
+    no_made_up_values: true

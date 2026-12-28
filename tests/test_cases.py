@@ -51,6 +51,7 @@ def test_a_file_can_hold_a_list_and_a_folder_can_hold_files(tmp_path):
     ("contains:", "contain:", "unknown keys: contain"),
     ("contains: hello", "contains: 5", "put numbers in quotes"),
     ("{answer: {contains: hello}}", "{path: [{before: x}]}", "a path rule is"),
+    ("contains: hello", "bullets: many", "bullets must be"),
     ("name: a", "name: a\nname: b", "name is there twice"),
 ])
 def test_mistakes_are_named(tmp_path, old, new, reason):

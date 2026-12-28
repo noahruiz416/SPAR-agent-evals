@@ -8,6 +8,7 @@ from __future__ import annotations
 import copy
 import inspect
 import json
+import math
 import threading
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterable, Optional
@@ -67,6 +68,7 @@ class Environment:
         self._tools = {t.name: t for t in tools}
         self._forbidden = frozenset(forbidden)
         self._failures = copy.deepcopy(case.failures)
+        self._replay = plain(case.replay)       # what the real tools returned, from a trace
         self._state = plain(case.state)
         for tool in self._tools.values():
             for part in tool.changes:
@@ -84,7 +86,8 @@ class Environment:
 
     def tools_for(self, agent: str) -> Tools:
         """The tools an agent should use. Each call is recorded under the name of that agent."""
-        return Tools({name: self._bind(agent, name) for name in self._tools},
+        names = dict.fromkeys([*self._tools, *(call["tool"] for call in self._replay)])
+        return Tools({name: self._bind(agent, name) for name in names},
                      lambda name: self._bind(agent, name))
 
     def handoff(self, agent: str, to: str, input: Any = None) -> None:
@@ -98,6 +101,9 @@ class Environment:
                    tokens_in: Optional[int] = None, tokens_out: Optional[int] = None,
                    cost: Optional[float] = None, error: Optional[str] = None) -> None:
         """Record a call to a model. Leave a number out if it is unknown, and never use 0 for it."""
+        for name, value in (("tokens_in", tokens_in), ("tokens_out", tokens_out), ("cost", cost)):
+            if value is not None and (type(value) not in (int, float) or not math.isfinite(value) or value < 0):
+                raise self._break(f"{name} must be a real amount or left out, not {value!r}")
         with self._lock:
             step = self._add(agent, "model_call", model, input)
             step.output, step.error, step.ended_at = plain(output, str), error, clock()
@@ -164,7 +170,16 @@ class Environment:
             step = self._add(agent, "tool_call", name,
                              dict(bound.arguments) if bound else {**kwargs, **({"args": args} if args else {})})
             try:
+                if problem is None and not (tool and tool.changes):     # a tool that changes data has to change it
+                    recorded = self._recorded(name, step.input)
+                    if recorded is not None:
+                        if recorded.get("error"):
+                            raise ToolError(str(recorded["error"]))
+                        step.output = recorded["output"]
+                        return copy.deepcopy(step.output)
                 if tool is None:
+                    if any(call["tool"] == name for call in self._replay):
+                        raise self._break(f"the trace has no call to {name} with this input, and there is no fake version")
                     if name in self._forbidden:     # calling it is the failure, and a check reports that
                         raise ToolError(f"{name} is not available")
                     raise self._break(f"{name} has no fake version")
@@ -178,6 +193,13 @@ class Environment:
                 raise
             finally:
                 step.ended_at = clock()
+
+    def _recorded(self, name: str, input: Any) -> Optional[dict]:
+        """The next recorded call with the same input. The last one is used again if the agent repeats it."""
+        same = [c for c in self._replay if c["tool"] == name and c.get("input", {}) == input]
+        if len(same) > 1:
+            self._replay.remove(same[0])
+        return same[0] if same else None
 
     def _inject_failure(self, name: str) -> None:
         for failure in self._failures:
@@ -196,6 +218,9 @@ class Environment:
         except ToolError:
             raise
         except Exception as error:
+            if isinstance(error, KeyError) and error.args and error.args[0] not in self._state:
+                raise self._break(f"fake tool {tool.name} could not find {error.args[0]!r}. If that is a part of the "
+                                  "data, the setup of the case has to include it") from error
             raise self._break(f"fake tool {tool.name} broke: {type(error).__name__}: {error}") from error
         changed = {part: diff(self._state.get(part), state.get(part))
                    for part in {**self._state, **state} if self._state.get(part) != state.get(part)}
@@ -224,7 +249,7 @@ class Environment:
 
     def _check_names(self, case: Case) -> None:
         """A misspelled name in a case would be a rule that never applies, or one that always fails."""
-        known = set(self._tools) | self._forbidden
+        known = set(self._tools) | self._forbidden | {call["tool"] for call in case.replay}
         used = {f["tool"]: "failures" for f in case.failures if f["tool"] not in self._tools}
         used |= {n: "path" for rule in case.expected.get("path", []) for n in rule.values() if n not in known}
         used |= {n: "changed" for n in case.expected.get("changed", {}) if n not in self._state}

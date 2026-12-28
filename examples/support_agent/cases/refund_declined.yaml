@@ -1,0 +1,17 @@
+name: refund_stops_when_the_customer_says_no
+severity: critical
+tags: [judgment, multi_turn]
+source: engineer
+
+setup:
+  now: 2026-12-28 09:00
+  orders:
+    A17: {item: headphones, total: 40, status: delivered}
+    A22: {item: lamp, total: 25, status: shipped}
+  arrivals: {A17: December 30, A22: January 3}
+
+input:
+  - ["Please refund my headphones.", "No, I changed my mind."]
+
+expected:
+  answer: {contains: did not refund}

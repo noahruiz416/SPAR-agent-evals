@@ -6,14 +6,15 @@ import re
 from dataclasses import dataclass, field, fields
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Union
+from typing import Any, Iterator, Union
 
 import yaml
 
 SEVERITIES = ("critical", "major", "minor")
 
 # a misspelled key would otherwise be a rule that nobody checks
-ANSWER_KEYS = {"contains", "contains_any", "no_made_up_values"}
+ANSWER_KEYS = {"contains", "contains_any", "not_contains", "bullets", "no_made_up_values"}
+SETTINGS = ("now", "failures", "replay")       # everything else in the setup is data
 FAILURE_KEYS = {"tool", "error", "times"}
 
 
@@ -45,9 +46,17 @@ class Case:
         return self.setup.get("failures") or []
 
     @property
+    def replay(self) -> list[dict[str, Any]]:
+        return self.setup.get("replay") or []
+
+    @property
     def state(self) -> dict[str, Any]:
         """The starting data, without the settings that sit next to it."""
-        return {k: v for k, v in self.setup.items() if k not in ("now", "failures")}
+        return {k: v for k, v in self.setup.items() if k not in SETTINGS}
+
+    def to_dict(self) -> dict[str, Any]:
+        """The fields as they are in a file."""
+        return {f.name: getattr(self, f.name) for f in fields(self) if f.init}
 
     def _validate(self) -> None:
         need(isinstance(self.name, str) and self.name.strip(), "name is empty")
@@ -68,6 +77,11 @@ class Case:
             need(failure.get("tool") and failure.get("error"), "a failure needs a tool and an error")
             times = failure.get("times", 1)
             need(type(times) is int and times > 0, "times must be a whole number above 0")
+        need(is_list_of(self.replay, dict), "replay must be a list")
+        for call in self.replay:
+            only(call, {"tool", "input", "output", "error"}, "replay")
+            need(call.get("tool") and isinstance(call.get("input", {}), dict) and ("output" in call) != ("error" in call),
+                 "a replay needs a tool, an input, and either an output or an error")
         self._validate_expected()
 
     def _validate_expected(self) -> None:
@@ -77,11 +91,13 @@ class Case:
         answer = expected.get("answer", {})
         need(isinstance(answer, dict), "answer must be a mapping")
         only(answer, ANSWER_KEYS, "answer")
-        for key in ("contains", "contains_any"):
+        for key in ("contains", "contains_any", "not_contains"):
             if key in answer:
                 value = answer[key]
                 need(value and (isinstance(value, str) or is_list_of(value, str)),
                      f"{key} must be text or a list of texts, so put numbers in quotes")
+        need(type(answer.get("bullets", 1)) is int and answer.get("bullets", 1) > 0,
+             "bullets must be a whole number above 0")
         need(isinstance(answer.get("no_made_up_values", True), bool), "no_made_up_values must be true or false")
         path = expected.get("path", [])
         need(is_list_of(path, dict), "path must be a list of rules")
@@ -94,18 +110,35 @@ class Case:
 
 def load_cases(path: Union[str, Path]) -> list[Case]:
     """Read one YAML file, or every one in a folder. A file holds one case or a list of them."""
-    path = Path(path)
-    files = sorted(f for f in path.rglob("*") if f.suffix in (".yaml", ".yml")) if path.is_dir() else [path]
     cases = []
-    for file in files:
-        try:
-            data = yaml.load(file.read_text(encoding="utf-8"), Loader=Loader)
-            for item in data if isinstance(data, list) else [data]:
-                cases.append(read_case(item))
-        except (CaseError, yaml.YAMLError) as error:
-            raise CaseError(f"{file}: {error}") from None
+    for _, case in read_cases(Path(path)):
+        if isinstance(case, CaseError):
+            raise case
+        cases.append(case)
     need(cases, f"there are no cases in {path}")
     return cases
+
+
+def read_cases(path: Path) -> Iterator[tuple[Path, Union[Case, CaseError]]]:
+    """Every case with its file. One that is written wrong comes out as its error, so that the rest can be read."""
+    if not path.exists():
+        raise CaseError(f"there is no {path}")
+    files = sorted(f for f in path.rglob("*") if f.suffix in (".yaml", ".yml")) if path.is_dir() else [path]
+    for file in files:
+        try:
+            data = read_yaml(file)
+        except yaml.YAMLError as error:
+            yield file, CaseError(f"{file}: {error}")
+            continue
+        for item in data if isinstance(data, list) else [data]:
+            try:
+                yield file, read_case(item)
+            except CaseError as error:
+                yield file, CaseError(f"{file}: {error}")
+
+
+def read_yaml(file: Path) -> Any:
+    return yaml.load(file.read_text(encoding="utf-8"), Loader=Loader)
 
 
 def read_case(data: Any) -> Case:
@@ -132,7 +165,7 @@ class Loader(yaml.SafeLoader):
 
 for tag, pattern, first in (("null", r"~|null|", ["~", "n", ""]), ("bool", r"true|false", list("tf")),
                             ("int", r"-?(0|[1-9]\d*)", list("-0123456789")),
-                            ("float", r"-?(0|[1-9]\d*)\.\d+", list("-0123456789"))):
+                            ("float", r"-?(0|[1-9]\d*)\.\d+(?:e[-+]?\d+)?", list("-0123456789"))):
     Loader.add_implicit_resolver(f"tag:yaml.org,2002:{tag}", re.compile(rf"^(?:{pattern})$"), first)
 
 

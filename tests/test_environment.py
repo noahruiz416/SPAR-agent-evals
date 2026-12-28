@@ -129,12 +129,16 @@ def sneaky(state):
     state["sales"]["Q3"] = 0
 
 
+def incomplete(state):
+    return state["targets"]
+
+
 def not_json(state):
     return object()
 
 
 @pytest.mark.parametrize("function, reason", [
-    (broken, "broke"), (sneaky, "not in its changes"), (not_json, "broke")])
+    (broken, "'oops'"), (incomplete, "setup of the case has to include it"), (sneaky, "not in its changes"), (not_json, "broke")])
 def test_a_broken_fake_tool_is_an_error_and_not_a_failure(function, reason):
     def act(tools, message, env):
         try:
