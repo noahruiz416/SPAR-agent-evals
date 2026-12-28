@@ -4,7 +4,7 @@ Read the [repository rules](../AGENTS.md), then choose the row for your change. 
 
 | Task | Start here |
 | --- | --- |
-| Scoring and execution | [`src/agent_evals/core`](../src/agent_evals/core) |
+| Scoring and execution | [`src/agent_evals/core/scoring.py`](../src/agent_evals/core/scoring.py), [`src/agent_evals/core/runner.py`](../src/agent_evals/core/runner.py) |
 | Public API and CLI | [`src/agent_evals/__init__.py`](../src/agent_evals/__init__.py), [`src/agent_evals/cli.py`](../src/agent_evals/cli.py) |
 | Cases | [`docs/writing-cases.md`](../docs/writing-cases.md), [`examples`](../examples) |
 | Traces and baselines | [`docs/traces.md`](../docs/traces.md), [`docs/baseline.md`](../docs/baseline.md) |

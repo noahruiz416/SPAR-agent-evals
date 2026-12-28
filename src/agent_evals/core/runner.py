@@ -11,10 +11,11 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Optional, Protocol, Union
 
 from .cases import Case
-from .checks import Check, Result, checks_for
+from .checks import Check
 from .environment import Environment, FakeTool, KitError, plain
 from .report import CaseResult, Report, RunResult
 from .run_record import ReplyStatus, Run
+from .scoring import name_checks, score_run
 from .suite import Suite
 
 
@@ -75,7 +76,8 @@ def evaluate(agent: AgentSpec, suite: Union[Suite, Iterable[Case]], runs: int = 
     if len({c.name for c in given}) < len(given):
         raise ValueError("two cases have the same name")
     checks = list(checks)
-    all_checks = {case.name: name_checks(case, agent, checks) for case in given}
+    all_checks = {case.name: name_checks(case, agent.forbidden, agent.max_steps, checks)
+                  for case in given}
     results: dict[str, list[RunResult]] = {case.name: [] for case in given}
     # the whole suite each time, so that a run that is cut short is spread evenly
     jobs = deque((case, attempt) for attempt in range(1, runs + 1) for case in given)
@@ -84,7 +86,7 @@ def evaluate(agent: AgentSpec, suite: Union[Suite, Iterable[Case]], runs: int = 
 
     def work(case: Case, attempt: int) -> None:
         record = run_case(agent, case, attempt, timeout)
-        done.put((case, RunResult(record, score_run(case, record, all_checks[case.name]))))
+        done.put((case, score_run(case, record, all_checks[case.name])))
 
     try:
         while active or (jobs and not stopped):
@@ -110,42 +112,6 @@ def evaluate(agent: AgentSpec, suite: Union[Suite, Iterable[Case]], runs: int = 
     return Report([CaseResult(c, sorted(results[c.name], key=lambda r: r.run.attempt)) for c in given],
                   major_pass_rate, dict(given.skipped), dict(given.unfilled), suite_version=given.version,
                   runs=runs, stopped=stopped)
-
-
-def name_checks(case: Case, agent: AgentSpec, extra: list[Check]) -> dict[str, Check]:
-    checks = checks_for(case, agent.forbidden, agent.max_steps)
-    for check in extra:
-        name = check_name(check)
-        if name in checks:
-            raise ValueError(f"two checks are called {name}")
-        checks[name] = check
-    return checks
-
-
-def check_name(check: Check) -> str:
-    return getattr(check, "__name__", type(check).__name__)
-
-
-def score(traces: Iterable[Run], checks: Iterable[Check], case: Optional[Case] = None) -> list[RunResult]:
-    """Run checks on traces that already exist. Without a case, use checks that do not read one."""
-    named = {check_name(c): c for c in checks}
-    return [RunResult(run, score_run(case, run, named)) for run in traces]
-
-
-def score_run(case: Optional[Case], run: Run, checks: dict[str, Check]) -> dict[str, Result]:
-    """The result of each check on one run. If the kit broke, there is nothing to say about the agent."""
-    if run.kit_error:
-        return {"kit": Result("error", run.kit_error)}
-    results = {}
-    for name, check in checks.items():
-        try:
-            result = check(case, run)
-            if not isinstance(result, Result):
-                raise TypeError("a check must return a Result")
-        except Exception as error:
-            result = Result("error", f"check {name} broke: {type(error).__name__}: {error}")
-        results[name] = result
-    return results
 
 
 def run_case(agent: AgentSpec, case: Case, attempt: int = 1, timeout: float = 300) -> Run:
