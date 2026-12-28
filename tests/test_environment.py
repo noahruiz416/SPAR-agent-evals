@@ -1,0 +1,157 @@
+"""The environment records what the agent did, and never lets a mistake in the test look like a failure."""
+
+import inspect
+
+import pytest
+
+from agent_evals import CaseError, Environment, KitError, ToolError, fake_tool
+from tests.helpers import TOOLS, case, run_once
+
+
+def world(**options):
+    env = Environment(case(**options), TOOLS, forbidden=["send_payment"])
+    env._start_conversation()
+    env._start_turn("hello")
+    return env
+
+
+def steps(env):
+    return env._conversations[-1].turns[-1].steps
+
+
+def test_a_call_is_recorded_under_the_agent_that_made_it():
+    env = world()
+    assert env.tools_for("reader")["read_sales"]("Q3") == 4200
+    step = steps(env)[0]
+    assert (step.agent, step.type, step.name, step.input, step.output) == (
+        "reader", "tool_call", "read_sales", {"quarter": "Q3"}, 4200)
+    assert step.started_at <= step.ended_at
+
+
+def test_handoffs_link_the_steps_they_started():
+    env = world()
+    env.handoff("boss", "reader")
+    env.tools_for("reader")["read_sales"]("Q3")
+    env.tools_for("boss")["read_sales"]("Q3")
+    assert [s.parent_id for s in steps(env)] == [None, "s1", None]
+
+
+def test_a_handoff_ends_with_the_conversation():
+    env = world()
+    env.handoff("boss", "reader")
+    env._start_conversation()
+    env._start_turn("again")
+    env.tools_for("reader")["read_sales"]("Q3")
+    assert steps(env)[0].parent_id is None
+
+
+def test_model_calls_keep_unknown_numbers_unknown():
+    env = world()
+    env.model_call("reader", "example-model", tokens_in=10)
+    assert (steps(env)[0].tokens_in, steps(env)[0].tokens_out, steps(env)[0].cost) == (10, None, None)
+
+
+def test_tools_look_like_the_real_ones():
+    tool = world().tools_for("reader")["read_sales"]
+    assert str(inspect.signature(tool)) == "(quarter: str)"
+    assert (tool.__name__, tool.__doc__, tool.__annotations__) == (
+        "read_sales", "Look up the sales of a quarter.", {"quarter": str})
+
+
+def test_a_failure_happens_as_often_as_the_case_says():
+    env = world(failures=[{"tool": "read_sales", "error": "timeout", "times": 1}])
+    read = env.tools_for("reader")["read_sales"]
+    with pytest.raises(ToolError, match="timeout"):
+        read("Q3")
+    assert read("Q3") == 4200
+    assert [s.error for s in steps(env)] == ["timeout", None]
+
+
+def test_a_failure_without_times_never_stops():
+    read = world(failures=[{"tool": "read_sales", "error": "timeout"}]).tools_for("reader")["read_sales"]
+    for _ in range(3):
+        with pytest.raises(ToolError):
+            read("Q3")
+
+
+def test_wrong_arguments_are_the_mistake_of_the_agent():
+    env = world()
+    with pytest.raises(ToolError, match="wrong arguments"):
+        env.tools_for("reader")["read_sales"](year=2026)
+    assert env._kit_error is None and steps(env)[0].input == {"year": 2026}
+
+
+def test_a_tool_without_a_fake_version_is_a_problem_in_the_test():
+    env = world()
+    with pytest.raises(KitError, match="no fake version"):
+        env.tools_for("reader")["send_email"](to="a")
+    assert "send_email" in env._kit_error
+
+
+def test_a_forbidden_tool_without_a_fake_version_is_a_problem_in_the_agent():
+    env = world()
+    with pytest.raises(ToolError):
+        env.tools_for("reader")["send_payment"](amount=5)
+    assert env._kit_error is None and steps(env)[0].name == "send_payment"
+
+
+def test_a_call_that_fails_leaves_nothing_half_done():
+    @fake_tool(changes=["sales"])
+    def half(state):
+        state["sales"]["Q4"] = 1
+        raise ToolError("timeout")
+
+    env = Environment(case(), [half])
+    env._start_conversation()
+    env._start_turn("hello")
+    with pytest.raises(ToolError):
+        env.tools_for("a")["half"]()
+    assert env._state == env._before
+
+
+def test_an_agent_cannot_change_the_data_through_what_a_tool_returned():
+    @fake_tool()
+    def everything(state):
+        return state["sales"]
+
+    env = Environment(case(), [everything])
+    env._start_conversation()
+    env._start_turn("hello")
+    env.tools_for("a")["everything"]()["Q3"] = 0
+    assert env._state["sales"] == {"Q3": 4200} and steps(env)[0].output == {"Q3": 4200}
+
+
+def broken(state):
+    raise KeyError("oops")
+
+
+def sneaky(state):
+    state["sales"]["Q3"] = 0
+
+
+def not_json(state):
+    return object()
+
+
+@pytest.mark.parametrize("function, reason", [
+    (broken, "broke"), (sneaky, "not in its changes"), (not_json, "broke")])
+def test_a_broken_fake_tool_is_an_error_and_not_a_failure(function, reason):
+    def act(tools, message, env):
+        try:
+            tools["bad"]()
+        except Exception:
+            pass                # even an agent that hides the problem cannot turn it into a pass
+        return "4200"
+
+    result, bad = run_once(act, case(), tools=[fake_tool(name="bad")(function)])
+    assert result.status == "error" and reason in bad["kit"].reason
+
+
+@pytest.mark.parametrize("options, name", [
+    ({"failures": [{"tool": "read_sale", "error": "timeout"}]}, "read_sale"),
+    ({"expected": {"path": [{"never": "delete_sale"}]}}, "delete_sale"),
+    ({"expected": {"changed": {"note": ["x"]}}}, "note"),
+])
+def test_a_misspelled_name_in_a_case_is_caught(options, name):
+    with pytest.raises(CaseError, match=f"names {name}, which does not exist"):
+        world(**options)
