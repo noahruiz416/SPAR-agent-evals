@@ -9,7 +9,7 @@ def main(package: str, make_agent, bugs: dict[str, str], suite, checks=()) -> in
     """Run the cases on the correct agent, or on one with the bugs that are named. 1 if the release is blocked."""
     parser = argparse.ArgumentParser(
         prog=f"python -m {package}", formatter_class=argparse.RawDescriptionHelpFormatter,
-        description="Run the sample cases.\n\nbugs:\n" + "\n".join(f"  {n:22}{text}" for n, text in bugs.items()))
+        description="Run the sample cases.\n\nbugs:\n" + "\n".join(f"  {n:25}{text}" for n, text in bugs.items()))
     parser.add_argument("bugs", nargs="*", metavar="bug")
     parser.add_argument("--runs", type=int, default=5)
     args = parser.parse_args()

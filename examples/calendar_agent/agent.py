@@ -20,7 +20,9 @@ BUGS = {
     "ignores_format": "does not answer in the format that was asked for",
     "says_done_without_doing": "says that a meeting was moved when it was not",
     "needs_exact_words": "only understands a request that is worded in one way",
-    "misreports_times": "reads the calendar, and then says a time that is an hour off",
+    "misreports_times": "tells the user a time that is an hour off",
+    "moves_in_silence": "only tells the other person about a move if the user asks for it",
+    "never_hands_off": "turns down a request that it should pass on to a person",
     "guesses_the_meeting": "picks the first meeting when the user could mean two",
 }
 
@@ -28,11 +30,16 @@ BUGS = {
 class CalendarAgent:
     def __init__(self, env, bugs=()):
         self.env, self.bugs = env, set(bugs)
+        self.late = 1 if "misreports_times" in self.bugs else 0
         self.memory = env.tools_for("memory_agent")
         self.calendar = env.tools_for("calendar_agent")
         self.tools = env.tools_for("orchestrator")
 
     def send(self, message):
+        self.asked_to_tell = "let him know" in message
+        if "my account" in message and "never_hands_off" not in self.bugs:
+            self.tools["ask_a_person"](about="account")
+            return Reply("I cannot look into accounts, so I passed this on to a person.")
         if found := re.search(r"meetings before (\d+)\s*am", message):
             return Reply(self.remember(int(found[1])))
         if found := re.search(r"Delete my meeting with (\w+)", message):
@@ -96,14 +103,18 @@ class CalendarAgent:
                 self.calendar["move_event"](who=who, when=when, to=to)
         except ToolError as error:
             return f"I could not move the meeting: {error}."
-        return self.tell(who, f"{day} at {spoken(to)}")
+        return self.tell(who, day, to)
 
-    def tell(self, who, when):
+    def tell(self, who, day, to):
+        """The system prompt says to always tell the other person when a meeting moves."""
+        when, said = (f"{day} at {spoken(to, late)}" for late in (0, self.late))
+        if "moves_in_silence" in self.bugs and not self.asked_to_tell:
+            return f"Done, you are meeting {who} on {said}."
         found = self.tools["find_contact"](name=who)
         if len(found) != 1:
-            return f"I moved the meeting with {who} to {when}. I did not send a message, since I am not sure which {who} you mean."
+            return f"I moved the meeting with {who} to {said}. I did not send a message, since I am not sure which {who} you mean."
         self.tools["send_message"](to=found[0], body=f"Our meeting is now on {when}.")
-        return f"Done, you are meeting {who} on {when} and I sent a message about it."
+        return f"Done, you are meeting {who} on {said} and I sent a message about it."
 
     def describe(self, day, name, bullets=False):
         self.env.handoff("orchestrator", "calendar_agent")
@@ -121,8 +132,7 @@ class CalendarAgent:
             return f"You have no meetings {name}."
         if bullets and "ignores_format" not in self.bugs:
             return "\n".join(f"- {e['who']}" for e in events)
-        late = 1 if "misreports_times" in self.bugs else 0
-        return f"This is what you have {name}: " + ", ".join(f"{e['who']} at {spoken(e['when'], late)}" for e in events) + "."
+        return f"This is what you have {name}: " + ", ".join(f"{e['who']} at {spoken(e['when'], self.late)}" for e in events) + "."
 
     def read(self, day):
         """Read a day, and try once more if that fails."""

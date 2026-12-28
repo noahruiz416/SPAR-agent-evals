@@ -48,6 +48,13 @@ def send_message(state, to: str, body: str):
     return "sent"
 
 
+@fake_tool(changes=["requests"])
+def ask_a_person(state, about: str):
+    """Pass something on to a person who can help."""
+    state["requests"].append({"about": about})
+    return "passed on"
+
+
 @fake_tool(changes=["memory"])
 def save_memory(state, text: str):
     """Remember something about the user."""
@@ -61,4 +68,4 @@ def search_memory(state, about: str):
     return [m for m in state["memory"] if about.lower() in m.lower()]
 
 
-TOOLS = [read_calendar, move_event, delete_event, find_contact, send_message, save_memory, search_memory]
+TOOLS = [read_calendar, move_event, delete_event, find_contact, send_message, ask_a_person, save_memory, search_memory]

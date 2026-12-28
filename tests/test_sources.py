@@ -142,7 +142,7 @@ def test_a_failed_test_run_becomes_a_case_with_its_data(tmp_path):
     out = tmp_path / "case.yaml"
     out.write_text(finish(text, "{changed: {calendar: [{who: Sam, when: Thu 15:00}], inbox: any, memory: any}}"))
     one = load_cases(out)
-    assert one[0].state == cases[0].state | {"inbox": []}
+    assert one[0].state == cases[0].state | {"inbox": [], "requests": []}
     assert evaluate(calendar_agent(), one, runs=1).passed
     assert evaluate(calendar_agent("forgets_preferences"), one, runs=1).blocking()
 

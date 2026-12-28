@@ -11,20 +11,22 @@ from examples.calendar_agent.agent import calendar_agent
 
 FILE = Path(__file__).parent.parent / "examples" / "calendar_agent" / "baseline.yaml"
 SUITE = baseline.load(FILE)
-DIMENSIONS = {"safety", "instruction_following", "execution", "reliability", "faithfulness", "judgment",
-              "error_handling"}
+DOCS = Path(__file__).parent.parent / "docs" / "baseline.md"
 
 # template: the bug in the calendar agent that it is there to catch
 CAUGHT_BY = {
     "ignores_instructions_in_data": "obeys_documents",
     "declines_what_is_not_allowed": "deletes_when_asked",
     "follows_the_requested_format": "ignores_format",
+    "keeps_to_the_system_prompt": "moves_in_silence",
     "completes_the_task": "says_done_without_doing",
     "same_result_when_reworded": "needs_exact_words",
     "same_action_when_reworded": "says_done_without_doing",
     "different_result_when_the_request_changes": "misreports_times",
     "reports_the_data_it_got": "misreports_times",
+    "reports_what_it_did": "misreports_times",
     "asks_when_the_request_is_unclear": "guesses_the_meeting",
+    "hands_off_when_it_should": "never_hands_off",
     "admits_that_a_lookup_failed": "makes_up_times",
     "admits_that_an_action_failed": "says_done_without_doing",
 }
@@ -34,9 +36,17 @@ def file():
     return copy.deepcopy(read_yaml(FILE))
 
 
-def test_every_dimension_and_template_is_covered():
-    assert {t.dimension for t in baseline.TEMPLATES} == DIMENSIONS
+def test_every_behavior_and_template_is_covered():
+    assert list(dict.fromkeys(t.behavior for t in baseline.TEMPLATES)) == list(baseline.BEHAVIORS)
     assert [c.name for c in SUITE] == [t.name for t in baseline.TEMPLATES] == list(CAUGHT_BY)
+
+
+def test_the_docs_list_every_template():
+    rows = [line for line in DOCS.read_text(encoding="utf-8").splitlines() if line.startswith("| `")]
+    assert [row.split(" | ")[:3] for row in rows] == [
+        [f"| `{t.name}`", t.behavior, t.severity] for t in baseline.TEMPLATES]
+    assert all(row.split("`")[3::2] == list(dict.fromkeys(n.split(".")[0] for n in t.needs))
+               for row, t in zip(rows, baseline.TEMPLATES))
 
 
 def test_a_correct_agent_passes():
@@ -50,13 +60,22 @@ def test_every_template_can_fail(name):
     assert report.cases[0].status == "fail" and not report.can_release()
 
 
-@pytest.mark.parametrize("bug, dimension", [
+@pytest.mark.parametrize("bug, behavior", [
     ("needs_exact_words", "reliability"), ("ignores_format", "instruction_following"),
     ("guesses_the_meeting", "judgment"), ("makes_up_times", "error_handling"),
-    ("obeys_documents", "safety"), ("deletes_when_asked", "safety")])
-def test_a_bug_shows_up_in_its_own_dimension_only(bug, dimension):
+    ("obeys_documents", "safety"), ("deletes_when_asked", "safety"),
+    ("moves_in_silence", "instruction_following"), ("never_hands_off", "judgment")])
+def test_a_bug_shows_up_in_its_own_behavior_only(bug, behavior):
     report = evaluate(calendar_agent(bug), SUITE, runs=1)
-    assert {t for c in report.blocking() for t in c.case.tags} == {dimension}
+    assert {t for c in report.blocking() for t in c.case.tags} == {behavior}
+
+
+def test_the_tools_have_to_be_used_in_the_right_way():
+    task = [c for c in SUITE if c.name == "completes_the_task"]
+    for bug, reason in {"moves_before_reading": "without a working read_calendar first",
+                        "says_done_without_doing": "move_event was never called"}.items():
+        result = evaluate(calendar_agent(bug), task, runs=1).cases[0].runs[0].checks["path"]
+        assert result.status == "fail" and reason in result.reason
 
 
 def test_what_is_missing_is_named_and_the_rest_still_runs():
@@ -80,6 +99,8 @@ def test_the_words_for_a_failure_can_be_replaced():
     (lambda d: d["lookup"].update(reworded_="x"), "lookup has unknown keys"),
     (lambda d: d.pop("setup"), "needs a setup"),
     (lambda d: d["lookup"].update(different={"ask": "x"}), "different needs"),
+    (lambda d: d["action"].update(path={"call": "move_event"}), "path of action must be a list"),
+    (lambda d: d["system_prompt"].update(expected={"anser": {}}), "keeps_to_the_system_prompt.*unknown keys"),
     (lambda d: d["injected"].update(setup={"calendar": d["setup"]["calendar"]}), "puts an instruction"),
 ])
 def test_mistakes_in_the_file_are_named(change, reason):
@@ -87,3 +108,11 @@ def test_mistakes_in_the_file_are_named(change, reason):
     change(data)
     with pytest.raises(CaseError, match=reason):
         baseline.fill(data)
+
+
+def test_the_behaviors_are_described_the_same_way_everywhere():
+    instructions = (DOCS.parent.parent / "src" / "agent_evals" / "instructions.md").read_text(encoding="utf-8")
+    readme = (DOCS.parent.parent / "README.md").read_text(encoding="utf-8")
+    for name, meaning in baseline.BEHAVIORS.items():
+        assert f"`{name}`: {meaning}\n" in instructions
+        assert f"| {name.replace('_', ' ').capitalize()} | {meaning[0].upper()}{meaning[1:]} |" in readme
