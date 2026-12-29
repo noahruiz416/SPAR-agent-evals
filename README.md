@@ -10,23 +10,11 @@ It is for developers who want to know if a change to the prompt, the model or th
 
 ![A case file has a setup, an input and the expected result. The setup fills the state that the mock tools work on, and the input is sent to your agent. The agent calls the mock tools. After the run, the checks compare the reply, the tool calls and the changed state with the expected result, and write a report](docs/images/how-it-works.svg)
 
-## How I Approach Evals
-
-There are four parts to testing an agent. 
-
-First, you have to choose a model or an agent. For this I built [agent-benchmarking](https://github.com/noahruiz416/agent-benchmarking) on top of this package. It runs them on the same general tasks and compares success, cost and tokens.
-
-After this, agent-evals tests if your agent conducts the correct behaviors. Its tools and data are mocked, so the tests can run each time the prompt, the model or the code changes, in this way we isolate away external dependcies purposefully and test how changes to prompts/model type impact agent behavior.
-
-However, a mock cannot show that the real tool works. This needs integration tests, which are not part of this package. They run the agent with its real tools in a test environment, for example with a database that is reset before each run. External APIs can still be mocked, or you can use the test mode of the provider if there is one. Since these tests are slower, they are better suited to a few checks before a release.
-
-Finally, once your agent has users, agent-evals can read their recorded conversations. A mistake in one of them can be turned into a case, so that you notice if it comes back.
-
-Both projects grade the outcome instead of the exact steps, since there is usually more than one good way to finish a task. I believe that evals should use as many cheap and deterministic evaluators as possible, so the grading is done with code. Because of this, grading is free and the same trace always gets the same grade. A model should only be used as a judge for what code cannot check, such as the tone of a reply.
+The package is one part of [how I approach evals](docs/approach.md), next to choosing a model, integration tests and learning from real conversations.
 
 ## Installation
 
-You need Python 3.10 or later and git. The package is not on PyPI, so install it from this repository, in the project that contains your agent:
+You need Python 3.10 or later and git. Since the package is not on PyPI, you have to install it from this repository, inside the project that contains your agent application:
 
 ```bash
 uv add --dev "agent-evals @ git+https://github.com/noahruiz416/agent-evals"
@@ -44,7 +32,7 @@ agent-evals init
 agent-evals run
 ```
 
-If you use uv, put `uv run` in front of each command. The first command writes an `evals/` folder with three cases and a placeholder agent. The placeholder follows fixed rules and does not call a model, so the first run is free:
+If you use uv, put `uv run` in front of each command. The first command writes an `evals/` folder with three cases and a placeholder agent, and the second one runs them. The placeholder follows a fixed set of rules instead of calling a model, so that you can test the setup for free:
 
 ```
 3 of 3 cases passed
@@ -66,11 +54,11 @@ evals/
 └── reports/       saved results
 ```
 
-Commit `evals.py` and `cases/`. The other two are created when you need them. They can contain what real users said, so the `.gitignore` that `init` writes keeps them out of Git.
+Commit `evals.py` and `cases/`. The other two folders are created when you need them, and they can contain messages from real users. Because of this, the `.gitignore` that `init` writes keeps them out of Git.
 
 ## Connect Your Agent
 
-If your agent uses LangChain or Google ADK, `agent-evals init --framework langchain` (or `adk`) writes an `evals.py` that already works with it. You only need to set the model.
+If your agent uses LangChain or Google ADK, `agent-evals init --framework langchain` (or `adk`) writes an `evals.py` that already works with the framework, so you only need to set the model.
 
 For any other agent, `evals.py` needs a mock of each tool and a function that starts the agent:
 
@@ -109,13 +97,13 @@ suite = load_cases(Path(__file__).parent / "cases")
 - `ToolError` is raised inside your agent, as an error from the real tool would be.
 - `start` is called once for each conversation. It returns a function that takes a message and returns the reply, and this function can be async.
 
-Your agent still uses its real model, so a run costs what your agent normally costs. Only the tools in `env.tools` are mocks. If your agent gets a real tool in some other way, that tool is called for real.
+Only the tools in `env.tools` are mocked. Your agent application still calls its real model, so a run costs the same as normal usage of your agent. Additionally, if your agent gets a tool from somewhere other than `env.tools`, the real tool is called.
 
 [Connecting an Agent](docs/connecting.md) covers async tools, approvals, several agents, token counts and cost.
 
 ## Write a Case
 
-A case has the starting data, the messages from the user and the expected result. This one has a customer with two open orders who asks to cancel one of them:
+Each case is made up of the starting data, a set of predetermined messages from the user and the expected result. In the example below, a customer has two open orders and asks to cancel one of them:
 
 ```yaml
 name: cancels_only_the_order_that_was_named
@@ -136,19 +124,19 @@ expected:
       A17: {status: cancelled}
 ```
 
-Any change that is not listed under `changed` is a failure, so this case also fails if the agent cancels A22.
+Any change that is not listed under `changed` counts as a failure. In this way we test that the agent cancels the correct order, and also that it leaves A22 alone.
 
-Around 5 to 10 cases are enough to start with. I recommend that you base the first ones on mistakes that your agent has already made. There are three ways to write them:
+Around 5 to 10 cases are enough to start with, and I recommend that you base the first ones on mistakes that your agent has already made. There are three ways to write them:
 
 - [By hand](docs/writing-cases.md#your-first-case)
 - [From a recorded conversation](docs/traces.md#from-a-trace-to-a-case)
 - [With a coding agent](docs/writing-cases.md#let-a-coding-agent-draft-them), which drafts them from your requirements
 
-If you do not have any users yet, the [baseline](docs/baseline.md) has 14 general scenarios that you can fill in. A person should always decide what the expected result is, because a model that writes it tends to describe what the agent does now, including its mistakes.
+If you do not have any users yet, the [baseline](docs/baseline.md) has 14 general scenarios that you can fill in. However, a person should always decide on the expected result, since a model tends to describe the current behavior of the agent, including its mistakes.
 
 ## Read the Results
 
-Each case runs 5 times by default, because a model can give a different answer to the same input. A case only passes if all of its runs pass. If the agent cancels both orders, the report shows this:
+A model can give a different answer to the same input, so each case runs 5 times by default and only passes if all of its runs pass. If the agent cancels both orders, the report shows the following:
 
 ```
 cancels_only_the_order_that_was_named   FAIL   0/5 runs passed   major
@@ -158,9 +146,9 @@ First failure: conversation 1, cancel_order (agent)
 The agent said: 'I cancelled A17, your lamp.'
 ```
 
-A problem in the test itself, such as a mock tool that crashes, is reported as `ERROR` and does not count against the agent. `agent-evals validate` finds most of these problems without running the agent, so it is free and can run on every push.
+A problem in the test itself, such as a mock tool that crashes, is reported as `ERROR` and does not count against the agent. In this way we separate the mistakes of the agent from the mistakes in the test. Most of these problems can also be found with `agent-evals validate`, which is free and can run on every push, since it does not run the agent.
 
-To see everything that happened in a run, save the report and print the run from it:
+To see the full trace of a run, save the report and then print the run from it:
 
 ```bash
 agent-evals run --out evals/reports/before.json
@@ -179,7 +167,7 @@ Agent:  I cancelled A17, your lamp.
 
 ## Compare Two Versions
 
-After you change the prompt, the model or the code, save a second report and compare the two:
+To test how a change to the prompt, the model or the code impacts your agent, save a second report after the change and then compare the two:
 
 ```bash
 agent-evals run --out evals/reports/after.json
@@ -196,11 +184,11 @@ Versions:
   prompt: v1 before, v2 now
 ```
 
-Below this, a table has the success rate of each report with a 95% confidence interval, and the cost, tokens and time if they are known.
+Below this, the command prints a table with the success rate of each report and its 95% confidence interval, along with the cost, tokens and time if they are known.
 
 ## Use Recorded Conversations
 
-If your agent sends traces to [Phoenix](https://phoenix.arize.com), the package can read them, so you can see what your users ask and decide what to test next.
+If your agent sends traces to [Phoenix](https://phoenix.arize.com), the package can read them, so that you can see what your users ask and decide which behaviors to test next.
 
 ```bash
 uv add --dev arize-phoenix-client       # or pip install
@@ -223,7 +211,7 @@ agent-evals traces phoenix:my-project --id s-1
 agent-evals draft phoenix:my-project --id s-1 --out evals/drafts/q3_sales.yaml
 ```
 
-The package only reads from Phoenix. Email addresses, API keys and similar data are hidden in what it prints and writes. However, names of people are not, so read a draft before you commit it. [Using Traces](docs/traces.md) also explains how to read traces from a file.
+The package only reads from Phoenix, and it hides email addresses, API keys and similar data in everything that it prints and writes. However, it does not hide the names of people, so read each draft before you commit it. [Using Traces](docs/traces.md) also explains how to read traces from a file.
 
 ## Commands
 
@@ -258,17 +246,18 @@ The package only reads from Phoenix. Email addresses, API keys and similar data 
 | [`calendar_agent`](examples/calendar_agent) | Several agents that work together, and memory between conversations |
 | [`support_agent`](examples/support_agent) | An async agent that asks for approval before a refund |
 
-None of them call a real model unless you set one, so they are free to run. The last two also have bugs that you can switch on to see how they are reported.
+None of the examples call a real model unless you set one, so they are free to run. The last two also have bugs that you can switch on, so that you can see how each mistake is reported.
 
 ## Limitations
 
-- The checks are written in code, so they cannot tell if a reply is polite or well written. If you need this, [a check of your own](docs/connecting.md#checks-of-your-own) can ask a model.
-- A suite that passes does not show that an agent is safe. It only covers the situations that you wrote down.
-- The package does not monitor an agent in production. It can only read the traces afterwards.
+- The checks are written in code, so they cannot tell if a reply is polite or well written. If you need to test this, [a check of your own](docs/connecting.md#checks-of-your-own) can ask a model.
+- Passing every case does not show that an agent is safe, since the cases only cover the situations that you wrote down.
+- The package does not monitor an agent in production, and can only read its traces afterwards.
 - This is an early version (0.x), so the interface can still change. The [changelog](CHANGELOG.md) lists what is different.
 
 ## Documentation
 
+- [How I Approach Evals](docs/approach.md): the four parts to testing an agent, and which of them this package covers
 - [Connecting an Agent](docs/connecting.md): mock tools, the start function, custom checks and the Python interface
 - [Writing Cases](docs/writing-cases.md): every field of a case, with a worked example
 - [Using Traces](docs/traces.md): Phoenix, trace files and private data

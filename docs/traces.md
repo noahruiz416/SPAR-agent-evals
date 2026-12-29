@@ -1,6 +1,6 @@
 # Using Traces
 
-A trace is a record of what your agent did in a real conversation. Traces show which mistakes happen in practice, so they are the best source for new cases. I recommend the following steps:
+A trace is a record of what your agent did in a real conversation. Since traces show which mistakes happen in practice, they are the best source for new cases. I recommend the following steps:
 
 1. List recent conversations with `agent-evals traces`.
 2. Read them with `--id`, and write down what went wrong in your own words.
@@ -42,7 +42,7 @@ Each trace contains one message and what the agent did to answer it. Traces with
 
 ## Trace Files
 
-For other tools, export the traces to a `.json` or `.jsonl` file and use the path of the file or its folder:
+If you use another tracing tool, export the traces to a `.json` or `.jsonl` file and use the path of the file or its folder:
 
 ```bash
 agent-evals traces traces/export.jsonl
@@ -77,7 +77,7 @@ To read from another service directly, write a subclass of `Source` with a `_run
 | `ungrounded_values` | A number or time that no tool and no user mentioned. The agent could have made it up, or calculated it |
 | `forbidden_tool`, `max_steps` | A call that breaks the limits in your `AgentSpec`. This needs `--target evals/evals.py` |
 
-Nobody has written down the right answer for a real conversation, so these marks only show where to look first. A marked conversation can be fine, and one without a mark can still be wrong. For example, an agent that says "done" without doing anything is not marked. Because of this, you should also read some of the conversations without a mark.
+A real conversation does not have an expected result to compare with, so these marks only show where to look first. A marked conversation can be fine, and one without a mark can still be wrong. For example, an agent that says "done" without doing anything is not marked. Because of this, you should also read some of the conversations without a mark.
 
 In Python, you can run your own checks on traces. The case is `None` here, since a trace does not have one:
 
@@ -102,13 +102,13 @@ for result in score(PhoenixSource("my-project").fetch(since="2026-12-01"), [refu
 agent-evals draft phoenix:my-project --id 42 --out evals/drafts/q3_sales.yaml
 ```
 
-The draft contains the setup and the input, and a comment with what the agent replied. `expected` is empty, because a person has to decide what should have happened. To finish the case:
+The draft contains the setup and the input, and a comment with what the agent replied. `expected` is empty, since a person has to decide what the agent should have done. To finish the case:
 
 1. Fill in [`expected`](writing-cases.md#answer), and remove anything private.
 2. Check it with `agent-evals validate evals/drafts`.
 3. Move it to `evals/cases/`, since `agent-evals run` does not read `evals/drafts/`.
 
-The setup has a `replay`, which makes each tool return what it returned in the trace. This has two limits:
+The setup has a `replay`, which makes each tool return what it returned in the trace. In this way the agent starts from the same data as in the real conversation. However, a replay has two limits:
 
 - If the agent makes a call that is not in the trace, there is nothing to replay, so the mock tool with that name runs instead. If there is none, the run is an error.
 - A mock tool with `changes` always runs instead of the replay, because the change has to happen. Add the data that it needs to the setup. `validate` tells you if some of it is missing.
@@ -117,7 +117,7 @@ If you want to keep a case for a long time, I recommend that you replace the `re
 
 ## Private Data
 
-Traces are cleaned when they are read, before anything is shown or saved. The rules replace email addresses, phone numbers, card numbers, social security numbers, API keys, private keys, passwords in addresses, and values under names such as `password`. Within a conversation, the same value always gets the same placeholder, so the text still makes sense. You can add rules of your own:
+Private data is removed from traces when they are read, before anything is shown or saved. The rules replace email addresses, phone numbers, card numbers, social security numbers, API keys, private keys, passwords in addresses, and values under names such as `password`. Within a conversation, the same value always gets the same placeholder, so the text still makes sense. You can add rules of your own:
 
 ```python
 from agent_evals.sources import FileSource, redactor
@@ -128,6 +128,8 @@ FileSource("traces/", redact=redactor({"customer": r"CUST-\d+"}))
 However, the rules miss some things, such as the names of people, so always read a case that was made from a trace before you commit it. If a session ID contains private data, it is shown as `id-` followed by a code, which `--id` also accepts, and the draft leaves it out. The package never sends traces or reports anywhere.
 
 ## What an Agent Should Log
+
+The checks can only grade what is in the trace, so I recommend that your agent logs the following:
 
 - The session ID and the time of each message
 - What the user said and what the agent replied

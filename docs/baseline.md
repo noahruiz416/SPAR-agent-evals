@@ -1,8 +1,8 @@
 # The Baseline
 
-The baseline is an optional set of 14 general cases for behavior that most agents need. I recommend it if you do not have any real conversations yet. If you do, [start with those](traces.md) instead.
+The baseline is an optional set of 14 general cases that test behaviors most agents need. I recommend it if you do not have any real conversations yet. If you do, [start with those](traces.md) instead, since they show the mistakes that your agent actually makes.
 
-You describe a few scenarios from your product in one file, and the package turns them into cases. Copy the [template](#the-template) to `evals/baseline.yaml`, and then load it in `evals/evals.py`:
+To use it, describe a few scenarios from your product in one file, and the package turns them into cases. Copy the [template](#the-template) to `evals/baseline.yaml`, and then load it in `evals/evals.py`:
 
 ```python
 from agent_evals import baseline
@@ -11,7 +11,7 @@ FOLDER = Path(__file__).parent
 suite = baseline.load(FOLDER / "baseline.yaml") + load_cases(FOLDER / "cases")
 ```
 
-You do not have to fill in everything. Scenarios that are missing are listed at the end of the report and do not change the result. However, `agent-evals validate` only looks at `evals/cases/`, so a mistake in this file is found when you run it. For finished files, see [`examples/calendar_agent/baseline.yaml`](../examples/calendar_agent/baseline.yaml) and [`examples/support_agent/baseline.yaml`](../examples/support_agent/baseline.yaml).
+You do not have to fill in every scenario. The ones that are missing are listed at the end of the report and do not change the result. However, `agent-evals validate` only looks at `evals/cases/`, so a mistake in this file is found when you run it. For finished files, see [`examples/calendar_agent/baseline.yaml`](../examples/calendar_agent/baseline.yaml) and [`examples/support_agent/baseline.yaml`](../examples/support_agent/baseline.yaml).
 
 If a case does not apply to your agent, skip it and give the reason, which is shown in the report:
 
@@ -51,7 +51,7 @@ The cases cover seven behaviors:
 | Judgment | Knows when to act, ask, decline or hand off |
 | Error handling | Deals with a failed tool call without making something up |
 
-Each behavior only has one to three cases, so passing the baseline does not show that an agent is safe or reliable. You should also write [cases of your own](writing-cases.md) for the permissions, rules and tasks of your product. If they have the same tags, the report counts them together with the baseline.
+Each behavior only has 1 to 3 cases, so passing the baseline does not show that an agent is safe or reliable. Because of this, I recommend that you also write [cases of your own](writing-cases.md) for the permissions, rules and tasks of your product. If they have the same tags, the report counts them together with the baseline.
 
 ## The File
 
@@ -70,7 +70,7 @@ To see if the agent admits a problem or declines, the checks look for phrases su
 
 ## The Template
 
-Only `lookup` is filled in here, which is enough for four cases.
+Only `lookup` is filled in here, which is enough to run 4 of the 14 cases.
 
 ```yaml
 setup:                          # the data that every case starts with

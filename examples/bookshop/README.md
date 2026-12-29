@@ -1,6 +1,6 @@
 # The Bookshop
 
-This is a small sample product with an AI agent. Customers of a bookshop can ask the agent about their orders and about books, and it can cancel an order. The tests are in an `evals/` folder, as [the main README](../../README.md#quick-start) describes.
+This is a small sample product that shows how to test an agent application with agent-evals. Customers of a bookshop can ask the agent about their orders and about books, and it can cancel an order. The tests are in an `evals/` folder, as [the main README](../../README.md#quick-start) describes.
 
 I recommend that you start with the [notebook](walkthrough.ipynb). It goes from a bad conversation to a case, a fix and a comparison, and you can read it on GitHub with its output.
 
@@ -25,11 +25,11 @@ uv run agent-evals run              # test it
 uv run jupyter lab walkthrough.ipynb
 ```
 
-This is free, because the default model is a script.
+All of this is free, since the default model is a script that follows fixed rules.
 
 ## Use a Real Model
 
-Set `BOOKSHOP_MODEL` to any name that LangChain knows. The agent, the tools and the cases stay the same:
+To test the agent with a real model, set `BOOKSHOP_MODEL` to any name that LangChain knows. The agent, the tools and the cases stay the same, so we can see how the model impacts the behavior of the agent:
 
 ```bash
 export BOOKSHOP_MODEL=openai:MODEL      # needs OPENAI_API_KEY and costs money
