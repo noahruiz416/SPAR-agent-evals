@@ -1,6 +1,6 @@
 # Instructions for Coding Agents
 
-agent-evals is a Python package for testing AI agents. The [README](README.md) explains what it does. The [design notes](docs/design.md) give the reasons for its design. The [contributor guide](.github/CONTRIBUTING.md) is about pull requests and the files that belong in Git.
+SPAR (Scenario-based Pass/fail Agent Runs) is a Python package for testing AI agents. The [README](README.md) explains what it does. The [design notes](docs/design.md) give the reasons for its design. The [contributor guide](.github/CONTRIBUTING.md) is about pull requests and the files that belong in Git.
 
 ## Where Things Are
 
@@ -11,6 +11,7 @@ agent-evals is a Python package for testing AI agents. The [README](README.md) e
 
 ## Rules
 
+- SPAR is the name of the project. The package, the command and the repository keep the name `agent-evals`. Do not rename them.
 - The core must not depend on an agent framework, a model provider or a hosted service. For the core, safety and memory are only tags and setup data.
 - The core must never import an adapter, the baseline, a judge or the cases of a user. If a new agent must have a special case in the core, correct the design first.
 - A problem in the package, a mock tool or a case is an error. It is never a failure of the agent.

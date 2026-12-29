@@ -7,13 +7,18 @@ There are four parts to testing an agent.
 3. Test your agent with its real tools.
 4. Learn from real users.
 
+I built two projects for parts 1, 2 and 4. Their names come from combat sports:
+
+- SPAR (Scenario-based Pass/fail Agent Runs) is this package, `agent-evals`. Sparring is controlled practice, and SPAR tests your agent with mocks in a controlled environment.
+- BOUT (Benchmark Of Unified Tasks) is [agent-benchmarking](https://github.com/noahruiz416/agent-benchmarking). In a bout, the same rules apply to each fighter, and BOUT gives the same tasks to each agent.
+
 ## Choose a Model or an Agent
 
-I built [agent-benchmarking](https://github.com/noahruiz416/agent-benchmarking) on top of this package for this step. It runs models and agents on the same general tasks. Then it compares success, cost and tokens.
+Use BOUT for this step. I built it on top of SPAR. It runs models and agents on the same general tasks. Then it compares success, cost and tokens.
 
 ## Test the Behavior of Your Agent
 
-agent-evals tests if your agent shows the correct behaviors. The tools and the data are mocks, because we isolate external dependencies on purpose. In this way, we can see how a change to the prompt or the model affects the behavior of the agent. You can run these tests each time the prompt, the model or the code changes.
+SPAR tests if your agent shows the correct behaviors. The tools and the data are mocks, because we isolate external dependencies on purpose. In this way, we can see how a change to the prompt or the model affects the behavior of the agent. You can run these tests each time the prompt, the model or the code changes.
 
 ## Test Your Agent with Its Real Tools
 
@@ -23,7 +28,7 @@ You can still use mocks for external APIs. If the provider has a test mode, you 
 
 ## Learn from Real Users
 
-When your agent has users, agent-evals can read the recorded conversations. If you find a mistake in a conversation, you can make a case from it. The case then shows you if the same mistake occurs again.
+When your agent has users, SPAR can read the recorded conversations. If you find a mistake in a conversation, you can make a case from it. The case then shows you if the same mistake occurs again.
 
 ## How the Projects Grade
 
