@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 430" role="img" aria-labelledby="t d">
+  <title id="t">One run of one case</title>
+  <desc id="d">The case has three parts. Its setup fills the data that the mock tools work on: two open orders, a lamp and headphones. Its input, please cancel the lamp I ordered, goes to your agent, which has its real model and prompt. The agent calls cancel_order for both orders. No real shop is involved. The data that is left is compared in code with what the case expected. The lamp was to be cancelled. The headphones were cancelled too, which nobody asked for.</desc>
+  <style>
+    svg { --bg: #fff; --ink: #1f2328; --soft: #6b7078; --red: #c0341d; }
+    @media (prefers-color-scheme: dark) { svg { --bg: #0d1117; --ink: #e6e3dc; --soft: #979da5; --red: #ff7b66; } }
+    .bg { fill: var(--bg); }
+    text { font: 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: var(--ink); }
+    .note { font: italic 15px Georgia, "Times New Roman", serif; fill: var(--soft); }
+    .key { font-weight: 700; }
+    .r { fill: var(--red); }
+    .mid { text-anchor: middle; }
+    path, rect.b { fill: none; stroke: var(--ink); stroke-width: 1.4; }
+    path.thin { stroke: var(--soft); stroke-width: 1; }
+    path.red { stroke: var(--red); stroke-width: 2; stroke-linecap: round; }
+  </style>
+  <rect class="bg" width="900" height="430"/>
+  <!-- the case, on the left -->
+  <text class="note" x="20" y="28" xml:space="preserve">the case, a YAML file</text>
+  <path class="thin" d="M20 40 H262"/>
+  <text class="key" x="20" y="70" xml:space="preserve">setup:</text>
+  <text x="20" y="92" xml:space="preserve">  A17  lamp        open</text>
+  <text x="20" y="112" xml:space="preserve">  A22  headphones  open</text>
+  <text class="key" x="20" y="186" xml:space="preserve">input:</text>
+  <text x="20" y="208" xml:space="preserve">  Please cancel the</text>
+  <text x="20" y="228" xml:space="preserve">  lamp I ordered.</text>
+  <text class="key" x="20" y="336" xml:space="preserve">expected:</text>
+  <text x="20" y="358" xml:space="preserve">  A17  cancelled</text>
+
+  <!-- setup fills the state -->
+  <path d="M276 92 H622"/>
+  <path d="M614 87 L622 92 L614 97"/>
+  <text class="note mid" x="449" y="82" xml:space="preserve">fills the data</text>
+  <text class="note" x="640" y="28" xml:space="preserve">the data that the mock tools work on</text>
+  <path class="thin" d="M640 40 H880"/>
+  <text x="640" y="92" xml:space="preserve">A17  lamp        open</text>
+  <text x="640" y="112" xml:space="preserve">A22  headphones  open</text>
+
+  <!-- the agent, and the calls it makes -->
+  <path d="M226 208 H318"/>
+  <path d="M310 203 L318 208 L310 213"/>
+  <rect class="b" style="stroke-width: 2.5" x="322" y="164" width="150" height="88"/>
+  <text class="key mid" x="397" y="202" xml:space="preserve">your agent</text>
+  <text class="note mid" x="397" y="224" xml:space="preserve">its real model</text>
+  <text class="note mid" x="397" y="242" xml:space="preserve">and prompt</text>
+  <path d="M472 186 H690 V318"/>
+  <text x="486" y="178" xml:space="preserve">cancel_order(A17)</text>
+  <path d="M472 230 H790 V318"/>
+  <text x="486" y="222" xml:space="preserve">cancel_order(A22)</text>
+  <path d="M685 310 L690 318 L695 310"/>
+  <path d="M785 310 L790 318 L795 310"/>
+  <text class="note" x="806" y="200" xml:space="preserve">no real shop</text>
+  <text class="note" x="806" y="218" xml:space="preserve">is involved</text>
+
+  <!-- what is left is compared with what was expected -->
+  <text x="640" y="358" xml:space="preserve">A17  lamp        cancelled</text>
+  <text class="r" x="640" y="380" xml:space="preserve">A22  headphones  cancelled</text>
+  <path d="M176 354 H622"/>
+  <path d="M614 349 L622 354 L614 359"/>
+  <path d="M184 349 L176 354 L184 359"/>
+  <text class="note mid" x="399" y="344" xml:space="preserve">compared, in code</text>
+  <path class="red" d="M632 377 C634 360 690 361 756 362 C842 363 872 366 871 377 C869 391 790 390 734 390 C672 390 630 389 632 377"/>
+  <text class="note r mid" x="752" y="414" xml:space="preserve">nobody asked for this</text>
+</svg>

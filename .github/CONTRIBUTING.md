@@ -9,6 +9,12 @@ python3 -m pytest -q
 
 A new check needs one case that passes and one that fails. If something is wrong with the kit, a mock tool or a case, the run has to be an error and never a failure of the agent. [The design notes](../docs/design.md) explain the decisions that are easy to undo by accident.
 
+## How the code fits together
+
+![Two tracks that join. In a test, cases.py reads the YAML and runner.py runs your agent with the mock tools in environment.py. For traces, sources reads them and redaction.py hides private data. Both end in a Run, and checks.py, report.py and compare.py work on that](../docs/images/code-map.svg)
+
+A test and a trace end in the same record, called `Run`. Checks, reports and comparisons only ever see that record. To read traces from another tool, add a file to `sources/` that makes `Run` objects, and leave the rest alone.
+
 ## Pull requests
 
 1. Look for open issues and pull requests on the same subject. If you do not have write access, fork the repository.
