@@ -38,7 +38,7 @@ If you add a generated file, say in the pull request where it came from, how to 
 
 The files in `tests/data/` are generated. They contain the spans of a LangChain and a Google ADK agent with a scripted model and fictional data, which were sent to a local Phoenix and read back with `client.spans.get_spans()`. Only the attributes that the package reads were kept. These files are needed because every framework logs in its own way, and spans written by hand would not show that.
 
-There is one exception for Gitleaks in `.gitleaksignore`. It covers a synthetic access ID in a redaction test. Anything new in that file has to be reviewed.
+There are two exceptions for Gitleaks in `.gitleaksignore`. Both cover the same synthetic access ID in old versions of a redaction test. Anything new in that file has to be reviewed.
 
 ### Before Committing
 

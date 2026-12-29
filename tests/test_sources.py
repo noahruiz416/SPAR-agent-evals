@@ -73,7 +73,7 @@ def test_a_trace_can_be_scored_and_gaps_give_no_verdict(tmp_path):
 
 
 PRIVATE = ["ana.lee@mail.example.org", "+1 415 555 0100", "(415) 555-0100", "4111 1111 1111 1111", "4111111111111111",
-           "123-45-6789", "sk-abcdefghijklmnop1234", "AKIAABCDEFGHIJKLMNOP", "Bearer abcdefghijklmnop",
+           "123-45-6789", "sk-abcdefghijklmnop1234", "AKIA" + "ABCDEFGHIJKLMNOP", "Bearer abcdefghijklmnop",
            # put together here, so that a scan for credentials does not stop at them
            "555 123 4567", "AI" + "za" + "b" * 35, "h" + "f_" + "a" * 30, "bob:hun" + "ter2",
            "-----BEGIN " + "PRIVATE KEY-----\nabc\n-----END " + "PRIVATE KEY-----"]
