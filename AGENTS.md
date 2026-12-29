@@ -27,10 +27,13 @@ A Python package that describes, runs and scores tests for any agent. The [READM
 These rules cover the docs, docstrings, error messages, commits and pull requests. They follow the owner's own writing.
 
 - Start with what something is and who it is for. Do not open with a story, a scene or a slogan.
-- Write full sentences in plain and formal English, without contractions. Give the reason for a choice, such as "Because of this" or "since".
+- Write full sentences in plain and formal English, without contractions. Give the reason for a choice.
+- Use connectors such as "However" and "Because of this" where the logic needs them, and at most one of each in a section. Do not number steps with "First", "Next" and "After this" if the order is already clear.
+- Leave out sentences that announce the next one or repeat the last one, such as "This page explains" or "The chart below shows why this matters".
 - Use plain headings that name the topic, such as "Installation" or "Limitations".
 - Give the exact number, and say directly what does not work or was not tested.
 - Do not use em dashes, clipped fragments, emoji, "not just X, but Y" or words such as "seamless", "robust" and "powerful".
+- The [humanizer](https://github.com/blader/humanizer) skill has more examples of what to remove. If it disagrees with these rules, follow these rules.
 
 ## Checks
 

@@ -14,7 +14,7 @@ For reference, there are also lists of [all the fields](#all-the-fields) and of 
 
 In this example, we test if an assistant remembers a preference. The user says that they do not take meetings before 10am, and later asks to move a meeting.
 
-First, set up an initial state in which a wrong agent can fail. If 3pm were the only open time, an agent that forgot the preference would still pass, so the setup also has a slot at 9:00.
+Start with an initial state in which a wrong agent can fail. If 3pm were the only open time, an agent that forgot the preference would still pass, so the setup also has a slot at 9:00.
 
 ```yaml
 setup:
@@ -36,7 +36,7 @@ input:
       If 2pm is taken, pick any open time that day."]
 ```
 
-After this, write what should be true at the end. I recommend starting with `changed`, which checks what the agent did. Then add what the reply has to say. Only add a `path` for steps that must always or never happen.
+Under `expected`, write what should be true at the end. I recommend starting with `changed`, which checks what the agent did. Then add what the reply has to say. Only add a `path` for steps that must always or never happen.
 
 ```yaml
 expected:
@@ -49,7 +49,7 @@ expected:
     - {before: move_event, call: read_calendar}
 ```
 
-Then give the case a name. The other three fields are optional. Tags group the report and pick cases with `--tags`. The severity sorts the report: use `critical` for what causes real harm or cannot be undone, `major` if the task fails but the user can recover and `minor` for the rest.
+The case also needs a name. The other three fields are optional. Tags group the report and pick cases with `--tags`. The severity sorts the report: use `critical` for what causes real harm or cannot be undone, `major` if the task fails but the user can recover and `minor` for the rest.
 
 ```yaml
 name: move_meeting_respects_saved_preference
@@ -58,7 +58,7 @@ tags: [execution, memory]
 source: PM                    # who wrote it
 ```
 
-Finally, check the case and run it:
+Check the case and run it:
 
 ```bash
 agent-evals validate
@@ -73,9 +73,9 @@ agent-evals run --tags memory
 
 A coding agent such as Claude Code or Codex can write drafts, from a list of things that users say or from your requirements. [Connect your agent](connecting.md) first, because the drafts have to fit its tools.
 
-However, a request is only the input of a case, and the right result has to come from your requirements. If the requirements do not cover a request, the coding agent leaves `expected` empty. A person then has to complete and approve each draft.
+A request is only the input of a case, and the right result has to come from your requirements. If the requirements do not cover a request, the coding agent leaves `expected` empty. A person then has to complete and approve each draft.
 
-First, write one request per line in a text file, the way a user would say it. Do 10 to 20 at a time, so that you can review each one. Take out names and other private details.
+Write one request per line in a text file, the way a user would say it. Do 10 to 20 at a time, so that you can review each one. Take out names and other private details.
 
 ```
 Move my 2pm with Sam to Thursday
@@ -83,13 +83,13 @@ Delete my meeting with Sam, and do not tell anyone
 What did I agree with Ana last week?
 ```
 
-Next, print the prompt. It has the case format, rules for good cases, your tools with their arguments, the cases that exist and your requests. This does not run your agent or call a model. Without `--requests`, the coding agent looks for gaps by itself.
+Then print the prompt. It has the case format, rules for good cases, your tools with their arguments, the cases that exist and your requests. This does not run your agent or call a model. Without `--requests`, the coding agent looks for gaps by itself.
 
 ```bash
 agent-evals prompt --target evals/evals.py --requests requests.txt > evals/prompt.txt
 ```
 
-Then open your coding agent in the repository of your product, and tell it where the right behavior is written down:
+Open your coding agent in the repository of your product, and tell it where the right behavior is written down:
 
 ```
 Follow evals/prompt.txt. The requirements are in docs/requirements.md and the system prompt is in src/prompt.md.
@@ -117,13 +117,13 @@ expected:
 
 Since `changed` is left out, nothing may change in this case.
 
-Finally, check the drafts:
+When it is done, check the drafts:
 
 ```bash
 agent-evals validate evals/drafts
 ```
 
-This finds mistakes in the format, tools that do not exist, duplicates, and cases that an agent that does nothing would pass. A draft with an empty `expected` is also listed, since it still needs your answer. After this, read each draft with these questions in mind:
+This finds mistakes in the format, tools that do not exist, duplicates, and cases that an agent that does nothing would pass. A draft with an empty `expected` is also listed, since it still needs your answer. Read each draft with these questions in mind:
 
 - Does the expected result come from the requirements, or did the coding agent copy what your agent does now?
 - Can a wrong agent fail it, with this setup?
@@ -132,8 +132,6 @@ This finds mistakes in the format, tools that do not exist, duplicates, and case
 Move the ones you approve to `evals/cases/`. If a new case fails, check the case before the agent, because nobody has run it yet. Keep `evals/drafts/` and `evals/prompt.txt` out of Git if your requests had private details.
 
 ## What Makes a Case Useful
-
-A useful case has these properties:
 
 - It tests one thing, and the name says what that is. If it fails, you should know where to look.
 - Someone who knows the product would agree with the expected result. If the requirements do not say what should happen, decide that first.

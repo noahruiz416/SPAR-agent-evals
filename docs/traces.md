@@ -1,6 +1,6 @@
 # Using Traces
 
-A trace is a record of what your agent did with a real user. This page explains how to find mistakes in traces and turn them into cases. I recommend working in this order:
+A trace is a record of what your agent did with a real user. To find mistakes in traces and turn them into cases, I recommend working in this order:
 
 1. List recent conversations with `agent-evals traces`.
 2. Read them, and write down what went wrong in your own words.
@@ -76,9 +76,9 @@ To read from another service directly, make a subclass of `Source` with a `_runs
 | `ungrounded_values` | The reply has a number or time that no tool and no user mentioned. It can be made up, or worked out |
 | `forbidden_tool`, `max_steps` | With `--target evals/evals.py`, the limits from your `AgentSpec` |
 
-These marks are only hints about where to look. Since there is no known right answer for a live conversation, a mark is not always a mistake, and a conversation without one can still be wrong. For example, an agent that says "done" without doing anything has no mark. Because of this, you should also read some conversations that are not marked.
+These marks are only hints about where to look. Since there is no known right answer for a live conversation, a mark is not always a mistake, and a conversation without one can still be wrong. For example, an agent that says "done" without doing anything has no mark. Read some of the conversations without a mark as well.
 
-You can also run your own checks on traces from Python. In this case, the check gets `None` in place of the case:
+You can also run your own checks on traces from Python. The check then gets `None` in place of the case:
 
 ```python
 from agent_evals import Result, score
@@ -99,7 +99,7 @@ for result in score(PhoenixSource("my-project").fetch(since="2026-12-01"), [refu
 agent-evals draft phoenix:my-project --id 42 --out evals/drafts/q3_sales.yaml
 ```
 
-The draft contains the setup and the input, and a comment shows what the agent replied. However, `expected` is empty, because a person has to decide what should have happened. From here:
+The draft contains the setup and the input, and a comment shows what the agent replied. `expected` is empty, because a person has to decide what should have happened. To finish it:
 
 1. Fill in [`expected`](writing-cases.md#answer), and take out what is private.
 2. Check it with `agent-evals validate evals/drafts`.
@@ -122,7 +122,7 @@ from agent_evals.sources import FileSource, redactor
 FileSource("traces/", redact=redactor({"customer": r"CUST-\d+"}))
 ```
 
-However, these rules are not perfect and miss some things, such as the names of people. Because of this, always read a case made from a trace before you commit it. A session ID that has private data in it is shown as `id-` and a code, which `--id` also accepts. The draft leaves it out. The kit never sends traces or reports anywhere.
+These rules are not perfect and miss some things, such as the names of people, so always read a case made from a trace before you commit it. A session ID that has private data in it is shown as `id-` and a code, which `--id` also accepts. The draft leaves it out. The kit never sends traces or reports anywhere.
 
 ## What an Agent Should Log
 

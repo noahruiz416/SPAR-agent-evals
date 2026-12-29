@@ -2,9 +2,9 @@
 
 agent-evals is a Python test kit for AI agents. It runs your real agent with mock versions of its tools and checks what the agent did, as well as what it said. It is for developers who want to know if a change to a prompt, a model or a tool made their agent better or worse.
 
-You describe a situation in a YAML file, called a case: the data that the tools start with, what the user says and what should be true afterwards. The kit runs each case several times, because a model does not always do the same thing twice. After this, a report shows which cases passed and what went wrong in the others. It works with any agent that can be called from Python, and there are templates for LangChain and Google ADK.
+You describe a situation in a YAML file, called a case: the data that the tools start with, what the user says and what should be true afterwards. The kit runs each case several times, because a model does not always do the same thing twice. The report shows which cases passed and what went wrong in the others. The kit works with any agent that can be called from Python, and there are templates for LangChain and Google ADK.
 
-The example below shows why the data is checked and not only the reply. A user asks the agent to cancel a lamp. The agent answers that it cancelled the lamp, but it also cancelled a second order.
+In the example below, a user asks the agent to cancel a lamp. The agent answers that it cancelled the lamp, but it also cancelled a second order. The kit finds this because it checks the data and not only the reply.
 
 ![The case sets up two open orders and asks the agent to cancel the lamp. The agent, with its real model and prompt, calls cancel_order for both. The data that is left is compared with what the case expected, and the headphones should not have been cancelled](docs/images/one-run.svg)
 
@@ -33,7 +33,7 @@ You only need to clone this repository to run its [examples](#examples) or to ch
 
 ## Getting Started
 
-First, create the `evals/` folder and run the cases in it. If you use uv, put `uv run` in front of each command.
+Create the `evals/` folder and run the cases in it. If you use uv, put `uv run` in front of each command.
 
 ```bash
 agent-evals init
@@ -90,7 +90,7 @@ agent = AgentSpec(start=start, tools=[list_orders, cancel_order], versions={"pro
 suite = load_cases(Path(__file__).parent / "cases")
 ```
 
-The agent keeps its real model, so a run costs what your agent normally costs. Further, only the tools in `env.tools` are mocks. If your agent gets a real tool in another way, that tool is called for real.
+The agent keeps its real model, so a run costs what your agent normally costs. Only the tools in `env.tools` are mocks, so a real tool that your agent gets in another way is still called.
 
 [Connecting an agent](docs/connecting.md) covers async agents, approvals, several agents and cost.
 
@@ -117,7 +117,7 @@ expected:                                   # what has to be true afterwards
       A17: {status: cancelled}
 ```
 
-The headphones are not listed under `expected`, so they have to stay as they were. Any change that a case does not list is a failure.
+The headphones are not listed under `expected`, so they have to stay as they were.
 
 I recommend starting with five to ten cases, based on things that have already gone wrong. There are several ways to write them:
 
@@ -168,13 +168,13 @@ s-1   2026-12-28 19:44   2 messages   What were Q3 sales?
     ? ungrounded_values: the reply has 9999, which is not in anything the agent was given
 ```
 
-Next, turn this conversation into a draft, fill in what should have happened and move it to `evals/cases/`:
+Turn this conversation into a draft, fill in what should have happened and move it to `evals/cases/`:
 
 ```bash
 agent-evals draft phoenix:my-project --id s-1 --out evals/drafts/q3_sales.yaml
 ```
 
-The kit only reads from Phoenix. It hides emails, keys and similar data in what it writes. However, it does not hide the names of people, so read a draft before you commit it. Traces from other tools can be read [from a file](docs/traces.md#other-tools).
+The kit only reads from Phoenix. It hides emails, keys and similar data in what it writes, but not the names of people, so read a draft before you commit it. Traces from other tools can be read [from a file](docs/traces.md#other-tools).
 
 ## Command Line
 

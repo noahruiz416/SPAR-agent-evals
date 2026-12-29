@@ -1,12 +1,12 @@
 # Connecting an Agent
 
-To test your agent, the kit needs a mock version of each tool and a function that starts the agent. Both go in `evals/evals.py`, which `agent-evals init` writes for you. This page explains each part, from simple agents to several agents that work together.
+To test your agent, the kit needs a mock version of each tool and a function that starts the agent. Both go in `evals/evals.py`, which `agent-evals init` writes for you.
 
 ## Frameworks
 
-`agent-evals init --framework langchain` and `--framework adk` write a complete `evals.py` for these two frameworks. You need the framework, the package of your model provider and its API key. First, set `MODEL` and run the file as it is. After this, replace the sample agent in it with your own.
+`agent-evals init --framework langchain` and `--framework adk` write a complete `evals.py` for these two frameworks. You need the framework, the package of your model provider and its API key. Set `MODEL` and run the file as it is, then replace the sample agent in it with your own.
 
-Most frameworks take plain functions as tools. The functions in `env.tools` have the name, arguments and description of the real ones, so you can pass `list(env.tools.values())` to the framework. However, your agent has to receive its tools as an argument, so that the tests can pass in the mocks. This is often the only change that your agent needs.
+Most frameworks take plain functions as tools. The functions in `env.tools` have the name, arguments and description of the real ones, so you can pass `list(env.tools.values())` to the framework. Your agent has to receive its tools as an argument, so that the tests can pass in the mocks. This is often the only change that your agent needs.
 
 ```python
 def build_agent(tools):         # your app passes the real tools, and the tests pass env.tools.values()
@@ -43,7 +43,7 @@ def move_event(state, who, to):
     ...
 ```
 
-This way, the agent sees the same arguments and description as in your product. If the real tool gets another argument later, the mock stops with an error that says so. `like` needs the plain function, so for a tool made with LangChain's `@tool`, pass `my_tool.func`.
+The agent then sees the same arguments and description as in your product. If the real tool gets another argument later, the mock stops with an error that says so. `like` needs the plain function, so for a tool made with LangChain's `@tool`, pass `my_tool.func`.
 
 These rules apply to every mock tool:
 
@@ -103,11 +103,11 @@ These calls are optional and make the report more detailed.
 - `env.handoff("orchestrator", "calendar_agent")` records that one agent passed the work to another.
 - `env.model_call("calendar_agent", "model-name", tokens_in=..., tokens_out=..., cost=...)` records a call to a model. Leave a number out if it is unknown, and never use 0 for it. `--max-cost` needs the cost.
 
-If the provider of the model is down, raise `KitError`. This way, the run counts as an error and not as a failure of the agent.
+If the provider of the model is down, raise `KitError`, so that the run counts as an error and not as a failure of the agent.
 
 ## Checks of Your Own
 
-If the case format does not cover a rule, you can write it as a function that gets the case and the run and returns a `Result`. The example below fails if a refund was paid before the customer agreed to it:
+If the case format does not cover a rule, you can write it as a function that gets the case and the run and returns a `Result`. This one fails if a refund was paid before the customer agreed to it:
 
 ```python
 def asked_before_refund(case, run):
@@ -123,7 +123,7 @@ def asked_before_refund(case, run):
 checks = [asked_before_refund]      # in evals.py, next to agent and suite
 ```
 
-The check compares the refund with what the customer approved, so an approval of $40 does not allow a refund of $400. Additionally, the step in the result lets the report point to the call. To see this check fail, run `python -m examples.support_agent skips_approval` in a clone of this repository:
+The check compares the refund with what the customer approved, so an approval of $40 does not allow a refund of $400. The step in the result lets the report point to the call. To see this check fail, run `python -m examples.support_agent skips_approval` in a clone of this repository:
 
 ```
 completes_the_task   FAIL   0/5 runs passed   major

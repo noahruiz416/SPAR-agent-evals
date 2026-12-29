@@ -51,7 +51,7 @@ The cases cover seven behaviors:
 | Judgment | Knows when to act, ask, decline or hand off |
 | Error handling | Deals with a failed tool call without making something up |
 
-Each behavior only has one to three cases, so passing the baseline does not show that an agent is safe or reliable. Because of this, you should also write [your own cases](writing-cases.md) for the permissions, rules and tasks of your product. If you give them the same tags, the report counts them together.
+Each behavior only has one to three cases, so passing the baseline does not show that an agent is safe or reliable. Write [your own cases](writing-cases.md) as well, for the permissions, rules and tasks of your product. If you give them the same tags, the report counts them together.
 
 ## The File
 

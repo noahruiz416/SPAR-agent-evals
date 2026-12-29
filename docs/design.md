@@ -1,6 +1,6 @@
 # Design Notes
 
-This page explains the decisions behind the kit, for people who want to change it. You do not need it to use the kit.
+These notes are for people who want to change the kit. You do not need them to use it.
 
 ## Runs
 
