@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from agent_evals import Case
+from agent_evals import Case, __version__
 from agent_evals.cli import build_parser, main
 from agent_evals.core.cases import Loader
 
@@ -72,6 +72,10 @@ def test_the_yaml_in_the_docs_is_right(file):
         data = yaml.load(block, Loader=Loader)
         if isinstance(data, dict) and {"name", "input", "expected"} <= set(data):
             Case(**data)
+
+
+def test_the_badge_shows_the_current_version():
+    assert f"badge/version-{__version__}-" in README
 
 
 def test_the_quick_start_shows_what_happens(tmp_path, monkeypatch, capsys):
