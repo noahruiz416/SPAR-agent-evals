@@ -7,7 +7,7 @@ There are four parts to testing an agent.
 3. Test your agent with its real tools.
 4. Learn from real users.
 
-I built two projects for parts 1, 2 and 4. Their names come from combat sports:
+Theres a few packages I've craated that align with this general idea above.
 
 - SPAR (Scenario-based Pass/fail Agent Runs) is this package, `agent-evals`. Sparring is controlled practice, and SPAR tests your agent with mocks in a controlled environment.
 - BOUT (Benchmark Of Unified Tasks) is [agent-benchmarking](https://github.com/noahruiz416/agent-benchmarking). In a bout, the same rules apply to each fighter, and BOUT gives the same tasks to each agent.
