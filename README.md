@@ -12,8 +12,6 @@ The package is for developers who develop AI agent applications and want to know
 
 ![A case file has a setup, an input and the expected result. The setup fills the state that the mock tools work on, and the input is sent to your agent. The agent calls the mock tools. After the run, the checks compare the reply, the tool calls and the changed state with the expected result, and write a report](docs/images/how-it-works.svg)
 
-The package is one part of [how I approach evals](docs/approach.md). The other parts are choosing a model with [BOUT](https://github.com/noahruiz416/agent-benchmarking), integration tests and learning from real conversations.
-
 ## Installation
 
 You must have Python 3.10 or later and git. Run one of these commands in the project that contains your agent application:
