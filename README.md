@@ -6,15 +6,15 @@
 
 SPAR (Scenario-based Pass/fail Agent Runs) is a Python package for testing AI agent behavior.
 
-SPAR runs your agent application on a set of predetermined inputs (that a human or an AI agent create). Then it automatically grades the trace of each run against the outcomes that you expect.
+SPAR runs your agent application on inputs that a person or an AI agent wrote in advance. Then it grades the trace of each run against the outcomes that you expect.
 
-The package is for developers who develop AI agent applications and want to know how changes to system prompts, model choice or app code impact agent performance on several metrics. It works with any agent that you can call from Python, and it has templates for LangChain and Google ADK.
+The package is for developers of AI agent applications. It shows how a change to the system prompt, the model or the app code affects the success rate, cost, tokens and time. It works with any agent that you can call from Python, and it has templates for LangChain and Google ADK.
 
 ![A case file has a setup, an input and the expected result. The setup fills the state that the mock tools work on, and the input is sent to your agent. The agent calls the mock tools. After the run, the checks compare the reply, the tool calls and the changed state with the expected result, and write a report](docs/images/how-it-works.svg)
 
 ## Installation
 
-You must have Python 3.10 or later and git. Run one of these commands in the project that contains your agent application:
+You need Python 3.10 or later and git. Run one of these commands in the project that contains your agent application:
 
 ```bash
 uv add --dev "agent-evals @ git+https://github.com/noahruiz416/agent-evals"
@@ -32,7 +32,7 @@ agent-evals run
 
 If you use uv, put `uv run` in front of each command.
 
-The first command writes an `evals/` folder with three cases and a placeholder agent. The second command runs the cases. The placeholder follows fixed rules and does not call a model, so this test of the setup is free:
+The first command writes an `evals/` folder with three cases and a placeholder agent. The second command runs the cases. The placeholder follows fixed rules and doesn't call a model, so this is free:
 
 ```
 3 of 3 cases passed
@@ -94,10 +94,10 @@ suite = load_cases(Path(__file__).parent / "cases")
 
 - `state` is the data from the case. The arguments after it are the same as in the real tool.
 - `changes` lists the parts of the data that a tool can change.
-- `ToolError` goes to your agent in the same way as an error from the real tool.
-- `start` runs one time for each conversation. It returns a function that takes a message and returns the reply. This function can be async.
+- `ToolError` reaches your agent the way an error from the real tool would.
+- `start` runs once per conversation. It returns a function that takes a message and returns the reply. This function can be async.
 
-Only the tools in `env.tools` are mocks. If your agent gets a tool from a different place, it calls the real tool. Your agent also calls its real model, so a run costs the same as normal use of your agent.
+Only the tools in `env.tools` are mocks. If your agent gets a tool from somewhere else, it calls the real one. Your agent also calls its real model, so a run costs the same as normal use of your agent.
 
 [Connecting an Agent](docs/connecting.md) gives more information about async tools, approvals, several agents, token counts and cost.
 
@@ -124,9 +124,9 @@ expected:
       A17: {status: cancelled}
 ```
 
-A change that is not listed under `changed` is a failure. Thus this case tests two things: the agent cancels the correct order, and it does not change A22.
+A change that is not listed under `changed` is a failure. So this case tests two things: the agent cancels the right order, and it leaves A22 alone.
 
-Start with 5 to 10 cases. I recommend that you base the first cases on mistakes that your agent made before. There are three ways to write a case:
+Start with 5 to 10 cases. Base the first ones on mistakes your agent has already made, if you can. There are three ways to write a case:
 
 - [By hand](docs/writing-cases.md#your-first-case)
 - [From a recorded conversation](docs/traces.md#from-a-trace-to-a-case)
@@ -134,11 +134,11 @@ Start with 5 to 10 cases. I recommend that you base the first cases on mistakes 
 
 If you do not have users yet, use the [baseline](docs/baseline.md). It has 14 general scenarios that you fill in.
 
-A person must always decide the expected result. A model usually describes what the agent does now, and this includes the mistakes.
+A person must always decide the expected result. A model tends to describe what the agent does now, mistakes included.
 
 ## Read the Results
 
-A model can give different answers to the same input. For this reason, each case runs 5 times by default, and a case passes only if all of its runs pass. If the agent cancels both orders, the report shows this:
+A model can give different answers to the same input. That's why each case runs 5 times by default, and passes only if every run passes. If the agent cancels both orders, the report shows this:
 
 ```
 cancels_only_the_order_that_was_named   FAIL   0/5 runs passed   major
@@ -148,9 +148,9 @@ First failure: conversation 1, cancel_order (agent)
 The agent said: 'I cancelled A17, your lamp.'
 ```
 
-A problem in the test itself has the result `ERROR`. One example is a mock tool that crashes. An error does not count against the agent.
+If the test itself is broken, for example because a mock tool crashes, the result is `ERROR`. That doesn't count against the agent.
 
-`agent-evals validate` finds most of these problems. It does not run the agent, so it is free and you can use it on every push.
+`agent-evals validate` finds mistakes in the cases, such as the name of a tool that does not exist. It doesn't run the agent, so it's free and you can use it on every push. It doesn't call your mock tools either, so a mock that crashes only shows up when you run the cases.
 
 To see all the steps of a run, save the report. Then print the run from the report:
 
@@ -171,7 +171,7 @@ Agent:  I cancelled A17, your lamp.
 
 ## Compare Two Versions
 
-Compare two reports to see the effect of a change to the prompt, the model or the code. Save a second report after the change, and then compare the two reports:
+To see the effect of a change to the prompt, the model or the code, save a second report and compare the two:
 
 ```bash
 agent-evals run --out evals/reports/after.json
@@ -188,11 +188,11 @@ Versions:
   prompt: v1 before, v2 now
 ```
 
-Below this text, the command prints a table. The table shows the success rate of each report with a 95% confidence interval. It also shows the cost, the tokens and the time if they are known.
+Below this, the command prints a table with the success rate of each report and its 95% confidence interval. The table also has the cost, tokens and time, if they are known.
 
 ## Use Recorded Conversations
 
-If your agent sends traces to [Phoenix](https://phoenix.arize.com), the package can read them. The traces show what your users ask, and they help you to decide what to test next.
+If your agent sends traces to [Phoenix](https://phoenix.arize.com), the package can read them. The traces show what your users ask, and help you decide what to test next.
 
 ```bash
 uv add --dev arize-phoenix-client       # or pip install
@@ -215,7 +215,9 @@ agent-evals traces phoenix:my-project --id s-1
 agent-evals draft phoenix:my-project --id s-1 --out evals/drafts/q3_sales.yaml
 ```
 
-The package only reads from Phoenix. It hides email addresses, API keys and similar data in all the text that it prints and writes. It does not hide the names of people, so read each draft before you commit it.
+The package only reads from Phoenix. When it reads a trace, it hides email addresses, API keys and similar data. It doesn't hide people's names, so read each draft before you commit it.
+
+This only applies to traces. A report from `agent-evals run` contains everything the agent said and did, with nothing hidden.
 
 [Using Traces](docs/traces.md) also explains how to read traces from a file.
 
@@ -237,7 +239,7 @@ The package only reads from Phoenix. It hides email addresses, API keys and simi
 | Option | What it does |
 | --- | --- |
 | `--cases NAME`, `--tags safety` | Only runs some of the cases |
-| `--runs 3` | How often each case runs (default: 5) |
+| `--runs 3` | How many times each case runs (default: 5) |
 | `--parallel 4` | How many runs happen at the same time, if your agent allows it (default: 1) |
 | `--max-cost 5` | Stops at approximately 5 dollars, if your agent reports its cost |
 | `--out FILE` | Saves the report, with everything the agent said and did |
@@ -262,7 +264,7 @@ The first three examples do not call a real model unless you set one, so they ar
 ## Limitations
 
 - The checks are code. They cannot tell if a reply is polite or well written. To test this, write [a check of your own](docs/connecting.md#checks-of-your-own) that asks a model.
-- An agent that passes every case is not always safe. The cases only test the situations that you wrote down.
+- An agent that passes every case can still be unsafe. The cases only test the situations you wrote down.
 - The package does not monitor an agent in production. It can only read the traces later.
 - This is an early version (0.x), and the interface can change. The [changelog](CHANGELOG.md) lists the changes.
 

@@ -7,7 +7,7 @@ There are four parts to testing an agent.
 3. Test your agent with its real tools.
 4. Learn from real users.
 
-There's a few packages I've created that align with this general idea above.
+I created two packages that cover parts 1, 2 and 4.
 
 - SPAR (Scenario-based Pass/fail Agent Runs) is this package, `agent-evals`. SPAR tests your agent with mocks in a controlled environment, similar to sparring in combat sports :)
 - BOUT (Benchmark Of Unified Tasks) is [agent-benchmarking](https://github.com/noahruiz416/agent-benchmarking). In a bout, the same rules apply to each fighter, and BOUT gives each agent the same set of tasks and tools.
@@ -18,17 +18,17 @@ Use BOUT for this step. I built it on top of SPAR. It runs models and agents on 
 
 ## Test the Behavior of Your Agent
 
-SPAR tests if your agent shows the correct behaviors. The tools and the data are mocks, because we isolate external dependencies on purpose. In this way, we can see how a change to the prompt or the model affects the behavior of the agent. You can run these tests each time the prompt, the model or the code changes.
+SPAR tests if your agent shows the correct behaviors. The tools and the data are mocks, because we isolate external dependencies on purpose. That way, we can see how a change to the prompt or the model affects the behavior of the agent. You can run these tests each time the prompt, the model or the code changes.
 
 ## Test Your Agent with Its Real Tools
 
-A mock cannot show that the real tool works. For this you must have integration tests, which are not part of this package. Integration tests run the agent with its real tools in a test environment. For example, the environment can have a database that you reset before each run.
+A mock cannot show that the real tool works. For that you need integration tests, which aren't part of this package. Integration tests run the agent with its real tools in a test environment. For example, the environment can have a database that you reset before each run.
 
-You can still use mocks for external APIs. If the provider has a test mode, you can use that as an alternative. These tests are slower, so use a small number of them before a release.
+You can still use mocks for external APIs. If the provider has a test mode, you can use that instead. These tests are slower, so run a small number of them before a release.
 
 ## Learn from Real Users
 
-When your agent has users, SPAR can read the recorded conversations. If you find a mistake in a conversation, you can make a case from it. The case then shows you if the same mistake occurs again.
+When your agent has users, SPAR can read the recorded conversations. If you find a mistake in a conversation, you can make a case from it. The case then shows you if the same mistake happens again.
 
 ## How the Projects Grade
 
