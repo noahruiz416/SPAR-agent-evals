@@ -1,5 +1,9 @@
 # agent-evals
 
+[![Version 0.6.0](https://img.shields.io/badge/version-0.6.0-59636e)](CHANGELOG.md)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-0f766e)](pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-6d28d9)](LICENSE)
+
 agent-evals is a Python package for testing AI agents. It runs your agent against mock versions of its tools, and then automatically grades the trace of each run against the outcomes that you expect.
 
 It is for developers who want to know if a change to the prompt, the model or the code made their agent better or worse. It works with any agent that can be called from Python, and it has templates for LangChain and Google ADK.

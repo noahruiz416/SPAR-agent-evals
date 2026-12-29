@@ -30,14 +30,14 @@ class PhoenixSource(Source):
         messages = limit or ALL
         while True:
             roots = self._roots(messages, start_time=since)
-            found: dict[Any, None] = dict.fromkeys((r["attributes"].get("session.id"), r["context"]["trace_id"])
-                                  if r["attributes"].get("session.id") is None else (r["attributes"]["session.id"], None)
-                                  for r in roots)
+            sessions = [(r["attributes"].get("session.id"), r["context"]["trace_id"]) for r in roots]
+            # a trace without a session is a conversation of its own
+            found: list[tuple[Any, Any]] = list(dict.fromkeys((session, trace if session is None else None) for session, trace in sessions))
             if limit is None or len(found) >= limit or len(roots) < messages:
                 break
             messages *= 4       # several of them were from the same conversation
         ids: list[str] = []
-        for session, trace in list(found)[:limit]:
+        for session, trace in found[:limit]:
             ids += [trace] if session is None else self._session(session)
         yield from self._read(ids)
 

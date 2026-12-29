@@ -31,10 +31,10 @@ class RunResult:
 
     def first_problem(self) -> Optional[tuple[str, Result]]:
         """The failed check whose step came first. One without a step comes last."""
-        order = {s.id: i for i, s in enumerate(self.run.steps())}
-        bad = [(n, r) for n, r in self.checks.items() if r.status == self.status]
         if self.status not in ("fail", "error"):
             return None
+        order = {s.id: i for i, s in enumerate(self.run.steps())}
+        bad = [(n, r) for n, r in self.checks.items() if r.status == self.status]
         return min(bad, key=lambda pair: order.get(pair[1].step or "", len(order)))
 
 

@@ -6,6 +6,7 @@ from typing import Iterable, Optional
 
 from .cases import Case
 from .checks import Check, Result, checks_for
+from .environment import describe
 from .report import RunResult
 from .run_record import Run
 
@@ -41,6 +42,6 @@ def score_run(case: Optional[Case], run: Run, checks: dict[str, Check]) -> RunRe
             if not isinstance(result, Result):
                 raise TypeError("a check must return a Result")
         except Exception as error:
-            result = Result("error", f"check {name} broke: {type(error).__name__}: {error}")
+            result = Result("error", f"check {name} broke: {describe(error)}")
         results[name] = result
     return RunResult(run, results)

@@ -141,7 +141,7 @@ def asked_before_refund(case, run):
 checks = [asked_before_refund]      # in evals.py, next to agent and suite
 ```
 
-Since it compares the refund with the approved data, approval for $40 does not allow a refund of $400. The third argument of `Result` is the step that went wrong, which lets the report point to that call. To see the check fail, run `python -m examples.support_agent skips_approval` from a clone of the repository:
+Since it compares the refund with the approved data, approval for $40 does not allow a refund of $400. The third argument of `Result` is the ID of the step that went wrong, which lets the report point to that call. To see the check fail, run `python -m examples.support_agent skips_approval` from a clone of the repository:
 
 ```
 completes_the_task   FAIL   0/5 runs passed   major
