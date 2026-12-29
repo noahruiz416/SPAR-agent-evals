@@ -90,6 +90,11 @@ def describe_edit(old: Any, new: Any) -> str:
 
 
 def check_part(part: str, expected: Any, old: Any, new: Any) -> list[Problem]:
+    if isinstance(old, dict) and isinstance(expected, dict):
+        rules = {k: v for k, v in expected.items() if k in TEXT_RULES and k not in old}
+        if rules:
+            raise ValueError(f"changed: {part} has fields of its own, so put the text rule under one of them, such as "
+                             f"{next(iter(old), 'note')}: {show(rules)}")
     if isinstance(old, list) and isinstance(new, list):
         return check_lists(part, expected, old, new)
     if isinstance(old, dict) and isinstance(new, dict) and isinstance(expected, dict):
@@ -101,15 +106,18 @@ def check_part(part: str, expected: Any, old: Any, new: Any) -> list[Problem]:
 
 def check_lists(part: str, expected: Any, old: list, new: list) -> list[Problem]:
     """A plain list says what the new items are. An item that starts with the same field is replaced."""
-    if isinstance(expected, dict) and set(expected) <= {"added", "removed"}:
+    if isinstance(expected, dict) and set(expected) <= {"added", "removed"} and all(isinstance(v, list) for v in expected.values()):
         want_added, want_removed = expected.get("added", []), expected.get("removed", [])
+        for item in assign(want_removed, old, matches)[1]:
+            raise ValueError(f"changed: {part} removes {show(item)}, but the setup has no item with exactly these fields")
         replaced: list[Optional[dict]] = [None] * len(want_added)
     elif isinstance(expected, list):
         want_added = expected
         replaced = [replaces(part, item, old) for item in expected]
+        check_replaced(part, expected, replaced)
         want_removed = [r for r in replaced if r is not None]
     else:
-        raise ValueError(f"changed: {part} must be any, a list of items, or a mapping with added and removed")
+        raise ValueError(f"changed: {part} must be any, a list of items, or a mapping with a list under added or removed")
     change = diff(old, new)
     pairs = list(zip(want_added, replaced))
     extra, absent = assign(pairs, change["added"], lambda pair, item: item_matches(pair[0], item, pair[1]))
@@ -139,6 +147,19 @@ def replaces(part: str, item: Any, old: list) -> Optional[dict]:
         raise ValueError(f"changed: {part} has several items like {show(item)}, "
                          "so list what is added and removed instead")
     return options[0] if options else None
+
+
+def check_replaced(part: str, expected: list, replaced: list[Optional[dict]]) -> None:
+    """Two mistakes that no agent could pass. Without this, they would look like a failure of the agent."""
+    seen: list[dict] = []
+    for item, old in zip(expected, replaced):
+        if old is None:
+            continue
+        if old in seen:
+            raise ValueError(f"changed: {part} has two items that replace {show(old)}, so list what is added and removed instead")
+        if {**old, **item} == old and ANY not in item.values():
+            raise ValueError(f"changed: {part} lists {show(item)}, which is the same in the setup. List only what is new or different")
+        seen.append(old)
 
 
 def same_name(want: Any, item: Any) -> bool:
@@ -189,10 +210,18 @@ def missing_text(rules: dict[str, Any], text: str) -> list[str]:
 KEYBOARD = str.maketrans({"\u2018": "'", "\u2019": "'", "\u2010": "-", "\u2011": "-", "\u2013": "-", "\u200b": None})
 
 
+# *3pm* or __3pm__, but not the underscores in order_id
+EMPHASIS = re.compile(r"(?<![\w*])(\*|_{1,2})(?=\S)(.+?)(?<=\S)\1(?![\w*])")
+
+
 def says(text: str, phrase: str) -> bool:
     text, phrase = (unicodedata.normalize("NFC", t).translate(KEYBOARD) for t in (text, phrase))
     if "**" not in phrase:      # January **3** says January 3
         text = text.replace("**", "")
+    return any(finds(t, phrase) for t in dict.fromkeys((text, EMPHASIS.sub(r"\2", text))))
+
+
+def finds(text: str, phrase: str) -> bool:
     words = r"\s+".join(re.escape(w) for w in phrase.split())
     starts = r"(?<!\w)" if re.match(r"\w", words) else ""       # a phrase such as $40 may follow a letter, as in US$40
     ends = r"(?!\w)" if re.search(r"\w$", words) else ""

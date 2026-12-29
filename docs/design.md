@@ -12,15 +12,19 @@ These notes give the reasons for the design of the package. They are for people 
 - Async mock tools run to the end in one step. They cannot wait, because a tool that waits is usually a call to a real service.
 - A run with a cost limit stops at the first run with an unknown cost. It keeps the results that it has.
 - The package checks `--out` before the first run. Otherwise, you could pay for all the runs and then find out that the path is wrong.
+- `save` writes a new file and then swaps it with the old one. If the disk is full, the earlier report is still there. A pipe, such as `/dev/stdout`, gets the text directly.
+- If a check of a user or the package itself crashes, that run is an error. The other runs are already paid for, so the report keeps them.
+- An empty reply is a failure, because the user sees nothing. It is correct if the `Reply` has `data` or waits for approval, because the product can show those without text.
 
 ## Cases
 
 - In `changed`, an item replaces the starting item that has the same first field.
 - A change to a field that the case doesn't mention also counts, such as a new `cc` on a message. This rule is strict, so some cases must use `any`.
 - The same rule applies to `changed` under `turns`. If a case leaves it out, no data can change before that message is complete. Most cases about approval need this rule.
-- YAML usually reads `14:00` as 840 and `no` as false. The loader in `core/cases.py` keeps them as text.
+- YAML usually reads `14:00` as 840 and `no` as false. The loader in `core/cases.py` keeps them as text. `True` and `Null` are values, as in most YAML readers. Otherwise, `paid: False` would be a text, which counts as true in Python.
+- `changed` rejects a rule that no agent can pass, such as an item that stays the same. Without this, the mistake looks like a failure of the agent.
 - `validate` rejects a case that an agent passes when it does nothing. It is easy to write such a case by accident, for example with only a `never` rule.
-- The package removes small differences in typing before it compares phrases. Examples are bold text, curly apostrophes and special hyphens. Models use these often, and they don't change the meaning of a reply.
+- The package removes small differences in typing before it compares phrases. Examples are bold and italic text, curly apostrophes and special hyphens. Models use these often, and they don't change the meaning of a reply.
 - The package doesn't call a model to write cases, so it doesn't need an API key. It prints a prompt for a coding agent, which can also read the code and the requirements.
 - The baseline isn't part of `init`, because a first report full of empty templates makes it hard to see how the package works.
 - The baseline finds refusals and reported failures with phrases such as "could not". So an agent can fail just because of its wording. Use `says` to replace these phrases.
@@ -29,12 +33,14 @@ These notes give the reasons for the design of the package. They are for people 
 
 - The success rate is the share of runs that passed. The report counts runs with an error separately.
 - `pass^k` is the probability that all k runs of a case pass, as in [τ-bench](https://arxiv.org/abs/2406.12045). The estimate is the share of cases in which all runs passed.
-- The 95% confidence interval is a percentile bootstrap with 4,000 draws and a fixed seed. It resamples full cases, because runs of the same case aren't independent. If `group` is set, it resamples full groups.
-- If every group has the same success rate, the bootstrap has no width. In this case, the package uses an exact binomial (Clopper-Pearson) bound.
+- The 95% confidence interval is a percentile bootstrap with 4,000 draws and a fixed seed. It resamples full cases, because runs of the same case aren't independent. If `group` is set, it resamples full groups. Each draw takes all the passed runs and divides them by all the runs, so a large group counts for more, as in the success rate.
+- If nearly every group has the same success rate, the bootstrap has almost no width. So the interval is never narrower than the exact binomial (Clopper-Pearson) limit for that number of groups. With n groups and a success rate p, let s = 0.025^(1/n). The lower limit is at most s × p, and the upper limit is at least s × p + 1 - s.
 - To compare a report with the best report, the package bootstraps the difference in pairs over the same groups.
 - A report is significantly below the best if that interval is above zero and at least 6 groups differ. With fewer groups, a sign test can't reach 5% either.
 - There is no correction for multiple comparisons.
-- A percentile bootstrap is too narrow for a small number of cases. The exact bound uses the number of cases or groups, and not the number of runs. The two methods don't join smoothly, so 9 of 9 cases can have a slightly lower limit than 8 of 9.
+- The exact limit uses the number of cases or groups, and not the number of runs. An agent that passes all 135 runs of 9 groups gets 66%-100%, and one that fails a single run gets nearly the same.
+- We simulated 25 settings with 3 to 30 groups. The interval contained the true rate in 91% to 100% of the samples. A bootstrap alone went down to 71%, because it is too narrow for a small number of cases.
+- The interval of the difference is a bootstrap without this limit. The limit can't change the sign of the lower end, so it would not change which reports are significantly below the best.
 - `group` is an argument of `compare` in Python. It names a kind of tag: with `group="world"`, all cases with the tag `world:3` are one group. The command line and the baseline don't set it.
 
 ## Traces

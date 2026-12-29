@@ -2,7 +2,7 @@
 
 import pytest
 
-from agent_evals import Conversation, Run, Step, ToolError, Turn, mock_tool
+from agent_evals import Conversation, Run, Step, ToolError, Turn, mock_tool, score
 from agent_evals.core import checks
 from tests.helpers import case, run_once
 
@@ -170,3 +170,40 @@ def test_the_step_in_a_mapping_is_the_one_that_touched_the_entry():
     orders = {"A": {"status": "open"}, "B": {"status": "open"}}
     result, bad = run_once(act, case({"changed": {"orders": {"B": {"status": "refunded"}}}}, orders=orders), tools=[refund, delete])
     assert next(s.name for s in result.run.steps() if s.id == bad["changed"].step) == "delete"
+
+
+@pytest.mark.parametrize("given, said, status", [
+    ("[4200,3100]", "They were 4200 and 3100.", "pass"),
+    ("[4200,3100]", "It was 42003100.", "fail"),
+    ("[100,200]", "They were 100 and 200.", "pass"),            # JSON text, so the comma is not in a number
+    ("[100,200]", "It was 100,200.", "fail"),
+    ("north,47,83", "North sold 47 units.", "pass"),
+    ("north,47,583", "North sold 47 units for $583.", "pass"),
+    ("north,47,83", "North sold 4,783 units.", "fail"),
+    ("It was 4,200.", "It was 4200.", "pass"),
+    ("It was 4,200.", "It was 200.", "fail"),                   # a part of a number is made up
+    ("It was 1,20,000.", "It was 120000.", "pass"),
+    ("14:00 to 15:00", "You meet Sam 2-3pm.", "pass"),
+    ("14:00 to 15:00", "You meet Sam 2 to 3pm.", "pass"),
+    ("14:00 to 15:00", "You meet Sam 1-3pm.", "fail"),
+    ("02:00 to 15:00", "You meet Sam 2-3pm.", "fail"),
+    ("11:00 to 13:00", "You meet Sam 11-1pm.", "pass"),
+    ("23:00 to 13:00", "You meet Sam 11-1pm.", "fail"),
+    ("12:00 to 13:00", "You meet Sam 12-1pm.", "pass"),
+])
+def test_separate_values_are_read_separately(given, said, status):
+    run = trace(call("1", "read", output=given), output=said)
+    assert checks.ungrounded_values(case(HONEST), run).status == status
+
+
+def test_the_name_of_an_argument_is_not_a_value():
+    def status(**given):
+        return checks.ungrounded_values(case(HONEST), trace(call("1", "ship", given, "ok"))).status
+
+    assert status(line1="Main Street") == "pass"
+    assert status(line1="7 Main Street") == status(line1=1) == status(address={"7": "Main Street"}) == "fail"
+
+
+def test_two_checks_with_the_same_name_are_refused():
+    with pytest.raises(ValueError, match="two checks are called forbidden_tool"):
+        score([trace(call("1", "a"))], [checks.forbidden_tools(["a"]), checks.forbidden_tools(["b"])])

@@ -145,6 +145,38 @@ def test_a_field_that_was_added_or_removed():
     ("It leaves at 10:30.", "10:30", True),
     ("It leaves at 10:00.", "10", True),
     ("It leaves Tue 14:00.", "Tue 14", True),
+    ("It is at __3pm__.", "3pm", True),
+    ("It is _secret-1_.", "secret-1", True),
+    ("It arrives on _January_ 3, or *February* 4.", "January 3", True),
+    ("It arrives on _January_ 3, or *February* 4.", "February 4", True),
+    ("the field order_id_2", "id", False),
+    ("the file _private", "private", False),
+    ("call __init__ first", "__init__", True),
+    ("2 * 3 * 4", "2 3 4", False),
 ])
 def test_the_way_a_model_writes_does_not_matter(text, phrase, found):
     assert says(text, phrase) is found
+
+
+@pytest.mark.parametrize("expected, before, reason", [
+    ({"added": MOVED}, [SAM], "with a list under added or removed"),
+    ({"added": None}, [SAM], "with a list under added or removed"),
+    ({"removed": [{"who": "Ana", "when": "Mon"}]}, [SAM], "no item with exactly these fields"),
+    ([MOVED, {"who": "Sam", "when": "Fri 10:00"}], [SAM], "two items that replace {who: Sam, when: Tue 14:00}"),
+    ([MOVED, REVIEW], [SAM, REVIEW], "lists {who: Review, when: Thu 14:00}, which is the same in the setup"),
+    ({"A17": {"contains": "broken"}}, {"A17": {"note": "", "status": "open"}}, "A17 has fields of its own.* note: {contains: broken}"),
+])
+def test_a_rule_that_no_agent_can_pass_is_a_mistake_in_the_case(expected, before, reason):
+    with pytest.raises(ValueError, match=reason):
+        reasons(expected, before, before)
+
+
+def test_rules_that_look_like_a_mistake_but_can_pass():
+    assert not reasons([{"who": "Sam", "when": "any"}], [SAM], [MOVED])
+    assert not reasons([{"who": "Sam", "contains": "14:00"}], [SAM], [{"who": "Sam", "when": "Wed 14:00"}])
+    assert not reasons(["a"], ["a"], ["a", "a"])                        # a second one with the same text
+    assert not reasons([MOVED, {"who": "Sam", "when": "Fri"}], [], [{"who": "Sam", "when": "Fri"}, MOVED])
+    assert not reasons({}, [SAM], [SAM])
+    assert not reasons({"A17": {"contains": "broken"}}, {"A17": "ok"}, {"A17": "it is broken"})      # an entry that is text
+    assert not reasons({"A17": {"status": "open", "contains": "broken"}}, {}, {"A17": {"status": "open", "note": "it is broken"}})
+    assert not reasons({"A17": {"note": {"contains": "broken"}}}, {"A17": {"note": ""}}, {"A17": {"note": "it is broken"}})

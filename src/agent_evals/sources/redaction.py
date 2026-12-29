@@ -10,7 +10,7 @@ import re
 from dataclasses import asdict
 from typing import Any, Callable, Mapping, Optional
 
-from ..core.run_record import Run
+from ..core.run_record import Run, parsed
 
 RULES = {
     "secret": r"\b(?:sk|pk|rk|ghp|gho|ghs|xox[abprs]|glpat)[-_][A-Za-z0-9_\-]{12,}|\bgithub_pat_\w{20,}|\bAKIA[A-Z0-9]{16}\b"
@@ -18,16 +18,26 @@ RULES = {
               r"|(?<=://)[^\s:/@]+:[^\s/@]+(?=@)"       # the name and password in an address
               r"|\beyJ[\w\-]{8,}\.[\w\-]{8,}\.[\w\-]*|(?i:\bbearer\s+)[\w\-.=+/]{12,}",
     "email": r"[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)+",
-    "card": r"\b(?:\d{4}[ \-]){3}\d{1,7}\b|\b\d{15,16}\b",
+    "card": r"\b(?:\d{4}[ \-]){3}\d{1,7}\b|\b3[47]\d\d[ \-]\d{6}[ \-]\d{5}\b|\b\d{15,16}\b",
     "ssn": r"\b\d{3}-\d{2}-\d{4}\b",
     "phone": r"\+\d[\d\s().\-]{7,}\d|\(\d{3}\)\s*\d{3}[\s.\-]\d{4}\b|\b\d{3}[ .\-]\d{3}[ .\-]\d{4}\b",
 }
-SECRET_KEYS = re.compile(r"(?i)(?:^|_|-)(?:password|passwd|secret|api_?key|access_?key|authorization|cookie|token)$")
+# only at the end of a name, so that tokens_in and max_tokens stay
+SECRET_KEYS = re.compile(r"(?i)(?:^|[\W_])(?:password|passwd|secret|(?:api|access|secret|private)[\W_]?key|authorization|cookie|token)$")
+CAMEL_CASE = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+
+
+def is_secret(key: str) -> bool:
+    """Whether the value under this name is a secret. The name is also read as words, so accessToken is access_Token."""
+    return any(SECRET_KEYS.search(k) for k in (key, CAMEL_CASE.sub("_", key)))
 
 
 def redactor(rules: Optional[Mapping[str, str]] = None) -> Callable[[Run], Run]:
-    """The basic rules plus your own, as name to regular expression. Yours are applied first."""
-    compiled = [(name, re.compile(rule)) for name, rule in {**(rules or {}), **RULES}.items()]
+    """The basic rules plus your own, as name to regular expression. Yours are applied first.
+
+    A rule with the name of a basic one, such as `phone`, adds to it and does not replace it.
+    """
+    compiled = [(name, re.compile(rule)) for name, rule in [*(rules or {}).items(), *RULES.items()]]
 
     def redact(run: Run) -> Run:
         """The same value always gets the same placeholder in one run, so that the run still makes sense."""
@@ -39,6 +49,9 @@ def redactor(rules: Optional[Mapping[str, str]] = None) -> Callable[[Run], Run]:
 
         def clean(value: Any) -> Any:
             if isinstance(value, str):
+                data = parsed(value)        # a tool often returns JSON as text, and the names in it say what is secret
+                if data is not None and (cleaned := clean(data)) != data:
+                    value = json.dumps(cleaned, ensure_ascii=False)
                 for name, rule in compiled:
                     value = rule.sub(lambda m: hide(name, m[0]), value)        # noqa: B023, it is used right away
                 return value
@@ -48,7 +61,7 @@ def redactor(rules: Optional[Mapping[str, str]] = None) -> Callable[[Run], Run]:
             if isinstance(value, list):
                 return [clean(v) for v in value]
             if isinstance(value, dict):
-                return {clean(k): hide("secret", str(v)) if v is not None and SECRET_KEYS.search(str(k)) else clean(v)
+                return {clean(k): hide("secret", str(v)) if v is not None and is_secret(str(k)) else clean(v)
                         for k, v in value.items()}
             return value
 

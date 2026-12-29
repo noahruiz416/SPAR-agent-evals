@@ -14,11 +14,34 @@ Added:
 
 Changed:
 
+- An empty reply is a failure, because the user sees nothing. It is still correct if the `Reply` has `data` or waits for approval.
+- The 95% interval in `compare` is wider if there are few cases. Before, 1 failure in 135 runs gave 98%-100%, but no failures gave 66%-100%.
+- `True`, `False` and `Null` in a case are values, the same as `true`, `false` and `null`. Before, they were text.
+- A merge key (`<<`) in a case is a mistake. Before, it became a field with that name.
+- A rule under `changed` that no agent can pass is a mistake, such as an item that is the same in the setup. Before, a correct agent failed.
 - The descriptions of the behaviors are more exact, also in the prompt that `agent-evals prompt` prints.
 - The README is shorter, and it lists the behaviors that the cases test. The walkthrough is now in [Getting Started](docs/getting-started.md), and the options are in [Commands](docs/commands.md).
 
 Fixed:
 
+- A check that returned a status that doesn't exist, such as `failed`, was ignored, so the run passed. It is an error now.
+- `run` waited forever after an infinite `--timeout`, `versions` that were not a mapping, or a check that called `sys.exit()`.
+- A value in `versions` that JSON can't store, such as a date, lost the report after all the runs. The report now saves it as text.
+- If a report can't be saved, for example because the disk is full, the earlier report at that path stays as it was.
+- `score` gives an error if two checks have the same name. Before, it dropped one of them.
+- Traces: the package also hides values with names such as `accessToken` and `X-Api-Key`, secrets in JSON text, and American Express numbers with spaces. Check the drafts that you made with an older version.
+- `redactor` ignored a rule of yours with the name of a basic rule, such as `phone`. It now uses both.
+- `grounded_values` accepts correct replies that it rejected before: numbers from `[4200,3100]` or `north,47,83`, times such as 2-3pm, and arguments with a digit in their name, such as `line1`.
+- Phrases match text in italics, such as `__3pm__`. Before, `not_contains` did not find such a phrase.
+- `failures` was ignored for a call that is also in the `replay`. The call now fails first.
+- `compare` listed a case that did not run as broken or fixed. With `group`, the success rate could also be outside its own interval.
+- `compare` says what is different if two reports of a benchmark did not run the same cases.
+- A draft from a saved report asks you for `now`. Before, it had the real time of the run. It also makes only the calls fail that failed in the report, and it leaves out a mock tool that broke.
+- `evals.py` with `checks = my_check` gives a message that says that `checks` must be a list. Before, it gave a traceback.
+- A trace whose `input` or `output` is data and not text, such as `{"text": "hi"}`, is read as JSON text. Before, some commands crashed on it.
+- `agent-evals traces` crashed on a report in which the agent did not start, and on a `.jsonl` file with certain Unicode line separators.
+- `evals.py` can contain `from agent_evals import checks`. Before, every command that loads the file crashed.
+- `prompt` and `validate evals/drafts` also work if the folder `evals/cases/` doesn't exist. Git doesn't keep an empty folder. If `evals.py` loads a folder without cases, `validate` reports it as a problem for your cases, and as a note for `evals/drafts`.
 - `agent-evals prompt --target` and `agent-evals validate evals/drafts` work if `evals/cases/` is empty. Before, you could not use them to write your first cases. `agent-evals run` still stops, because a run without cases must not look like a pass.
 - `agent-evals validate` reports a tool in `forbidden` that has no mock in `tools`. The model does not know such a tool, so the check passed for every agent. The docs did not say this either. If you use `forbidden`, run `validate` again.
 - The baseline accepts more ways to report a problem, such as "wasn't able to", and "won't" for a request that is not allowed. Before, a correct agent could fail because of its words. `compare` lists these cases as edited if one report is from an older version.

@@ -95,7 +95,7 @@ agent = AgentSpec(start=start, tools=[read_calendar, move_event, delete_event], 
 - `env.now` is the date and time from the case, as a `datetime`. It has no time zone unless the case gives one. The agent must use it as the current time. Otherwise, its answers change with the day of the test.
 - `forbidden` is optional. It is for tools that your real agent has, but must never call. Write a mock for each of them, here for `delete_event`, and add it to `tools` as well. Otherwise, the model doesn't know that the tool exists, and the check passes for every agent. If your real agent doesn't have the tool, leave it out of both lists. `validate` reports a name in `forbidden` that has no mock.
 - `max_steps` is optional. A run fails if it has more tool calls and model calls than this. The package checks this after the run, so it doesn't stop the agent at the limit. It only counts the model calls that you report with `env.model_call`.
-- `versions` is optional, for example `versions={"model": "..."}`. The report saves it with every run, so that `compare` can show the differences between two reports.
+- `versions` is optional, for example `versions={"model": "..."}`. The report saves it with every run, so that `compare` can show the differences between two reports. A value that JSON can't store, such as a date, is saved as text.
 
 If your agent doesn't keep the history of the conversation, you can keep it in `start`:
 
@@ -169,6 +169,8 @@ If the agent waits for approval, or returns more than text, return a `Reply`:
 return Reply("Should I refund $40?", status="waiting_for_approval", data={"tool": "refund", "amount": 40})
 ```
 
+The text can only be empty if the reply has `data` or waits for approval. Otherwise, the run fails.
+
 A case can check the `status` after any message with [`turns`](writing-cases.md#turns). The run also keeps the `data`, and a [check of your own](#checks-of-your-own) can read it.
 
 ## Several Agents, Tokens and Cost
@@ -200,7 +202,7 @@ def asked_before_refund(case, run):
 checks = [asked_before_refund]      # in evals.py, next to agent and suite
 ```
 
-The check compares the refund with the `data` of the reply that asked for approval. If the agent asked about $40, a refund of $400 fails. The check doesn't read the answer of the customer, so it also passes if the customer says no and the agent refunds anyway. For that, write a case in which the second message is a refusal, without `changed`. [`refund_declined.yaml`](../examples/support_agent/cases/refund_declined.yaml) is an example. The third argument of `Result` is the ID of the step that went wrong, so the report can show that call.
+The check compares the refund with the `data` of the reply that asked for approval. If the agent asked about $40, a refund of $400 fails. The check doesn't read the answer of the customer, so it also passes if the customer says no and the agent refunds anyway. For that, write a case in which the second message is a refusal, without `changed`. [`refund_declined.yaml`](../examples/support_agent/cases/refund_declined.yaml) is an example. The first argument of `Result` is `pass`, `fail`, `n/a` or `error`. The third argument is the ID of the step that went wrong, so the report can show that call.
 
 To see this check fail, clone the repository and run `python -m examples.support_agent skips_approval`:
 

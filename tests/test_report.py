@@ -2,6 +2,11 @@
 
 import dataclasses
 import json
+import os
+import subprocess
+import sys
+import threading
+from pathlib import Path
 
 import pytest
 
@@ -103,3 +108,47 @@ def test_the_cost_is_shown_if_every_run_reported_it():
 def test_a_case_that_was_not_run_says_so():
     report = evaluate(spec(lambda *_: "4200"), [case(), dataclasses.replace(case(), name="other")], runs=1, max_cost=1)
     assert "other   NOT RUN   major" in str(report)
+
+
+def test_an_earlier_report_survives_if_the_disk_is_full(tmp_path):
+    resource = pytest.importorskip("resource")      # not on Windows
+    report, file = evaluate(spec(lambda *_: "4200"), [case()], runs=1), tmp_path / "a.json"
+    file.write_text("the old report")
+    limit = resource.getrlimit(resource.RLIMIT_FSIZE)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (100, limit[1]))      # a file cannot get larger than 100 bytes
+    try:
+        with pytest.raises(OSError):
+            report.save(file)
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, limit)
+    assert file.read_text() == "the old report" and list(tmp_path.iterdir()) == [file]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="links and modes work in another way")
+def test_saving_keeps_links_and_permissions(tmp_path):
+    report, file, link = evaluate(spec(lambda *_: "4200"), [case()], runs=1), tmp_path / "a.json", tmp_path / "link.json"
+    file.write_text("old")
+    file.chmod(0o640)
+    link.symlink_to(file)
+    report.save(link)
+    assert link.is_symlink() and Report.load(file) == report and file.stat().st_mode & 0o777 == 0o640
+    report.save("/dev/null")
+    assert not Path("/dev/null").is_file()
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs named pipes")
+def test_a_report_can_be_written_to_a_pipe(tmp_path):
+    report, fifo, read = evaluate(spec(lambda *_: "4200"), [case()], runs=1), tmp_path / "pipe", []
+    os.mkfifo(fifo)
+    reader = threading.Thread(target=lambda: read.append(fifo.read_text()), daemon=True)
+    reader.start()
+    report.save(fifo)
+    reader.join(5)
+    assert Report.from_json(read[0]) == report and list(tmp_path.iterdir()) == [fifo]
+
+
+@pytest.mark.skipif(not os.path.exists("/dev/stdout"), reason="needs /dev/stdout")
+def test_a_report_can_be_written_to_the_output_of_the_command():
+    done = subprocess.run([sys.executable, "-m", "agent_evals", "run", "examples.calendar_agent.evals", "--runs", "1", "--out", "/dev/stdout"],
+                          capture_output=True, text=True, cwd=Path(__file__).parents[1])
+    assert done.returncode == 0 and '"schema_version"' in done.stdout and "cases passed" in done.stdout, done.stderr

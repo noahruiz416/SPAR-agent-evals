@@ -306,3 +306,19 @@ def test_an_async_mock_cannot_wait_for_anything():
 
     report = evaluate(AgentSpec(start=lambda env: lambda message: act(env.tools, message, env), tools=[slow]), [case()], runs=1)
     assert report.kit_broke() and "an async mock tool cannot wait for anything" in str(report)
+
+
+def test_a_failure_comes_before_a_recorded_output():
+    env = world(failures=[{"tool": "read_sales", "error": "timeout", "times": 1}],
+                replay=[{"tool": "read_sales", "input": {"quarter": "Q3"}, "output": 7}])
+    with pytest.raises(ToolError, match="timeout"):
+        env.tools["read_sales"]("Q3")
+    assert env.tools["read_sales"]("Q3") == 7
+
+
+def test_a_change_that_cannot_happen_is_a_mistake_in_the_case():
+    with pytest.raises(CaseError, match="with a list under added or removed"):
+        world(expected={"changed": {"notes": {"added": "x"}}})
+    turns = [{"message": 1, "changed": {"sales": {"contains": "x"}}}]
+    with pytest.raises(CaseError, match="sales has fields of its own"):
+        world(expected={"turns": turns})

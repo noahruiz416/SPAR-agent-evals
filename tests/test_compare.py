@@ -4,7 +4,8 @@ import dataclasses
 
 import pytest
 
-from agent_evals import KitError, Report, Result, Suite, compare, evaluate
+from agent_evals import KitError, Report, Result, Run, Suite, compare, evaluate
+from agent_evals.core.report import CaseResult, RunResult
 from tests.helpers import case, spec
 
 
@@ -186,3 +187,64 @@ def test_a_failure_is_not_hidden_by_a_run_that_broke():
 
     good, bad = evaluate(spec(lambda *_: "4200"), [case()], runs=3), evaluate(spec(act), [case()], runs=3)
     assert "Broke:\n  sales" in compare([good, bad]).changes[0]
+
+
+def test_a_case_that_did_not_run_neither_broke_nor_got_fixed():
+    full, cut = report(4, cases=suite(4)), report(4, cost=1.0, runs=1, cases=suite(4), max_cost=3)
+    for pair in ((full, cut), (cut, full)):
+        found = compare(pair)
+        assert "Not run, so not compared:\n  c3" in found.changes[0] and not found.broke
+        assert "Broke:" not in found.changes[0] and "Fixed:" not in found.changes[0]
+
+
+def with_runs(*groups):
+    """A report with one case for each group, from the number of runs that passed and failed."""
+    cases = [CaseResult(dataclasses.replace(case(), name=f"c{i}", tags=[f"world:{i}"]),
+                        [RunResult(Run(f"c{i}-{n}", "test", [], f"c{i}", n), {"x": Result("pass" if n < passed else "fail")})
+                         for n in range(passed + failed)]) for i, (passed, failed) in enumerate(groups)]
+    return Report(cases, runs=1)
+
+
+def interval(*groups):
+    s = compare([with_runs(*groups)], group="world").summaries[0]
+    assert s.low <= s.success <= s.high
+    return s.low, s.high
+
+
+def test_one_failure_does_not_make_an_agent_look_more_certain():
+    low, high = interval(*[(15, 0)] * 9)
+    assert low == pytest.approx(0.664, abs=0.001) and high == 1
+    for failed in range(1, 16):
+        worse = interval(*[(15, 0)] * 8, (15 - failed, failed))
+        assert worse[1] - worse[0] >= (high - low) - 1e-9 and worse[0] < low
+
+
+def test_the_rate_is_inside_its_interval_if_the_groups_have_different_sizes():
+    low, high = interval(*[(5, 0)] * 9, (0, 405))       # 10% of the runs passed, but 90% of the groups
+    assert low < 0.1 < high
+    interval((1, 0), (0, 1), (30, 3), (2, 50), (4, 4))
+
+
+def test_the_difference_is_measured_in_runs_like_the_success_rate():
+    # the first report is better in 8 small groups, and worse in one that has most of the runs
+    first, second = with_runs(*[(5, 0)] * 8, (60, 40)), with_runs(*[(3, 2)] * 8, (70, 30))
+    assert notes(first, second, group="world") == ["highest success rate", "not distinguishable from the best"]
+    # equal gaps in at least 6 groups are still enough
+    assert notes(with_runs(*[(4, 1)] * 6), with_runs(*[(3, 2)] * 6), group="world")[1] == "significantly below the best"
+
+
+def test_the_interval_is_not_too_narrow_far_from_100_percent():
+    low, high = interval(*[(3, 2)] * 7, (2, 3))
+    assert high - low >= 1 - 0.025 ** (1 / 8) - 1e-9 and low < 0.4 and high > 0.7       # it was 52%-60%
+
+
+@pytest.mark.parametrize("other, runs, reason", [
+    ([suite(2).cases[1]], 1, "1 case only in the first report, such as c0; 1 case only in the second report, such as c1$"),
+    (suite(3).cases, 1, "2 cases only in the second report, such as c1$"),
+    (suite(1, severity="minor").cases, 1, "1 case with the same name but other contents, such as c0$"),
+    (suite(1).cases, 2, "the same: 1 against 2 runs per case$"),
+])
+def test_the_message_says_what_differs_between_two_benchmarks(other, runs, reason):
+    first = report(1, runs=1, cases=suite(1).fixed("v1"))
+    with pytest.raises(ValueError, match=reason):
+        compare([first, report(1, runs=runs, cases=Suite(other).fixed("v1"))])

@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Optional, Protocol, Union
 
 from .cases import REPLY_STATUSES, Case
-from .checks import Check
+from .checks import Check, Result
 from .environment import Environment, KitError, MockTool, ToolError, describe, plain
 from .report import CaseResult, Report, RunResult
 from .run_record import ReplyStatus, Run
@@ -57,6 +57,9 @@ class AgentSpec:
         names = [t.name for t in self.tools]
         if len(set(names)) < len(names):
             raise ValueError("two tools have the same name")
+        if not isinstance(self.versions, dict):
+            raise TypeError("versions must be a mapping, such as {'model': 'example-model'}")
+        self.versions = plain(self.versions, str)       # such as a date, which could not be saved with the report
 
 
 def evaluate(agent: AgentSpec, suite: Union[Suite, Iterable[Case]], runs: int = 5, timeout: float = 300,
@@ -73,9 +76,9 @@ def evaluate(agent: AgentSpec, suite: Union[Suite, Iterable[Case]], runs: int = 
     given = suite if isinstance(suite, Suite) else Suite(list(suite))
     if runs < 1 or parallel < 1:
         raise ValueError(f"{'runs' if runs < 1 else 'parallel'} must be at least 1")
-    if timeout <= 0:
-        raise ValueError("timeout must be above 0")
-    if max_cost is not None and max_cost <= 0:
+    if not 0 < timeout <= threading.TIMEOUT_MAX:
+        raise ValueError("timeout must be above 0, and it cannot be infinite")
+    if max_cost is not None and not max_cost > 0:       # written like this, it also refuses nan
         raise ValueError("max_cost must be above 0")
     if not given.cases:
         raise ValueError("there are no cases to run")       # otherwise it would look like a pass
@@ -91,8 +94,13 @@ def evaluate(agent: AgentSpec, suite: Union[Suite, Iterable[Case]], runs: int = 
     active, spent, stopped = 0, 0.0, None
 
     def work(case: Case, attempt: int) -> None:
-        record = run_case(agent, case, attempt, timeout)
-        done.put((case, score_run(case, record, all_checks[case.name])))
+        try:
+            result = score_run(case, run_case(agent, case, attempt, timeout), all_checks[case.name])
+        except BaseException as error:      # a bug in the kit. Without a result, evaluate would wait forever
+            broken = f"the kit broke: {describe(error)}"
+            result = RunResult(Run(f"{case.name}-{attempt}", "test", [], case.name, attempt, versions=dict(agent.versions),
+                                   kit_error=broken), {"kit": Result("error", broken)})
+        done.put((case, result))
 
     try:
         while active or (jobs and not stopped):

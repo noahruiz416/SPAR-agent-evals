@@ -108,3 +108,15 @@ def test_keys_are_text_in_python_as_well(tmp_path):
 def test_an_empty_text_would_be_in_every_reply(tmp_path):
     with pytest.raises(CaseError, match="contains has an empty text"):
         load(tmp_path, GOOD.replace("contains: hello", "contains: ['']"))
+
+
+def test_true_and_null_can_be_written_as_in_python(tmp_path):
+    text = GOOD.replace("09:00}", "09:00, a: True, b: FALSE, c: Null, d: 'True', e: No, f: Truely}")
+    assert load(tmp_path, text)[0].state == {"a": True, "b": False, "c": None, "d": "True", "e": "No", "f": "Truely"}
+
+
+def test_a_merge_key_does_not_become_a_field(tmp_path):
+    with pytest.raises(CaseError, match=r"line 1: << is not supported, so write the fields out"):
+        load(tmp_path, GOOD.strip().replace("name: a", "name: {<<: {b: 1}}"))
+    quoted = load(tmp_path, GOOD.replace("09:00}", "09:00, a: {'<<': 1}}"))
+    assert quoted[0].state == {"a": {"<<": 1}}
