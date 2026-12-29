@@ -4,7 +4,7 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-0f766e)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-6d28d9)](LICENSE)
 
-agent-evals is a Python package for testing AI agents. It runs your real agent on inputs that you know, and then automatically grades the trace of each run against the outcomes that you expect. The tools that your agent depends on can be replaced with mocks, so that every run starts from the same data and nothing real is changed.
+agent-evals is a Python package for testing AI agents. It runs your real agent on inputs that you know, and then automatically grades the trace of each run against the outcomes that you expect. The tools that your agent depends on can be replaced with mocks, so that every run starts from the same data and no real data is changed.
 
 It is for developers who want to know if a change to the prompt, the model or the code made their agent better or worse. It works with any agent that can be called from Python, and it has templates for LangChain and Google ADK.
 
@@ -12,14 +12,17 @@ It is for developers who want to know if a change to the prompt, the model or th
 
 ## How I Approach Evals
 
-This package is one part of a larger approach. Each part answers a different question:
+There are four parts to testing an agent, and this package covers two of them.
 
-1. Which model or agent should I use? [agent-benchmarking](https://github.com/noahruiz416/agent-benchmarking) runs them on the same general tasks and compares success, cost and tokens. It is built on this package.
-2. Does my agent do its own job? agent-evals tests one agent with mocks of its own tools and data, each time the prompt, the model or the code changes.
-3. Does my agent work with its real tools? This is integration testing, and it is not part of this package. A few cases run in a test environment before a release, against real copies of what you control, such as a database that is reset before each run. External APIs are still mocked, or use the test mode of the provider. This finds mistakes in the tools themselves, which a mock would hide.
-4. What goes wrong with real users? agent-evals also reads recorded conversations. A mistake in one of them can be turned into a case, so that you notice if it comes back.
+First, you have to choose a model or an agent. For this I built [agent-benchmarking](https://github.com/noahruiz416/agent-benchmarking) on top of this package. It runs them on the same general tasks and compares success, cost and tokens.
 
-Both projects grade the outcome instead of the exact steps, since there is usually more than one good way to finish a task. I believe that evals should use as many cheap and deterministic evaluators as possible, so the grading is done with code. Because of this, the same trace always gets the same grade, and grading is free and does not need an API key. A model as a judge should only be used for what code cannot check, such as the tone of a reply.
+After this, agent-evals tests if your agent does its own job. Its tools and data are mocked, so the tests can run each time the prompt, the model or the code changes.
+
+However, a mock cannot show that the real tool works. This needs integration tests, which are not part of this package. They run the agent with its real tools in a test environment, for example with a database that is reset before each run. External APIs can still be mocked, or you can use the test mode of the provider if there is one. Since these tests are slower, they are better suited to a few checks before a release.
+
+Finally, once your agent has users, agent-evals can read their recorded conversations. A mistake in one of them can be turned into a case, so that you notice if it comes back.
+
+Both projects grade the outcome instead of the exact steps, since there is usually more than one good way to finish a task. I believe that evals should use as many cheap and deterministic evaluators as possible, so the grading is done with code. Because of this, grading is free and the same trace always gets the same grade. A model should only be used as a judge for what code cannot check, such as the tone of a reply.
 
 ## Installation
 
@@ -135,7 +138,7 @@ expected:
 
 Any change that is not listed under `changed` is a failure, so this case also fails if the agent cancels A22.
 
-Around five to ten cases are enough to start with. I recommend that you base the first ones on mistakes that your agent has already made. There are three ways to write them:
+Around 5 to 10 cases are enough to start with. I recommend that you base the first ones on mistakes that your agent has already made. There are three ways to write them:
 
 - [By hand](docs/writing-cases.md#your-first-case)
 - [From a recorded conversation](docs/traces.md#from-a-trace-to-a-case)
