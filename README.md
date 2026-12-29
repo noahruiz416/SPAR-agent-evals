@@ -1,16 +1,18 @@
-# agent-evals
+# SPAR: agent-evals
 
 [![Version 0.6.0](https://img.shields.io/badge/version-0.6.0-59636e)](CHANGELOG.md)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-0f766e)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-6d28d9)](LICENSE)
 
-agent-evals is a Python package for testing AI agents. It runs your agent application on a set of predetermined inputs. Then it automatically grades the trace of each run against the outcomes that you expect. You can replace the tools of your agent with mocks, so that every run starts from the same data.
+SPAR (Scenario-based Pass/fail Agent Runs) is a Python package for testing AI agents. The name of the package and the command is `agent-evals`.
+
+SPAR runs your agent application on a set of predetermined inputs. Then it automatically grades the trace of each run against the outcomes that you expect. You can replace the tools of your agent with mocks, so that every run starts from the same data.
 
 The package is for developers who change the prompt, the model or the code of an agent. It shows if a change made the agent better or worse. It works with any agent that you can call from Python, and it has templates for LangChain and Google ADK.
 
 ![A case file has a setup, an input and the expected result. The setup fills the state that the mock tools work on, and the input is sent to your agent. The agent calls the mock tools. After the run, the checks compare the reply, the tool calls and the changed state with the expected result, and write a report](docs/images/how-it-works.svg)
 
-The package is one part of [how I approach evals](docs/approach.md). The other parts are choosing a model, integration tests and learning from real conversations.
+The package is one part of [how I approach evals](docs/approach.md). The other parts are choosing a model with [BOUT](https://github.com/noahruiz416/agent-benchmarking), integration tests and learning from real conversations.
 
 ## Installation
 
