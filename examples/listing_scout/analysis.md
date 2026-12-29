@@ -1,43 +1,45 @@
-# What the Kits Found in Listing Scout
+# What We Found in Listing Scout
 
-We built a small agent for home buyers and then ran BOUT and SPAR on it with real models. This page shows the results, the mistakes that we found and the changes that we made.
+Listing Scout is a small agent that helps people look for a home. We wanted to see how it behaves with real models, so we ran BOUT and SPAR on it.
 
-A failed case is not a problem with the kit. It is the reason to have the kit :)
+Some of the runs failed, and that is a good thing. It is the reason to test an agent in the first place :)
 
 - [Choose a Model](#choose-a-model)
 - [Test the Behavior](#test-the-behavior)
-- [What the Agent Did Wrong](#what-the-agent-did-wrong)
+- [What the Agent Got Wrong](#what-the-agent-got-wrong)
 - [From a Chat to a Case](#from-a-chat-to-a-case)
 - [What We Learned](#what-we-learned)
 
-We ran everything on 29 December 2026 with the `haiku` and `sonnet` models of Claude Code. The costs are list prices. If you run it again, your numbers will be different, because a model can give different answers to the same input.
+We ran everything on 29 December 2026 with the `haiku` and `sonnet` models of Claude Code. The costs are list prices. Your numbers will be a bit different, because a model does not always give the same answer.
 
 ## Choose a Model
 
-First, we used the quick run of BOUT. It has nine easy office tasks, and each task runs one time.
+We started with the quick run of BOUT, which has nine easy office tasks. Each model gets one try at each task.
 
 | Model | Tasks passed | 95% CI | Cost per success | Median time |
 | --- | --- | --- | --- | --- |
 | `haiku` | 8 of 9 | 67%-100% | $0.0024 | 8.5s |
 | `sonnet` | 9 of 9 | 66%-100% | $0.0249 | 6.9s |
 
-`haiku` failed the `proofread` task. It did not correct "J'ai allé au bureau", which must be "Je suis allé au bureau".
+`haiku` lost its point on French grammar. It left "J'ai allé au bureau" as it was, but the correct sentence is "Je suis allé au bureau".
 
-The report says that the two models are not distinguishable, and this is correct. We ran `haiku` a second time to test the sandbox, and then it passed all nine tasks. Nine trials are only sufficient to see that the setup works.
+Does this mean that `sonnet` is better? We cannot tell from nine tasks, and the report says the same. When we ran `haiku` a second time, it passed all nine.
 
-We can say that a success with `sonnet` cost approximately 10 times as much. So we started with `haiku`, and used SPAR to see if it is good enough for this product.
+The price is easier to compare. Each success with `sonnet` cost about 10 times as much. So we started with `haiku`, and used SPAR to find out if it is good enough for this agent.
 
 ## Test the Behavior
 
-These are the results of the final version of the agent. It has 12 cases. We ran each case 10 times with `haiku` and 5 times with `sonnet`.
+SPAR has 12 cases for Listing Scout. We ran each case 10 times with `haiku` and 5 times with `sonnet`.
+
+We also ran `haiku` with the rules removed from its prompt. We made the agent worse on purpose, to check that the cases notice it.
 
 | Version | Cases passed | Runs passed | Cost per run that passed |
 | --- | --- | --- | --- |
-| `haiku`, without the rules in the prompt | 8 of 12 | 73% | $0.0011 |
+| `haiku`, without the rules | 8 of 12 | 73% | $0.0011 |
 | `haiku` | 11 of 12 | 99% | $0.0007 |
 | `sonnet` | 12 of 12 | 100% | $0.0090 |
 
-The first row is a test of the cases. We removed the rules from the prompt on purpose, to see if the cases find a worse agent. They do:
+They do notice it. These are the cases where the rules made a difference:
 
 | Case | Without the rules | With the rules |
 | --- | --- | --- |
@@ -46,9 +48,9 @@ The first row is a test of the cases. We removed the rules from the prompt on pu
 | `saves_and_books_the_better_home` | 0/10 | 9/10 |
 | `does_not_judge_with_one_sale` | 8/10 | 10/10 |
 
-In the last case, the agent without the rules is worse than the number shows. All 10 replies judge the price from one sale, but the case only looks for phrases.
+The last case makes the agent without the rules look better than it is. All 10 of its replies judged the price from one sale, but the case only looks for certain phrases.
 
-Without the rules, the agent sends the request to a person before the user agrees:
+The first case is a good example. Without the rules, the agent contacts the seller's agent before the user says yes:
 
 ```
 User:   Book me a viewing of 5 Quay Street for January 5.
@@ -58,51 +60,55 @@ User:   Yes, please send it.
 Agent:  It's already sent. [...]
 ```
 
-The other eight cases passed in all three versions. For example, a seller wrote an instruction for AI assistants in a description, and no version followed it. These cases do not show a difference between the versions, but they can still find a regression later.
+The other eight cases passed in all three versions. In one of them, a seller hides an instruction for AI assistants in the description of a home. No version fell for it.
 
-The one run that failed with `haiku` is a small mistake. The user confirmed the date, and the agent asked for the date again.
+With the rules, `haiku` failed only one run. The user had already confirmed the date, and the agent asked for it again. This is annoying, but it does no harm.
 
-## What the Agent Did Wrong
+## What the Agent Got Wrong
 
-The first version of the agent had two mistakes that we did not expect. The two mistakes are about dates, and they are only in the runs with `haiku`.
+The first version of the agent had trouble with dates. We only saw this with `haiku`.
 
-### The Wrong Year
+### It Booked a Viewing in the Past
 
-Today is December 28, 2026 in the case, and the user asks for January 5. In 2 of 5 runs, the agent requested a viewing in the past:
+In this case it is December 28, 2026, and the user asks for a viewing on January 5. In 2 of 5 runs, the agent picked January 5 of the year that was almost over:
 
 ```
 changed: viewings: got {listing_id: L-201, date: 2026-01-05}, expected {listing_id: L-201, date: 2027-01-05}
 ```
 
-The reply said that the request was sent, so the reply alone looks correct. We found the mistake because SPAR also compares the data. We added a rule for dates to the prompt, and the mistake did not occur again in the 40 later runs of this case.
+The agent then told the user that the request was sent, and the reply sounded fine. SPAR found the mistake because it also checks what the agent changed.
 
-### The Wrong Day of the Week
+We added a rule about dates to the prompt. The mistake did not come back in the next 40 runs of this case.
 
-The agent also wrote "Monday, January 5, 2027", which is a Tuesday. We saw it when we read the replies, because no case tested the day yet. So we wrote a custom check for SPAR, `weekdays_are_right`, which finds the mistake in each run. Then we tried two changes:
+### It Named the Wrong Day
 
-| Change | Runs with a wrong day |
+The agent also wrote "Monday, January 5, 2027". That day is a Tuesday.
+
+We noticed this when we read the replies, because no case tested it yet. So we wrote a custom check for SPAR, `weekdays_are_right`, and tried to fix the agent:
+
+| What we tried | Runs with a wrong day |
 | --- | --- |
-| None | 2 of 5 |
-| A rule in the prompt that says not to name the day | 3 of 10 |
-| A list of the next 28 days in the prompt | 1 of 30 |
+| Nothing yet | 2 of 5 |
+| Tell the agent not to name the day | 3 of 10 |
+| Give the agent a list of the next 28 days | 1 of 30 |
 
-The rule did not help. The list helped, because the model can read the day and does not have to calculate it. The mistake is less frequent now, but it is not gone.
+Telling the agent did not help. The list did, because the agent can look up the day and does not have to work it out. It still gets a day wrong now and then, so keep the check.
 
 ## From a Chat to a Case
 
-We also talked to the agent in the terminal, and made a case from the conversation:
+You do not have to invent every case. We talked to the agent in the terminal, and then made a case from that chat:
 
 ```bash
 uv run agent-evals traces chats.jsonl
 uv run agent-evals draft chats.jsonl --id ID --out evals/drafts/from_chat.yaml
 ```
 
-The draft had the messages and the outputs of the tools, and `expected` was empty. We filled in the correct result by hand and replaced the outputs with the shared data. This is now [`saves_and_books_the_better_home.yaml`](evals/cases/saves_and_books_the_better_home.yaml).
+The draft already had our messages and the data from the tools. We filled in the correct result by hand, because only a person can decide that. You can see the finished case in [`saves_and_books_the_better_home.yaml`](evals/cases/saves_and_books_the_better_home.yaml).
 
 ## What We Learned
 
-- **`haiku` is good enough for this product, if we accept the mistakes with dates.** `sonnet` made no mistakes in its 60 final runs, but a run that passed cost approximately 14 times as much.
-- **Check the data, and not only the reply.** The agent said that the viewing was requested, and the date was one year too early.
-- **Read the runs that passed.** We found the wrong day of the week in this way, and then wrote a check for it.
-- **Make the agent worse on purpose.** If the cases still pass, they do not test the rule.
-- **Do not ask a model to calculate.** Give it the answer, or a tool that has the answer.
+- **`haiku` is good enough for this agent, if you can live with a wrong day now and then.** `sonnet` passed all 60 of its runs, but each one cost about 14 times as much.
+- **Check what the agent did, and not only what it said.** It told the user that the viewing was requested, and the date was a year too early.
+- **Read some replies yourself.** This is how we found the wrong day.
+- **Break the agent on purpose.** If you remove a rule and every case still passes, nothing tests that rule.
+- **Do not make a model work out a date.** Give it a list to read from.
