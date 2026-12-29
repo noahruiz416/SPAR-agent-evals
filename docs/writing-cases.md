@@ -71,7 +71,7 @@ agent-evals validate
 agent-evals run --tags memory
 ```
 
-The first command does not run the agent. It finds names that do not exist, and duplicates. It also finds cases that an agent passes when it does nothing.
+The first command does not run the agent. It finds duplicate cases and the names of tools that do not exist. It also finds cases that an agent passes when it does nothing.
 
 The complete case is in [`move_meeting.yaml`](../examples/calendar_agent/cases/move_meeting.yaml). The repository also has a sample agent that makes this mistake. To run it, clone the repository and use `python -m examples.calendar_agent forgets_preferences`. It does not call a model:
 
@@ -138,7 +138,7 @@ When the drafts are complete, check them:
 agent-evals validate evals/drafts
 ```
 
-This finds the same mistakes as before. It also lists each draft with an empty `expected`, because you must fill it in. Then read each draft and answer these questions:
+This command finds the mistakes that [Your First Case](#your-first-case) describes. It also lists each draft with an empty `expected`, because you must fill it in. Then read each draft and answer these questions:
 
 - Does the expected result come from the requirements, or is it a copy of what your agent does now?
 - With this setup, does an agent with the mistake fail the case?
@@ -162,7 +162,7 @@ If your requests contain private data, keep `evals/prompt.txt` out of Git. Git a
 
 ### Setup
 
-`now` is the current date and time for the agent. It is mandatory, so that the result does not change with the day of the test. This page describes `failures` and `replay` below. All other fields are data for the mock tools. If a tool can change a part that is not in the case, that part starts as an empty list.
+`now` is the current date and time for the agent. It is mandatory, so that the result does not change with the day of the test. `failures` and `replay` control what the tools return. All other fields are data for the mock tools. If a tool can change a part that is not in the case, that part starts as an empty list.
 
 `failures` makes tools fail, so that you can test how your agent handles an error. You do not have to change the mock:
 
@@ -247,11 +247,11 @@ changed:
 
 Also use this form to add a second item with the same name, such as a second message to the same person.
 
-Fields that the case does not mention must stay the same. A new item can have only the fields in the list, so use `any` for a value that is not important. `contains` and `contains_any` cover the field that contains the text.
+Fields that the case does not mention must stay the same. A new item can have only the fields in the list, so use `any` for a value that is not important. `contains` and `contains_any` look for text in all the fields that you did not name. In `{to: sam@example.com, contains: 3pm}`, the text can be in the subject or in the body. If the subject does not have the text, add `subject: any`.
 
 ### Turns
 
-The other rules apply to the end of the run. Use `turns` to test the result after a specified message. For example, an agent can be required to ask for approval before it does something:
+The other rules apply to the end of the run. Use `turns` to test the result after a specified message. For example, some agents must ask for approval before they do something:
 
 ```yaml
 input:

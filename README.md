@@ -6,9 +6,9 @@
 
 SPAR (Scenario-based Pass/fail Agent Runs) is a Python package for testing AI agent behavior.
 
-SPAR runs your agent application on a set of predetermined inputs (that a human or an AI agent create). Then it automatically grades the trace of each run against the outcomes that you expect.
+SPAR runs your agent application on inputs that a person or an AI agent wrote in advance. Then it grades the trace of each run against the outcomes that you expect.
 
-The package is for developers who develop AI agent applications and want to know how changes to system prompts, model choice or app code impact agent performance on several metrics. It works with any agent that you can call from Python, and it has templates for LangChain and Google ADK.
+The package is for developers of AI agent applications. It shows how a change to the system prompt, the model or the app code affects the success rate, cost, tokens and time. It works with any agent that you can call from Python, and it has templates for LangChain and Google ADK.
 
 ![A case file has a setup, an input and the expected result. The setup fills the state that the mock tools work on, and the input is sent to your agent. The agent calls the mock tools. After the run, the checks compare the reply, the tool calls and the changed state with the expected result, and write a report](docs/images/how-it-works.svg)
 
@@ -150,7 +150,7 @@ The agent said: 'I cancelled A17, your lamp.'
 
 A problem in the test itself has the result `ERROR`. One example is a mock tool that crashes. An error does not count against the agent.
 
-`agent-evals validate` finds most of these problems. It does not run the agent, so it is free and you can use it on every push.
+`agent-evals validate` finds mistakes in the cases, such as the name of a tool that does not exist. It does not run the agent, so it is free and you can use it on every push. But it also does not call your mock tools. If a mock tool crashes, you see it only when you run the cases.
 
 To see all the steps of a run, save the report. Then print the run from the report:
 
@@ -215,7 +215,9 @@ agent-evals traces phoenix:my-project --id s-1
 agent-evals draft phoenix:my-project --id s-1 --out evals/drafts/q3_sales.yaml
 ```
 
-The package only reads from Phoenix. It hides email addresses, API keys and similar data in all the text that it prints and writes. It does not hide the names of people, so read each draft before you commit it.
+The package only reads from Phoenix. When it reads a trace, it hides email addresses, API keys and similar data. It does not hide the names of people, so read each draft before you commit it.
+
+This applies only to traces. A report from `agent-evals run` contains everything that the agent said and did, and the package hides nothing in it.
 
 [Using Traces](docs/traces.md) also explains how to read traces from a file.
 
@@ -237,7 +239,7 @@ The package only reads from Phoenix. It hides email addresses, API keys and simi
 | Option | What it does |
 | --- | --- |
 | `--cases NAME`, `--tags safety` | Only runs some of the cases |
-| `--runs 3` | How often each case runs (default: 5) |
+| `--runs 3` | How many times each case runs (default: 5) |
 | `--parallel 4` | How many runs happen at the same time, if your agent allows it (default: 1) |
 | `--max-cost 5` | Stops at approximately 5 dollars, if your agent reports its cost |
 | `--out FILE` | Saves the report, with everything the agent said and did |

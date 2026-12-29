@@ -11,6 +11,7 @@ Added:
 Fixed:
 
 - `agent-evals prompt --target` and `agent-evals validate evals/drafts` work if `evals/cases/` is empty. Before, you could not use them to write your first cases. `agent-evals run` still stops, because a run without cases must not look like a pass.
+- The docs were wrong about four limits. `validate` does not find a mock tool that crashes, but it does find some mistakes in the baseline file. `max_steps` does not stop the agent. The package hides private data in traces, but not in the reports of `run`.
 
 ## 0.6.0
 

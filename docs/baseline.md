@@ -17,7 +17,7 @@ suite = baseline.load(FOLDER / "baseline.yaml") + load_cases(FOLDER / "cases")
 
 You do not have to fill in every scenario. The end of the report lists the missing scenarios, and they do not change the result.
 
-`agent-evals validate` only reads `evals/cases/`. If there is a mistake in the baseline file, you see it when you run the cases.
+`agent-evals validate` finds some mistakes in the baseline file, such as a field with the wrong name. But it does not compare the scenarios with your tools. If a scenario names a tool that does not exist, you see the error when you run the cases.
 
 There are two complete files in the examples: [`examples/calendar_agent/baseline.yaml`](../examples/calendar_agent/baseline.yaml) and [`examples/support_agent/baseline.yaml`](../examples/support_agent/baseline.yaml).
 
