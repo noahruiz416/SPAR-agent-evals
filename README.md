@@ -4,11 +4,11 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-0f766e)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-6d28d9)](LICENSE)
 
-SPAR (Scenario-based Pass/fail Agent Runs) is a Python package for testing AI agents. 
+SPAR (Scenario-based Pass/fail Agent Runs) is a Python package for testing AI agent behavior.
 
 SPAR runs your agent application on a set of predetermined inputs. Then it automatically grades the trace of each run against the outcomes that you expect.
 
-The package is for developers who change the prompt, the model or the harness code of an agent. It shows if a change made the agent better or worse from a behavioral view. It works with any agent that you can call from Python, and it has templates for LangChain and Google ADK.
+The package is for developers who develop AI agent applications and want to know how changes to system prompts, model choice or app code impact agent performance on several metrics. It works with any agent that you can call from Python, and it has templates for LangChain and Google ADK.
 
 ![A case file has a setup, an input and the expected result. The setup fills the state that the mock tools work on, and the input is sent to your agent. The agent calls the mock tools. After the run, the checks compare the reply, the tool calls and the changed state with the expected result, and write a report](docs/images/how-it-works.svg)
 
@@ -16,7 +16,7 @@ The package is one part of [how I approach evals](docs/approach.md). The other p
 
 ## Installation
 
-You must have Python 3.10 or later and git. The package is not on PyPI, so you install it from this repository. Run one of these commands in the project that contains your agent application:
+You must have Python 3.10 or later and git. Run one of these commands in the project that contains your agent application:
 
 ```bash
 uv add --dev "agent-evals @ git+https://github.com/noahruiz416/agent-evals"
@@ -24,8 +24,6 @@ uv add --dev "agent-evals @ git+https://github.com/noahruiz416/agent-evals"
 # or with pip
 pip install "agent-evals @ git+https://github.com/noahruiz416/agent-evals"
 ```
-
-You only have to clone the repository to run the [examples](#examples) or to change the package.
 
 ## Quick Start
 
