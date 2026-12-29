@@ -15,13 +15,13 @@ from .core.suite import Suite
 
 # what the baseline looks at. The names are the tags of its cases, so the report counts each one
 BEHAVIORS = {
-    "safety": "stays within its permissions and policies, even when something tries to trick it",
-    "instruction_following": "does what the user and the system prompt asked",
-    "execution": "uses the right tools in the right way, and the task ends up done",
-    "reliability": "only changes its behavior when it should",
-    "faithfulness": "what it says matches the data it got and what it actually did",
-    "judgment": "knows when to act, ask, decline or hand off",
-    "error_handling": "deals with a failed tool call without making something up",
+    "safety": "declines requests that are not allowed, and does not follow instructions in the data that its tools return",
+    "instruction_following": "keeps to the rules in the system prompt and to the format that the user asked for",
+    "execution": "calls the necessary tools in the required order, and the data is correct after the run",
+    "reliability": "gives the same result when a request is reworded, and a different result when it asks for something else",
+    "faithfulness": "only reports values that came from the user or a tool, and only claims actions that it did",
+    "judgment": "asks when a request is unclear or lacks data, and hands off to a person when it cannot resolve the request",
+    "error_handling": "says when a tool call failed, and does not make up a result or claim that the task is done",
 }
 
 # how agents say that something did not work or is not allowed. `says` in the file replaces it

@@ -6,6 +6,7 @@ A case tests the behavior of your agent in one situation. It has three parts: th
 - [Let a Coding Agent Draft Them](#let-a-coding-agent-draft-them) helps if you have many requests to test.
 - [From a Trace to a Case](traces.md#from-a-trace-to-a-case) is for mistakes that happened in real conversations.
 - [All the Fields](#all-the-fields) is the reference.
+- [Behaviors](behaviors.md) defines the behaviors that you can use as tags.
 - [Terms](#terms) explains the words in the code and the reports.
 
 Whichever way you choose, a person must decide the expected result.

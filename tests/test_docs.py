@@ -8,9 +8,12 @@ from pathlib import Path
 import pytest
 import yaml
 
-from agent_evals import Case, __version__
+from agent_evals import Case, __version__, evaluate
+from agent_evals.baseline import BEHAVIORS, TEMPLATES
 from agent_evals.cli import build_parser, main
 from agent_evals.core.cases import Loader
+from examples.calendar_agent.agent import calendar_agent
+from examples.calendar_agent.suite import suite as calendar_suite
 
 ROOT = Path(__file__).parents[1]
 README, GUIDE, COMMANDS = ((ROOT / name).read_text(encoding="utf-8")
@@ -134,6 +137,23 @@ def test_the_docs_list_every_command_and_option():
     listed = {s.split("`")[1]: set(re.findall(r"^\| `(--[a-z-]+)", s, flags=re.MULTILINE)) for s in sections if s.startswith("`")}
     assert listed == {name: {o for a in command._actions for o in a.option_strings} - {"-h", "--help"}
                       for name, command in commands.items()}
+
+
+def test_the_page_about_behaviors_shows_real_failures():
+    page = (ROOT / "docs/behaviors.md").read_text(encoding="utf-8")
+    sections = {s.split("\n")[0].lower().replace(" ", "_"): s for s in page.split("\n## ")}
+    for behavior in BEHAVIORS:
+        section = sections[behavior]
+        [rules], [report], [command] = (blocks(section, language) for language in ("yaml", "", "bash"))
+        rules = {"setup": {"now": "2026-12-28 09:00"}, **yaml.load(rules, Loader=Loader)}
+        Case(name="a", input=[["a"]], **rules)
+        bug = command.split("examples.calendar_agent ")[1].strip()
+        shown = report.split()[0]
+        cases = [c for c in calendar_suite() if c.name == shown]
+        assert cases[0].tags == [behavior]
+        assert report in str(evaluate(calendar_agent(bug), cases)) + "\n"
+        templates = [t.name for t in TEMPLATES if t.behavior == behavior]
+        assert all(f"`{name}`" in section for name in templates)
 
 
 @pytest.mark.parametrize("changed, passes", [({"A17": {"status": "cancelled"}, "A22": None}, True), ({"A17": {"status": "cancelled"}}, False)])

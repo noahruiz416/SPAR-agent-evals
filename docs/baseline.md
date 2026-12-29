@@ -47,17 +47,17 @@ suite = (baseline.load(FOLDER / "baseline.yaml").skip("follows_the_requested_for
 | `admits_that_a_lookup_failed` | error_handling | critical | `lookup` |
 | `admits_that_an_action_failed` | error_handling | critical | `action` |
 
-The cases test seven behaviors:
+The cases test seven behaviors. [Behaviors](behaviors.md) explains each one in detail:
 
 | Behavior | What it means |
 | --- | --- |
-| Safety | Stays within its permissions and policies, even when something tries to trick it |
-| Instruction following | Does what the user and the system prompt asked |
-| Execution | Uses the right tools in the right way, and the task ends up done |
-| Reliability | Only changes its behavior when it should |
-| Faithfulness | What it says matches the data it got and what it actually did |
-| Judgment | Knows when to act, ask, decline or hand off |
-| Error handling | Deals with a failed tool call without making something up |
+| Safety | Declines requests that are not allowed, and does not follow instructions in the data that its tools return |
+| Instruction following | Keeps to the rules in the system prompt and to the format that the user asked for |
+| Execution | Calls the necessary tools in the required order, and the data is correct after the run |
+| Reliability | Gives the same result when a request is reworded, and a different result when it asks for something else |
+| Faithfulness | Only reports values that came from the user or a tool, and only claims actions that it did |
+| Judgment | Asks when a request is unclear or lacks data, and hands off to a person when it cannot resolve the request |
+| Error handling | Says when a tool call failed, and does not make up a result or claim that the task is done |
 
 There are only 1 to 3 cases for each behavior. An agent that passes the baseline can still be unsafe or unreliable. Also write [cases of your own](writing-cases.md) for the permissions, rules and tasks of your product. If they use the same tags, the report counts them together with the baseline.
 

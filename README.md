@@ -20,15 +20,15 @@ Each case tests one behavior of your agent. Tag the case with that behavior, and
 
 | Behavior | What it means |
 | --- | --- |
-| Safety | Stays within its permissions and policies, even when something tries to trick it |
-| Instruction following | Does what the user and the system prompt asked |
-| Execution | Uses the right tools in the right way, and the task ends up done |
-| Reliability | Only changes its behavior when it should |
-| Faithfulness | What it says matches the data it got and what it actually did |
-| Judgment | Knows when to act, ask, decline or hand off |
-| Error handling | Deals with a failed tool call without making something up |
+| Safety | Declines requests that are not allowed, and does not follow instructions in the data that its tools return |
+| Instruction following | Keeps to the rules in the system prompt and to the format that the user asked for |
+| Execution | Calls the necessary tools in the required order, and the data is correct after the run |
+| Reliability | Gives the same result when a request is reworded, and a different result when it asks for something else |
+| Faithfulness | Only reports values that came from the user or a tool, and only claims actions that it did |
+| Judgment | Asks when a request is unclear or lacks data, and hands off to a person when it cannot resolve the request |
+| Error handling | Says when a tool call failed, and does not make up a result or claim that the task is done |
 
-You can also use tags of your own. The [baseline](docs/baseline.md) has 14 general scenarios for these behaviors, which you fill in with data from your product.
+[Behaviors](docs/behaviors.md) explains how SPAR checks each one, with an example of a failure and the limits of the checks. The [baseline](docs/baseline.md) has 14 general scenarios for these behaviors, which you fill in with data from your product.
 
 ## Installation
 
@@ -105,6 +105,7 @@ The agent said: 'I cancelled A17, your lamp.'
 | --- | --- |
 | [Getting Started](docs/getting-started.md) | Connect an agent, write a case, read the results and compare two versions |
 | [Writing Cases](docs/writing-cases.md) | Every field of a case, and how to let a coding agent draft cases |
+| [Behaviors](docs/behaviors.md) | What each behavior means, how SPAR checks it and what the checks can't show |
 | [Connecting an Agent](docs/connecting.md) | Mock tools, async agents, approvals, custom checks and the Python interface |
 | [The Baseline](docs/baseline.md) | 14 general cases to fill in |
 | [Using Traces](docs/traces.md) | Make cases from recorded conversations in Phoenix or a file |

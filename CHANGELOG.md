@@ -8,8 +8,11 @@ Added:
 
 - A [sample product](examples/listing_scout) that uses SPAR and BOUT on the same agent. Its [analysis](examples/listing_scout/analysis.md) shows the mistakes that we found with real models.
 
+- [Behaviors](docs/behaviors.md) defines the seven behaviors, how SPAR checks each one and what the checks can't show.
+
 Changed:
 
+- The descriptions of the behaviors are more exact, also in the prompt that `agent-evals prompt` prints.
 - The README is shorter, and it lists the behaviors that the cases test. The walkthrough is now in [Getting Started](docs/getting-started.md), and the options are in [Commands](docs/commands.md).
 
 Fixed:
