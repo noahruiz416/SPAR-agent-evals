@@ -4,7 +4,7 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-0f766e)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-6d28d9)](LICENSE)
 
-agent-evals is a Python package for testing AI agents. It runs your real agent on inputs that you know, and then automatically grades the trace of each run against the outcomes that you expect. The tools that your agent depends on can be replaced with mocks, so that every run starts from the same data and no real data is changed.
+agent-evals is a Python package for testing AI agents. It runs your agent application on a set of predetermined inputs and then automatically grades the trace of each run against the outcomes that you expect. The tools that your agent depends on can be replaced with mocks, so that every run starts from the same data.
 
 It is for developers who want to know if a change to the prompt, the model or the code made their agent better or worse. It works with any agent that can be called from Python, and it has templates for LangChain and Google ADK.
 
@@ -12,11 +12,11 @@ It is for developers who want to know if a change to the prompt, the model or th
 
 ## How I Approach Evals
 
-There are four parts to testing an agent, and this package covers two of them.
+There are four parts to testing an agent. 
 
 First, you have to choose a model or an agent. For this I built [agent-benchmarking](https://github.com/noahruiz416/agent-benchmarking) on top of this package. It runs them on the same general tasks and compares success, cost and tokens.
 
-After this, agent-evals tests if your agent does its own job. Its tools and data are mocked, so the tests can run each time the prompt, the model or the code changes.
+After this, agent-evals tests if your agent conducts the correct behaviors. Its tools and data are mocked, so the tests can run each time the prompt, the model or the code changes, in this way we isolate away external dependcies purposefully and test how changes to prompts/model type impact agent behavior.
 
 However, a mock cannot show that the real tool works. This needs integration tests, which are not part of this package. They run the agent with its real tools in a test environment, for example with a database that is reset before each run. External APIs can still be mocked, or you can use the test mode of the provider if there is one. Since these tests are slower, they are better suited to a few checks before a release.
 
