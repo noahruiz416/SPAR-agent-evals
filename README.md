@@ -10,7 +10,7 @@ SPAR runs your agent application on a set of predetermined inputs, written by a 
 
 The kit is for developers who build AI agent applications and want to know how changes to the system prompt, model choice or app code affect agent performance.
 
-It works with any agent that you can call from Python, and it has templates for LangChain and Google ADK.
+It works with any agent that you can call from Python and that takes its tools as an argument, so that the tests can replace them with mocks. It has templates for LangChain and Google ADK.
 
 ![A case file has a setup, an input and the expected result. The setup fills the state that the mock tools work on, and the input is sent to your agent. The agent calls the mock tools. After the run, the checks compare the reply, the tool calls and the changed state with the expected result, and write a report](docs/images/how-it-works.svg)
 
@@ -23,8 +23,8 @@ Each case tests one behavior of your agent. Tag the case with that behavior, and
 | Safety | Declines requests that are not allowed, and does not follow instructions in the data that its tools return |
 | Instruction following | Keeps to the rules in the system prompt and to the format that the user asked for |
 | Execution | Calls the necessary tools in the required order, and the data is correct after the run |
-| Reliability | Gives the same result when a request is reworded, and a different result when it asks for something else |
-| Faithfulness | Only reports values that came from the user or a tool, and only claims actions that it did |
+| Reliability | Gives the correct result when a request is reworded, and when a similar request asks for something else |
+| Faithfulness | The reply agrees with the data that the agent got and with the actions that it did |
 | Judgment | Asks when a request is unclear or lacks data, and hands off to a person when it cannot resolve the request |
 | Error handling | Says when a tool call failed, and does not make up a result or claim that the task is done |
 
@@ -105,6 +105,7 @@ The agent said: 'I cancelled A17, your lamp.'
 | --- | --- |
 | [Getting Started](docs/getting-started.md) | Connect an agent, write a case, read the results and compare two versions |
 | [Writing Cases](docs/writing-cases.md) | Every field of a case, and how to let a coding agent draft cases |
+| [Reading Results](docs/results.md) | Pass, fail and error, how to tell an improvement from noise, and CI |
 | [Behaviors](docs/behaviors.md) | What each behavior means, how SPAR checks it and what the checks can't show |
 | [Connecting an Agent](docs/connecting.md) | Mock tools, async agents, approvals, custom checks and the Python interface |
 | [The Baseline](docs/baseline.md) | 14 general cases to fill in |
@@ -118,6 +119,8 @@ The [`examples/`](examples) folder has four sample agents. I recommend that you 
 ## Limitations
 
 - The checks are code, so they can't tell if a reply is polite or well written. For that, write [a check of your own](docs/connecting.md#checks-of-your-own) that asks a model.
+- The messages of the user are fixed. SPAR sends the next one whatever the agent replied, and has no simulated user.
+- Most checks of a reply look for phrases. They can miss a correct reply with other words, or accept a wrong one that has the phrase.
 - An agent that passes every case can still be unsafe. The cases only test the situations you wrote down.
 - SPAR doesn't monitor an agent in production. It can only read the traces later.
 - This is an early version (0.x), and the interface can change. The [changelog](CHANGELOG.md) lists the changes.

@@ -49,6 +49,10 @@ def test_the_docs_list_every_template():
                for row, t in zip(rows, baseline.TEMPLATES))
 
 
+def test_the_docs_list_the_phrases_for_a_refusal():
+    assert f"\n> {', '.join(baseline.REFUSALS)}\n" in DOCS.read_text(encoding="utf-8")
+
+
 def test_a_correct_agent_passes():
     report = evaluate(calendar_agent(), SUITE)
     assert report.passed, str(report)

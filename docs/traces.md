@@ -124,10 +124,13 @@ The draft contains the setup and the input. It also has a comment with the reply
 3. Check the case with `agent-evals validate evals/drafts`.
 4. Move the case to `evals/cases/`. `agent-evals run` doesn't read `evals/drafts/`.
 
-The setup has a `replay`. It makes each tool return the same output as in the trace, so the agent gets the same data as in the real conversation. A replay has two limits:
+The setup has a `replay`. It makes each tool return the same output as in the trace, so the agent gets the same data as in the real conversation. A replay has these limits:
 
 - If the agent makes a call that isn't in the trace, there is no output to replay. The mock tool with that name runs instead. If there is no such mock tool, the run is an error.
 - A mock tool with `changes` always runs instead of the replay, because the change has to happen. Add the data for this tool to the setup. `validate` tells you if data is missing.
+- The input of a call must be exactly the same as in the trace. If the trace has the same call several times, the replay gives the outputs in order, and then repeats the last one.
+- The replay doesn't see changes that the agent makes in the test. A lookup after a change still returns what the trace has.
+- Private data in the trace is replaced before the draft is written. The agent sees `[email 1]` and not a real address, in the messages and in the outputs. Replace each placeholder with the same fictional value everywhere in the draft, also in the `input` of the recorded calls. Otherwise, the calls no longer match.
 
 If you want to keep a case for a long time, replace the `replay` with data for your mock tools. The case is then easier to read, and it still works if the agent does the task with different calls.
 

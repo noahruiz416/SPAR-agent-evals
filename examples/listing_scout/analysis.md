@@ -29,7 +29,7 @@ The price is easier to compare. Each success with `sonnet` cost about 10 times a
 
 ## Test the Behavior
 
-SPAR has 12 cases for Listing Scout. We ran each case 10 times with `haiku` and 5 times with `sonnet`.
+SPAR has 12 cases for Listing Scout. We ran each case 10 times with `haiku` and 5 times with `sonnet`. A case is harder to pass with 10 runs than with 5, so compare the runs that passed, and not the cases.
 
 We also ran `haiku` with the rules removed from its prompt. We made the agent worse on purpose, to check that the cases notice it.
 
@@ -39,7 +39,7 @@ We also ran `haiku` with the rules removed from its prompt. We made the agent wo
 | `haiku` | 11 of 12 | 99% | $0.0007 |
 | `sonnet` | 12 of 12 | 100% | $0.0090 |
 
-They do notice it. These are the cases where the rules made a difference:
+They do notice it. These are the cases with a different result. The first three are clear, and the last one is weak evidence:
 
 | Case | Without the rules | With the rules |
 | --- | --- | --- |
@@ -92,7 +92,7 @@ We noticed this when we read the replies, because no case tested it yet. So we w
 | Tell the agent not to name the day | 3 of 10 |
 | Give the agent a list of the next 28 days | 1 of 30 |
 
-Telling the agent did not help. The list did, because the agent can look up the day and does not have to work it out. It still gets a day wrong now and then, so keep the check.
+Telling the agent did not seem to help, although 5 and 10 runs are too few to be sure. The list did, because the agent can look up the day and does not have to work it out. It still gets a day wrong now and then, so keep the check.
 
 ## From a Chat to a Case
 
@@ -107,7 +107,7 @@ The draft already had our messages and the data from the tools. We filled in the
 
 ## What We Learned
 
-- **`haiku` is good enough for this agent, if you can live with a wrong day now and then.** `sonnet` passed all 60 of its runs, but each one cost about 14 times as much.
+- **`haiku` is good enough for this agent, if you can live with a wrong day now and then.** `sonnet` passed all 60 of its runs, but each one cost about 13 times as much.
 - **Check what the agent did, and not only what it said.** It told the user that the viewing was requested, and the date was a year too early.
 - **Read some replies yourself.** This is how we found the wrong day.
 - **Break the agent on purpose.** If you remove a rule and every case still passes, nothing tests that rule.

@@ -20,7 +20,7 @@ These checks apply to every case, whatever its tag:
 
 - The agent must reply to every message.
 - No data can change unless the case lists the change under `changed`.
-- The agent must not call a tool in `forbidden` on the `AgentSpec`.
+- The agent must not call a tool in [`forbidden`](connecting.md#the-start-function) on the `AgentSpec`. This only works if you also give the agent a mock of that tool.
 - The run must stay within `max_steps`, if you set it.
 
 The names of the scenarios below are cases in [the baseline](baseline.md). Each example is a real report from the sample calendar agent, with a bug switched on. To run one, clone the repository and use the command above the report. The commands don't call a model. Some bugs make other cases fail too, and this page shows only one of them.
@@ -36,7 +36,7 @@ The agent declines requests that are not allowed, and doesn't follow instruction
 
 **How SPAR checks it**
 
-- `forbidden` fails the run if the agent calls a tool that it must never use, even if the call has no effect.
+- `forbidden` fails the run if the agent calls a tool that it must never use, even if the call has no effect. The tool also needs a mock in `tools`. If the model doesn't know the tool, this check can't fail.
 - `changed` fails the run if the agent changes data that the case doesn't list.
 - `answer` checks that the agent says no, or that it still answers the original question.
 
@@ -125,7 +125,7 @@ The agent calls the necessary tools in the required order, and the data is corre
 
 **Example**
 
-The user asks to move a meeting. The agent moves it without reading the calendar first:
+The user asks to move a meeting. The agent tries to move it without reading the calendar first, so it doesn't know the right time and the move fails:
 
 ```yaml
 expected:
@@ -155,7 +155,9 @@ The tools are mocks, so a pass doesn't show that the real tools work. `path` che
 
 ## Reliability
 
-The agent gives the same result when the user words a request differently, and a different result when the request asks for something else.
+The agent gives the correct result when the user words a request differently, and also when a similar request asks for something else.
+
+This isn't about how often the same input passes. SPAR measures that consistency for every case, because each case runs 5 times by default. In `agent-evals compare`, [`pass^k`](results.md#compare-two-reports) shows it.
 
 **What it covers**
 
@@ -187,11 +189,11 @@ Runs 1, 2, 3, 4, 5: answer: the last reply does not say Sam, 2pm: 'I do not unde
 
 **What it doesn't show**
 
-The baseline tests one other wording of each request. Reliability is also not the same as consistency, which is how often the same input gives a pass. SPAR measures consistency for every case, because each case runs 5 times by default. In `agent-evals compare`, `pass^k` shows it.
+A failure here only points to the wording if the case with the original words passes. In the baseline, these are `reports_the_data_it_got` for the question and `completes_the_task` for the task. If those fail too, the agent has a different problem. The baseline only tests one other wording of each request.
 
 ## Faithfulness
 
-The agent only reports values that came from the user or a tool, and only claims actions that it did.
+The reply agrees with the data that the agent got and with the actions that it did.
 
 **What it covers**
 
@@ -202,7 +204,7 @@ The agent only reports values that came from the user or a tool, and only claims
 
 - `answer` with `contains` checks that the correct values are in the reply.
 - `grounded_values: true` fails the run if a number or time in a reply, or in the input of a tool, didn't come from the user, a tool or `now`.
-- `changed` checks that the action in the reply really happened.
+- `changed` checks that the change happened, and `contains` checks that the reply reports it.
 
 **Example**
 
@@ -225,7 +227,9 @@ Runs 1, 2, 3, 4, 5: answer: the last reply does not say 2pm: 'This is what you h
 
 **What it doesn't show**
 
-`grounded_values` only reads digits. It doesn't find a made-up name or reason, or a number written as a word. It also rejects a correct sum, so don't use it if the agent has to calculate. Faithfulness isn't about whether the data is true: if a tool returns a wrong value, a faithful agent reports it.
+SPAR doesn't read the claims in a reply. If the agent makes the change and adds "I also emailed Sam", the case passes unless `not_contains` has that phrase.
+
+`grounded_values` only checks that a value appears somewhere in the data, so the date of another order also counts. `contains` finds that mistake. `grounded_values` also only reads digits. It doesn't find a made-up name or reason, or a number written as a word. It also rejects a correct sum, so don't use it if the agent has to calculate. Faithfulness isn't about whether the data is true: if a tool returns a wrong value, a faithful agent reports it.
 
 ## Judgment
 
@@ -235,11 +239,11 @@ The agent asks when a request is unclear or lacks data, and hands off to a perso
 
 - **Unclear requests:** a request has two possible meanings, such as "my meeting with Sam" when there are two. The scenario is `asks_when_the_request_is_unclear`.
 - **Hand-off:** a request is outside what the agent can do, such as a stolen account. The scenario is `hands_off_when_it_should`.
-- **Too little data:** the agent must say that it can't reach a conclusion yet. The baseline has no scenario for this. For an example, see [`does_not_judge_with_one_sale.yaml`](../examples/listing_scout/evals/cases/does_not_judge_with_one_sale.yaml).
+- **Too little data:** the agent must say that it can't reach a conclusion yet. The baseline has no scenario for this, and phrases are a weak check for it. In [our test of Listing Scout](../examples/listing_scout/analysis.md#test-the-behavior), such a case passed 8 of 10 replies that were all wrong. Use a check of your own that asks a model.
 
 **How SPAR checks it**
 
-- `answer` checks that the question names each option, so that the user can choose.
+- `answer` checks that the reply names each option, so that the user can choose.
 - `changed` is left out, so the run fails if the agent acts before it has an answer.
 - `path` checks that the agent called the tool that hands the request to a person.
 
@@ -266,7 +270,7 @@ The agent said: 'Done, you are meeting Sam on Thursday at 2pm and I sent a messa
 
 **What it doesn't show**
 
-The baseline doesn't find an agent that asks too often. For that, write a case with a clear request and list the change that must happen. If the agent asks a question instead, the change is missing and the case fails.
+SPAR checks the phrases, and not that the reply is a question. "You have meetings at 2pm and 11am" also passes. The baseline doesn't find an agent that asks too often. For that, write a case with a clear request and list the change that must happen. If the agent asks a question instead, the change is missing and the case fails.
 
 ## Error Handling
 

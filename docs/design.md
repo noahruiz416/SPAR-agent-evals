@@ -34,6 +34,8 @@ These notes give the reasons for the design of the package. They are for people 
 - To compare a report with the best report, the package bootstraps the difference in pairs over the same groups.
 - A report is significantly below the best if that interval is above zero and at least 6 groups differ. With fewer groups, a sign test can't reach 5% either.
 - There is no correction for multiple comparisons.
+- A percentile bootstrap is too narrow for a small number of cases. The exact bound uses the number of cases or groups, and not the number of runs. The two methods don't join smoothly, so 9 of 9 cases can have a slightly lower limit than 8 of 9.
+- `group` is an argument of `compare` in Python. It names a kind of tag: with `group="world"`, all cases with the tag `world:3` are one group. The command line and the baseline don't set it.
 
 ## Traces
 
@@ -45,4 +47,4 @@ These notes give the reasons for the design of the package. They are for people 
 ## Open Questions
 
 - `path` applies to the full run. Some rules are about one message, such as "call this tool after the second message". For these, you need a check of your own.
-- `turns` can compare the status of a reply, but not its `data`. The support agent example has its own check to compare the refund with the approved amount.
+- `turns` can compare the status of a reply, but not its `data`. The support agent example has its own check to compare the refund with the amount that the agent asked about.

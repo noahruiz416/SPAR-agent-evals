@@ -61,8 +61,9 @@ suite = load_cases(Path(__file__).parent / "cases")
 
 - `state` is the data from the case. The arguments after it are the same as in the real tool.
 - `changes` lists the parts of the data that a tool can change.
-- `ToolError` reaches your agent the way an error from the real tool would.
+- `ToolError` is what your agent gets if a tool fails. If your agent expects a different exception, [translate it](connecting.md#errors-from-tools).
 - `start` runs once per conversation. It returns a function that takes a message and returns the reply. This function can be async.
+- If the model provider is down, raise `KitError`. Without it, [the run counts as a failure of your agent](connecting.md#errors-from-the-model-provider).
 
 Only the tools in `env.tools` are mocks. If your agent gets a tool from somewhere else, it calls the real one. Your agent also calls its real model, so a run costs the same as normal use of your agent.
 
@@ -115,7 +116,7 @@ First failure: conversation 1, cancel_order (agent)
 The agent said: 'I cancelled A17, your lamp.'
 ```
 
-If the test itself is broken, for example because a mock tool crashes, the result is `ERROR`. That doesn't count against the agent.
+If the test itself is broken, for example because a mock tool crashes, the result is `ERROR`. That doesn't count against the agent. [Reading Results](results.md#pass-fail-and-error) lists what counts as a failure and what as an error.
 
 `agent-evals validate` finds mistakes in the cases, such as the name of a tool that does not exist. It doesn't run the agent, so it's free and you can use it on every push. It doesn't call your mock tools either, so a mock that crashes only shows up when you run the cases.
 
@@ -134,11 +135,16 @@ User:   Please cancel the lamp I ordered.
         cancel_order(order=A17) -> cancelled   (changed orders)
         cancel_order(order=A22) -> cancelled   (changed orders)
 Agent:  I cancelled A17, your lamp.
+
+Checks:
+  replied: pass
+  changed: fail, orders: A22: status changed from open to cancelled, which the case does not list
+  answer: pass
 ```
 
 ## Compare Two Versions
 
-To see the effect of a change to the prompt, the model or the code, save a second report and compare the two:
+To see the effect of a change to the prompt, the model or the code, save a second report and compare the two. First change `versions` in `evals.py`, here to `v2`, because the package doesn't know what you changed. A hash of the prompt does this for you, as in the [`evals.py` of the bookshop](../examples/bookshop/evals/evals.py):
 
 ```bash
 agent-evals run --out evals/reports/after.json
@@ -156,6 +162,8 @@ Versions:
 ```
 
 Below this, the command prints a table with the success rate of each report and its 95% confidence interval. The table also has the cost, tokens and time, if they are known.
+
+A change from 0/5 to 5/5 is clear, but 4/5 to 5/5 is also listed as fixed and is often noise. Read [Is It a Real Improvement?](results.md#is-it-a-real-improvement) before you decide something based on a comparison.
 
 ## Examples
 
