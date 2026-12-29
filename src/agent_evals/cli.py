@@ -20,12 +20,12 @@ from typing import Any, Callable, Optional, Sequence
 from . import __version__
 from .baseline import BEHAVIORS
 from .core.cases import Case, CaseError, read_cases
+from .core.checks import Check, Result, forbidden_tools, replied, step_limit, ungrounded_values
 from .core.compare import compare
 from .core.environment import Environment, describe
 from .core.report import Report, RunResult, line, transcript
-from .core.runner import AgentSpec, evaluate, run_case
-from .core.checks import Check, Result, forbidden_tools, replied, step_limit, ungrounded_values
 from .core.run_record import Run
+from .core.runner import AgentSpec, evaluate, run_case
 from .core.scoring import name_checks, score, score_run
 from .core.suite import Suite
 from .sources import draft, open_source
@@ -146,7 +146,6 @@ def init_command(args: argparse.Namespace) -> int:
     evals = args.folder / "evals.py"
     if args.framework:
         shutil.copyfile(HERE / "starter" / "frameworks" / f"{args.framework}_evals.py", evals)
-    if args.framework:
         print(f"wrote {args.folder}. It needs {PLACES[args.framework]}. Then set MODEL in {evals.as_posix()}.")
     else:
         print(f"wrote {args.folder}. It works as it is, with a placeholder agent in {evals.as_posix()}.")

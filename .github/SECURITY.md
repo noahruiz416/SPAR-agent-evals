@@ -1,4 +1,4 @@
-# Reporting a security issue in agent-evals
+# Reporting a Security Issue in agent-evals
 
 Keep vulnerability details out of issues, pull requests and build logs. If GitHub shows **Report a vulnerability** under **Security**, use it. Otherwise, contact the maintainer privately. If you have no private channel, open an issue asking only for a private contact method. Wait for one before sharing details.
 

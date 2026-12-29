@@ -43,12 +43,12 @@ def draft(run: Run) -> str:
         notes += "#   5. Add `now` to the setup, because the trace does not say when it happened.\n"
     if run.before is not None:
         setup.update(run.before)
-        failed = [{"tool": s.name, "error": s.error, "times": 1} for s in run.tool_calls() if s.error]
+        failed = [{"tool": s.name, "error": s.error, "times": 1} for s in calls if s.error]
         if failed:
             setup["failures"] = failed
     else:
         recorded = [{"tool": s.name, "input": s.input or {}, **({"error": s.error} if s.error else {"output": s.output})}
-                 for s in run.tool_calls()]
+                 for s in calls]
         if recorded:
             setup["replay"] = recorded
             notes += REPLAY
