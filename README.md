@@ -6,7 +6,7 @@
 
 SPAR (Scenario-based Pass/fail Agent Runs) is a Python package for testing AI agent behavior.
 
-SPAR runs your agent application on a set of predetermined inputs. Then it automatically grades the trace of each run against the outcomes that you expect.
+SPAR runs your agent application on a set of predetermined inputs (that a human or an AI agent create). Then it automatically grades the trace of each run against the outcomes that you expect.
 
 The package is for developers who develop AI agent applications and want to know how changes to system prompts, model choice or app code impact agent performance on several metrics. It works with any agent that you can call from Python, and it has templates for LangChain and Google ADK.
 
