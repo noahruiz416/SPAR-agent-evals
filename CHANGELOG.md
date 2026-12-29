@@ -2,6 +2,12 @@
 
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor version can change the interface.
 
+## Unreleased
+
+Fixed:
+
+- `agent-evals prompt --target` and `agent-evals validate evals/drafts` work if `evals/cases/` is empty. Before, you could not use them to write your first cases. `agent-evals run` still stops, because a run without cases must not look like a pass.
+
 ## 0.6.0
 
 Added:

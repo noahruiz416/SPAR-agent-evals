@@ -6,6 +6,8 @@ import copy
 import difflib
 import json
 import re
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field, fields
 from datetime import datetime
 from pathlib import Path
@@ -22,6 +24,7 @@ SETTINGS = ("now", "failures", "replay")       # everything else in the setup is
 FAILURE_KEYS = {"tool", "input", "error", "times"}
 TURN_KEYS = {"message", "answer", "status", "changed"}
 REPLY_STATUSES = ("done", "waiting_for_approval")
+_drafting: ContextVar[bool] = ContextVar("drafting", default=False)
 
 
 class CaseError(ValueError):
@@ -132,6 +135,16 @@ def validate_answer(answer: Any, allowed: set[str]) -> None:
     need(isinstance(answer.get("grounded_values", True), bool), "grounded_values must be true or false")
 
 
+@contextmanager
+def drafting() -> Iterator[None]:
+    """The first drafts are written before there are cases, so an empty folder is not a mistake here."""
+    token = _drafting.set(True)
+    try:
+        yield
+    finally:
+        _drafting.reset(token)
+
+
 def load_cases(path: Union[str, Path]) -> list[Case]:
     """Read one YAML file, or every one in a folder. A file holds one case or a list of them.
 
@@ -142,7 +155,7 @@ def load_cases(path: Union[str, Path]) -> list[Case]:
         if isinstance(case, CaseError):
             raise case
         cases.append(case)
-    need(cases, f"there are no cases in {path}")
+    need(cases or (_drafting.get() and Path(path).is_dir()), f"there are no cases in {path}")
     return cases
 
 

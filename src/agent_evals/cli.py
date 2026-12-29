@@ -19,7 +19,7 @@ from typing import Any, Callable, Optional, Sequence
 
 from . import __version__
 from .baseline import BEHAVIORS
-from .core.cases import Case, CaseError, read_cases
+from .core.cases import Case, CaseError, drafting, read_cases
 from .core.checks import Check, Result, forbidden_tools, replied, step_limit, ungrounded_values
 from .core.compare import compare
 from .core.environment import Environment, describe
@@ -218,7 +218,8 @@ def validate_command(args: argparse.Namespace) -> int:
     target, reason = args.target or nearest_evals(args.path), None
     try:
         if target:
-            agent, _, checks = load_target(target)
+            with drafting():
+                agent, _, checks = load_target(target)
         else:
             reason = f"there is no evals.py above {args.path}. Name it with --target"
     except CaseError as error:      # in one of the cases that evals.py loads, which can be one of these
@@ -291,7 +292,8 @@ def prompt_command(args: argparse.Namespace) -> int:
 
 def about(target: str) -> str:
     """What a coding agent would otherwise have to look up: the tools, the cases that exist and the gaps."""
-    agent, suite, _ = load_target(target)
+    with drafting():
+        agent, suite, _ = load_target(target)
     lines = ["## This Agent", "", f"It is connected in `{target}`. These are the mock tools, and the data that each one may "
              "change:", ""]
     for tool in agent.tools:
