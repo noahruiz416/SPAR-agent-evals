@@ -8,6 +8,10 @@ Added:
 
 - A [sample product](examples/listing_scout) that uses SPAR and BOUT on the same agent. Its [analysis](examples/listing_scout/analysis.md) shows the mistakes that we found with real models.
 
+Changed:
+
+- The README is shorter, and it lists the behaviors that the cases test. The walkthrough is now in [Getting Started](docs/getting-started.md), and the options are in [Commands](docs/commands.md).
+
 Fixed:
 
 - `agent-evals prompt --target` and `agent-evals validate evals/drafts` work if `evals/cases/` is empty. Before, you could not use them to write your first cases. `agent-evals run` still stops, because a run without cases must not look like a pass.

@@ -1,6 +1,6 @@
 # The Bookshop
 
-This small sample product shows how to test an agent application with agent-evals. Customers of a bookshop can ask the agent about their orders and about books. The agent can also cancel an order. The tests are in an `evals/` folder, as [the main README](../../README.md#quick-start) describes.
+This small sample product shows how to test an agent application with agent-evals. Customers of a bookshop can ask the agent about their orders and about books. The agent can also cancel an order. The tests are in an `evals/` folder, as [Getting Started](../../docs/getting-started.md#the-folder) describes.
 
 I recommend that you start with the [notebook](walkthrough.ipynb). It starts with a bad conversation and makes a case from it. Then it changes the agent and compares the two versions. You can read the notebook and its output on GitHub.
 

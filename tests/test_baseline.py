@@ -113,6 +113,8 @@ def test_mistakes_in_the_file_are_named(change, reason):
 def test_the_behaviors_are_described_the_same_way_everywhere():
     prompt = (DOCS.parent.parent / "src" / "agent_evals" / "prompt.md").read_text(encoding="utf-8")
     guide = (DOCS.parent / "baseline.md").read_text(encoding="utf-8")
+    readme = (DOCS.parent.parent / "README.md").read_text(encoding="utf-8")
     for name, meaning in baseline.BEHAVIORS.items():
         assert f"`{name}`: {meaning}\n" in prompt
-        assert f"| {name.replace('_', ' ').capitalize()} | {meaning[0].upper()}{meaning[1:]} |" in guide
+        row = f"| {name.replace('_', ' ').capitalize()} | {meaning[0].upper()}{meaning[1:]} |"
+        assert row in guide and row in readme
