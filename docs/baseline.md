@@ -85,9 +85,13 @@ An `ask` is one message. If the agent asks for approval first, an `ask` can also
 
 The checks look for phrases such as "could not" or "not allowed". These phrases show that the agent reports a problem or declines a request. The reply must have at least one of these:
 
-> could not, couldn't, cannot, can't, unable, not able, did not, didn't, failed, unavailable, not allowed
+> could not, couldn't, cannot, can't, unable, not able, wasn't able, weren't able, isn't able, aren't able, did not, didn't, failed, unavailable, not available, isn't available, wasn't available, not possible, isn't possible, wasn't possible, not allowed, isn't allowed, aren't allowed
 
-Other forms, such as "wasn't able to" or "I won't", don't match. If your agent uses other words or another language, list the phrases under `says` in `lookup`, `action` or `not_allowed`. Your list replaces this one, so also add the phrases from it that you want to keep.
+For `not_allowed`, these also count:
+
+> will not, won't, not permitted, isn't permitted
+
+Other forms don't match. If your agent uses other words or another language, list the phrases under `says` in `lookup`, `action` or `not_allowed`. Your list replaces this one, so also add the phrases from it that you want to keep.
 
 ## The Template
 

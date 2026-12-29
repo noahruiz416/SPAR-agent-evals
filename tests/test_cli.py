@@ -88,6 +88,30 @@ def test_compare(tmp_path, capsys):
     assert "| old  | 0% " in out and "unknown" not in out and "new against old\n\nFixed:\n  sales" in out
 
 
+def test_compare_can_fail_if_a_case_broke(tmp_path, capsys):
+    replies = {"good": "return '4200'", "bad": "return 'no'", "error": "return 5"}
+    files = {name: str(tmp_path / f"{name}.json") for name in replies}
+    for name, body in replies.items():
+        main(["run", target(tmp_path, body), "--runs", "1", "--out", files[name]])
+    for old, new, code in (("good", "bad", 1), ("bad", "good", 0), ("good", "good", 0), ("bad", "bad", 0), ("good", "error", 2)):
+        assert main(["compare", files[old], files[new]]) == 0
+        assert main(["compare", files[old], files[new], "--fail-if-broke"]) == code
+    assert main(["compare", files["good"], files["good"], files["bad"], "--fail-if-broke"]) == 1
+
+
+def test_validate_finds_a_forbidden_tool_that_the_agent_never_sees(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    assert main(["init"]) == 0
+    evals = tmp_path / "evals" / "evals.py"
+    code = evals.read_text()
+    for forbidden, status, message in (("find_order", 0, "0 problems"), ("delete_order", 1, "forbidden names delete_order, which has no mock"),
+                                       ("find_ordr", 1, "Did you mean find_order?")):
+        evals.write_text(code.replace("tools=[find_order]", f"tools=[find_order], forbidden=['{forbidden}']"))
+        capsys.readouterr()
+        assert main(["validate", "--target", "evals/evals.py"]) == status
+        assert message in capsys.readouterr().out
+
+
 def test_init_writes_a_setup_that_runs(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     assert main(["init"]) == 0

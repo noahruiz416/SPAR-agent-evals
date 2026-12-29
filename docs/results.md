@@ -112,6 +112,7 @@ Cases that are variations of each other, such as the ones from the [baseline](ba
 
 - `validate` loads `evals.py`, so install the packages of your product. It doesn't call `start`, so it needs no API key unless your code asks for one when it loads. If `evals.py` doesn't load, `validate` prints a message and only checks the form of the cases. To make this an error, add `--target evals/evals.py`.
 - Git ignores `evals/reports/`, so a CI job doesn't have the old report. Store the report of `main` as a private artifact, or run both versions in the job.
-- `compare` returns 0 even if a case broke. To block a merge, use the exit code of `run`, or call `compare` from Python and decide there.
+- To block a merge if a case broke, use `agent-evals compare OLD NEW --fail-if-broke`. It returns 1 if a case under `Broke` exists, and 2 if a report is incomplete or has a broken test. Without this option, `compare` returns 0.
+- `--fail-if-broke` allows cases that already failed before. It doesn't notice a case that somebody edited or deleted, so check those lists in the review. One failed run is enough for `Broke`, so it can also [block a change because of noise](#is-it-a-real-improvement).
 - To only block on the most important cases, give them a tag and use `--tags`. `run` treats every severity in the same way.
 - A saved report contains the full conversations. Don't store it as a public build artifact.

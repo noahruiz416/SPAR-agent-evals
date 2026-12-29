@@ -74,7 +74,7 @@ agent-evals validate
 agent-evals run --tags memory
 ```
 
-The first command doesn't run the agent. It finds duplicate cases, tool names that don't exist, and cases that an agent would pass by doing nothing.
+The first command doesn't run the agent. It finds duplicate cases, tool names that don't exist, and cases that an agent would pass by doing nothing. It also finds a tool in `forbidden` that has no mock.
 
 The complete case is in [`move_meeting.yaml`](../examples/calendar_agent/cases/move_meeting.yaml). The repository also has a sample agent that makes this mistake. To run it, clone the repository and use `python -m examples.calendar_agent forgets_preferences`. It doesn't call a model:
 

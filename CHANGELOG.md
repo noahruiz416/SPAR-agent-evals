@@ -8,6 +8,7 @@ Added:
 
 - A [sample product](examples/listing_scout) that uses SPAR and BOUT on the same agent. Its [analysis](examples/listing_scout/analysis.md) shows the mistakes that we found with real models.
 
+- `agent-evals compare --fail-if-broke` returns 1 if a case broke, so you can use it to block a merge. Without the option, `compare` still returns 0.
 - [Reading Results](docs/results.md) explains what counts as a failure or an error, how to tell an improvement from noise, and how to use SPAR in CI.
 - [Behaviors](docs/behaviors.md) defines the seven behaviors, how SPAR checks each one and what the checks can't show.
 
@@ -19,7 +20,8 @@ Changed:
 Fixed:
 
 - `agent-evals prompt --target` and `agent-evals validate evals/drafts` work if `evals/cases/` is empty. Before, you could not use them to write your first cases. `agent-evals run` still stops, because a run without cases must not look like a pass.
-- The docs did not say that a tool in `forbidden` also needs a mock in `tools`. Without it, the model does not know the tool, so the check passes for every agent. If you use `forbidden`, check your `evals.py`.
+- `agent-evals validate` reports a tool in `forbidden` that has no mock in `tools`. The model does not know such a tool, so the check passed for every agent. The docs did not say this either. If you use `forbidden`, run `validate` again.
+- The baseline accepts more ways to report a problem, such as "wasn't able to", and "won't" for a request that is not allowed. Before, a correct agent could fail because of its words. `compare` lists these cases as edited if one report is from an older version.
 - The docs were wrong about four limits. `validate` does not find a mock tool that crashes, but it does find some mistakes in the baseline file. `max_steps` does not stop the agent. The package hides private data in traces, but not in the reports of `run`.
 
 ## 0.6.0

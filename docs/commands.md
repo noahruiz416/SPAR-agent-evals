@@ -63,6 +63,7 @@ A target is the file or module that defines your agent and its cases. `run` uses
 | Option | What it does |
 | --- | --- |
 | `--minimum 0.8` | The success rate that a report needs to be compared with the best one in the Notes (default: 0) |
+| `--fail-if-broke` | Returns 1 if a case passed in the first report and fails in another one, and 2 if a report is incomplete or has a broken test |
 
 ## `traces`
 
@@ -95,4 +96,4 @@ A target is the file or module that defines your agent and its cases. `run` uses
 - 1: a case failed.
 - 2: `run` stopped early, or a test is broken. This also applies if another case failed.
 
-`validate` returns 1 if it finds a problem or no cases. `compare` returns 0 even if a case broke. Every command returns 2 if it can't do its work, for example because a file does not exist.
+`validate` returns 1 if it finds a problem or no cases. `compare` returns 0 even if a case broke, unless you use `--fail-if-broke`. Every command returns 2 if it can't do its work, for example because a file does not exist.
