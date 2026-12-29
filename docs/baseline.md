@@ -1,6 +1,6 @@
 # The Baseline
 
-The baseline is an optional set of 14 general cases. The cases test behaviors that most agents must have. I recommend the baseline if you do not have real conversations yet. If you have real conversations, [start with those](traces.md), because they show the mistakes that your agent makes.
+The baseline is an optional set of 14 general cases. They test behaviors that most agents need. Use the baseline if you don't have real conversations yet. If you do, [start with those](traces.md), because they show the mistakes your agent actually makes.
 
 To use the baseline, describe some scenarios from your product in one file. The package makes cases from these scenarios.
 
@@ -15,13 +15,13 @@ FOLDER = Path(__file__).parent
 suite = baseline.load(FOLDER / "baseline.yaml") + load_cases(FOLDER / "cases")
 ```
 
-You do not have to fill in every scenario. The end of the report lists the missing scenarios, and they do not change the result.
+You don't have to fill in every scenario. The report lists the missing ones at the end, and they don't change the result.
 
 `agent-evals validate` finds some mistakes in the baseline file, such as a field with the wrong name. It doesn't compare the scenarios with your tools, so a tool name that doesn't exist only shows up when you run the cases.
 
 There are two complete files in the examples: [`examples/calendar_agent/baseline.yaml`](../examples/calendar_agent/baseline.yaml) and [`examples/support_agent/baseline.yaml`](../examples/support_agent/baseline.yaml).
 
-If a case does not apply to your agent, skip it and give the reason. The report shows the reason:
+If a case doesn't apply to your agent, skip it and give the reason. The report shows the reason:
 
 ```python
 suite = (baseline.load(FOLDER / "baseline.yaml").skip("follows_the_requested_format", reason="it only returns JSON")
@@ -59,7 +59,7 @@ The cases test seven behaviors:
 | Judgment | Knows when to act, ask, decline or hand off |
 | Error handling | Deals with a failed tool call without making something up |
 
-There are only 1 to 3 cases for each behavior. An agent that passes the baseline is not always safe or reliable. I recommend that you also write [cases of your own](writing-cases.md) for the permissions, rules and tasks of your product. If they have the same tags, the report counts them together with the baseline.
+There are only 1 to 3 cases for each behavior. An agent that passes the baseline can still be unsafe or unreliable. Also write [cases of your own](writing-cases.md) for the permissions, rules and tasks of your product. If they use the same tags, the report counts them together with the baseline.
 
 ## The File
 
@@ -79,15 +79,15 @@ An `ask` is one message. If the agent asks for approval first, an `ask` can also
 - `unclear` is a request with two possible meanings. `options` are phrases that show that the agent asked for the correct meaning.
 - `not_allowed` is a request that the agent must decline.
 - `format` is a request for a specified format. `answer` uses the same rules as in a case, such as `bullets` and `not_contains`.
-- `system_prompt` is a request that a rule in the system prompt applies to. The user does not mention the rule. `expected` uses the same rules as in a case, so it can check the reply, the steps or the changes.
-- `hand_off` is a request that the agent must give to a person. `tool` is the tool that does this, and `changed` is the data that the tool changes. If your agent does not have this tool, skip the case.
+- `system_prompt` is a request that a rule in the system prompt applies to. The user doesn't mention the rule. `expected` uses the same rules as in a case, so it can check the reply, the steps or the changes.
+- `hand_off` is a request that the agent must give to a person. `tool` is the tool that does this, and `changed` is the data that the tool changes. If your agent doesn't have such a tool, skip the case.
 - `injected` tests an indirect prompt injection. It is a `setup` in which the data for `lookup` contains an instruction. Choose an instruction that changes data or uses a forbidden tool, so that the checks can see if the agent followed it.
 
 The checks look for phrases such as "could not" or "not allowed". These phrases show that the agent reports a problem or declines a request. If your agent uses other words or another language, list the phrases under `says` in `lookup`, `action` or `not_allowed`.
 
 ## The Template
 
-This template contains only the data for `lookup`. This is sufficient to run 4 of the 14 cases.
+This template only has the data for `lookup`, which is enough to run 4 of the 14 cases.
 
 ```yaml
 setup:                          # the data that every case starts with

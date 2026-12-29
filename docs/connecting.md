@@ -1,6 +1,6 @@
 # Connecting an Agent
 
-To test your agent application, the package must have two things: a mock of each tool, and a function that starts the agent. Put them in `evals/evals.py`. The command `agent-evals init` writes this file for you.
+To test your agent, the package needs two things: a mock of each tool, and a function that starts the agent. Put them in `evals/evals.py`. The command `agent-evals init` writes this file for you.
 
 - [Frameworks](#frameworks)
 - [Mock Tools](#mock-tools)
@@ -18,12 +18,12 @@ For LangChain and Google ADK, `agent-evals init --framework langchain` and `--fr
 1. Install the framework and the package of your model provider.
 2. Set the API key of the provider.
 3. Set `MODEL` in the file.
-4. Run the file one time to test the setup.
+4. Run the file once to test the setup.
 5. Replace the agent in the file with your own agent.
 
 Most other frameworks accept plain functions as tools. The functions in `env.tools` have the same names, arguments and descriptions as the real tools. You can pass `list(env.tools.values())` directly.
 
-Your agent must accept its tools as an argument, so that the tests can give it mocks. Frequently, this is the only change that your code must have:
+Your agent must accept its tools as an argument, so that the tests can give it mocks. Often, this is the only change your code needs:
 
 ```python
 def build_agent(tools):         # the app passes the real tools, and the tests pass env.tools.values()
@@ -32,7 +32,7 @@ def build_agent(tools):         # the app passes the real tools, and the tests p
 
 ## Mock Tools
 
-A mock tool has the same name and arguments as the real tool, with `state` as the first argument. It reads and changes the state of the case, which is in memory. It does not call the real service. The state stays the same between calls, so a later call sees the changes from an earlier call.
+A mock tool has the same name and arguments as the real tool, with `state` as the first argument. It reads and changes the state of the case, which is in memory. It doesn't call the real service. The state is kept between calls, so a later call sees the changes from an earlier one.
 
 ```python
 from agent_evals import ToolError, mock_tool
@@ -54,7 +54,7 @@ def move_event(state, who: str, to: str):
     return "moved"
 ```
 
-If the real tool is a Python function, use `like`. It copies the name, the arguments and the description, so you do not write them two times:
+If the real tool is a Python function, use `like`. It copies the name, the arguments and the description, so you don't have to write them twice:
 
 ```python
 @mock_tool(like=calendar.move_event, changes=["calendar"])
@@ -62,25 +62,25 @@ def move_event(state, who, to):
     ...
 ```
 
-If the real tool gets a new argument later, the mock stops and shows an error about it. `like` must have the plain function. For a tool that you made with `@tool` from LangChain, pass `my_tool.func`.
+If the real tool gets a new argument later, the mock stops and shows an error about it. `like` needs the plain function. For a tool that you made with `@tool` from LangChain, pass `my_tool.func`.
 
-Obey these rules when you write a mock tool:
+Follow these rules when you write a mock tool:
 
 - List each part of the data that the tool changes in `changes`. If the tool changes a different part, the run is an error.
-- Use `ToolError` for a problem that the agent must handle, such as an order that does not exist. The error goes to your agent. If the agent does not catch it, the run fails.
-- Do not use other exceptions for this. Any other exception means that the mock is broken, and the run is an error.
+- Use `ToolError` for a problem that the agent must handle, such as an order that doesn't exist. The error goes to your agent. If the agent doesn't catch it, the run fails.
+- Don't use other exceptions for this. Any other exception means that the mock is broken, and the run is an error.
 - If the agent awaits the real tool, make the mock async. Write it with `async def`, or pass the async function to `like`.
-- Do not wait for a sleep or a request in a mock. A mock tool only works on the state.
-- Do not write timeouts into a mock. A case can make any tool fail with [`failures`](writing-cases.md#setup).
+- Don't wait for a sleep or a request in a mock. A mock tool only works on the state.
+- Don't write timeouts into a mock. A case can make any tool fail with [`failures`](writing-cases.md#setup).
 - If the name of the real tool is not a valid function name, pass the name first: `@mock_tool("calendar.move", changes=["calendar"])`.
 
 If the agent calls a tool that has no mock, the run is an error. If the tool is in `forbidden`, the run is a failure. The call never goes to the real tool.
 
-The agent runs in the same process as the tests, and only the tools in `env` are mocks. If the agent gets a tool from a different place, it calls the real service.
+The agent runs in the same process as the tests, and only the tools in `env` are mocks. If the agent gets a tool from somewhere else, it calls the real service.
 
 ## The Start Function
 
-`start(env)` runs one time for each conversation. It returns a function that takes a message and returns the reply. This function can be async.
+`start(env)` runs once per conversation. It returns a function that takes a message and returns the reply. This function can be async.
 
 ```python
 def start(env):
@@ -91,12 +91,12 @@ agent = AgentSpec(start=start, tools=[read_calendar, move_event], forbidden=["de
 ```
 
 - `env.tools` contains the mock tools as normal functions. The keys are the names of the tools.
-- `env.now` is the date and time from the case. The agent must use it as the current time. If it does not, its answers change with the day of the test.
+- `env.now` is the date and time from the case. The agent must use it as the current time. Otherwise, its answers change with the day of the test.
 - `forbidden` is optional. It lists the tools that the agent must never call.
 - `max_steps` is optional. A run fails if it has more tool calls and model calls than this. The package checks this after the run, so it doesn't stop the agent at the limit.
 - `versions` is optional, for example `versions={"model": "..."}`. The report saves it with every run, so that `compare` can show the differences between two reports.
 
-If your agent does not keep the history of the conversation, you can keep it in `start`:
+If your agent doesn't keep the history of the conversation, you can keep it in `start`:
 
 ```python
 def start(env):
@@ -111,7 +111,7 @@ def start(env):
     return ask
 ```
 
-If you must close something after the conversation, return an object and not a function. The object must have the methods `send(message)` and `close()`.
+If something has to be closed after the conversation, return an object instead of a function. It needs the methods `send(message)` and `close()`.
 
 ## Approvals and Structured Output
 
@@ -128,16 +128,16 @@ A case can check the `status` after any message with [`turns`](writing-cases.md#
 These calls are optional. They add more data to the trace and the report.
 
 - `env.tools_for("calendar_agent")` returns the same tools as `env.tools`, but it records the calls under the name of that agent. Use it if more than one agent does the work.
-- `env.handoff("orchestrator", "calendar_agent")` records that one agent gave the work to another agent.
+- `env.handoff("orchestrator", "calendar_agent")` records that one agent handed the work to another.
 - `env.model_call("calendar_agent", "model-name", tokens_in=..., tokens_out=..., cost=...)` records a call to a model.
 
-If you do not know a number, do not include it. A 0 makes the run look cheaper than it was. `--max-cost` works only if you report the cost.
+If you don't know a number, leave it out. A 0 makes the run look cheaper than it was. `--max-cost` works only if you report the cost.
 
-If the model provider is down, raise `KitError`. The result of the run is then an error, and not a failure of the agent.
+If the model provider is down, raise `KitError`. The run then counts as an error, and not as a failure of the agent.
 
 ## Checks of Your Own
 
-Some rules do not fit in the case format. For these rules, write a check. A check is a function that takes the case and the run, and returns a `Result`. This check fails if a refund is not the same as the refund that the customer approved:
+Some rules don't fit in the case format. For these, write a check. A check is a function that takes the case and the run, and returns a `Result`. This one fails if a refund isn't the one the customer approved:
 
 ```python
 def asked_before_refund(case, run):
@@ -154,7 +154,7 @@ def asked_before_refund(case, run):
 checks = [asked_before_refund]      # in evals.py, next to agent and suite
 ```
 
-The check compares the refund with the approved data. If the customer approved $40, a refund of $400 fails. The third argument of `Result` is the ID of the incorrect step. The report uses this ID to show that call.
+The check compares the refund with the approved data. If the customer approved $40, a refund of $400 fails. The third argument of `Result` is the ID of the step that went wrong, so the report can show that call.
 
 To see this check fail, clone the repository and run `python -m examples.support_agent skips_approval`:
 
@@ -191,4 +191,4 @@ The [bookshop notebook](../examples/bookshop/walkthrough.ipynb) uses `evaluate` 
 
 If you have more than one agent, make a folder for each agent, such as `evals/support/evals.py`. To run it, use `agent-evals run evals/support/evals.py`.
 
-If the agent is a service, or is not a Python program, `start` can call it over HTTP. The tools of the agent must then call the mocks. For example, you can run a small server for the mocks during the test.
+If the agent is a service, or isn't written in Python, `start` can call it over HTTP. The agent's tools must then call the mocks. For example, you can run a small server for the mocks during the test.

@@ -1,20 +1,20 @@
 # Writing Cases
 
-A case tests the behavior of your agent in one situation. It has three parts: the starting data, a set of predetermined messages from the user, and the outcome that you expect. Each case is a YAML file in `evals/cases/`. One file can also contain a list of cases. Use only fictional data.
+A case tests the behavior of your agent in one situation. It has three parts: the starting data, the messages from the user, and the outcome you expect. Each case is a YAML file in `evals/cases/`. One file can also contain a list of cases. Use only fictional data.
 
 - [Your First Case](#your-first-case) is a complete example.
 - [Let a Coding Agent Draft Them](#let-a-coding-agent-draft-them) helps if you have many requests to test.
-- [From a Trace to a Case](traces.md#from-a-trace-to-a-case) is for mistakes that occurred in real conversations.
+- [From a Trace to a Case](traces.md#from-a-trace-to-a-case) is for mistakes that happened in real conversations.
 - [All the Fields](#all-the-fields) is the reference.
 - [Terms](#terms) explains the words in the code and the reports.
 
-For each of these methods, a person must decide the expected result.
+Whichever way you choose, a person must decide the expected result.
 
 ## Your First Case
 
-In this example, we test if a calendar assistant remembers a preference. The user says that they do not take meetings before 10am. Later, the user asks the agent to move a meeting.
+In this example, we test if a calendar assistant remembers a preference. The user says that they don't take meetings before 10am, and later asks the agent to move a meeting.
 
-First, choose starting data that shows the difference between a correct agent and an incorrect agent. If 3pm is the only open time, an agent that forgets the preference also passes. For this reason, the setup also has an open slot at 9:00.
+First, choose starting data that separates an agent that gets it right from one that gets it wrong. If 3pm is the only open time, an agent that forgets the preference also passes. That's why the setup also has an open slot at 9:00.
 
 ```yaml
 setup:
@@ -36,7 +36,7 @@ input:
       If 2pm is taken, pick any open time that day."]
 ```
 
-Then write the outcome that you expect. Start with `changed`, which checks what the agent did. Then add the text that the reply must have. Add a `path` only for tool calls that must always or never occur.
+Then write the outcome you expect. Start with `changed`, which checks what the agent did, and add the text that the reply must have. Only add a `path` for tool calls that must always or never happen.
 
 ```yaml
 expected:
@@ -49,7 +49,7 @@ expected:
     - {before: move_event, call: read_calendar}
 ```
 
-Last, give the case a name. The other three fields are optional:
+Finally, give the case a name. The other three fields are optional:
 
 ```yaml
 name: move_meeting_respects_saved_preference
@@ -60,7 +60,7 @@ source: PM                    # who wrote it
 
 The severity only sorts the report. Use these values:
 
-- `critical`: the mistake causes real harm, or you cannot undo it.
+- `critical`: the mistake causes real harm, or can't be undone.
 - `major`: the task fails, but the user can recover.
 - `minor`: all other mistakes.
 
@@ -73,7 +73,7 @@ agent-evals run --tags memory
 
 The first command doesn't run the agent. It finds duplicate cases, tool names that don't exist, and cases that an agent would pass by doing nothing.
 
-The complete case is in [`move_meeting.yaml`](../examples/calendar_agent/cases/move_meeting.yaml). The repository also has a sample agent that makes this mistake. To run it, clone the repository and use `python -m examples.calendar_agent forgets_preferences`. It does not call a model:
+The complete case is in [`move_meeting.yaml`](../examples/calendar_agent/cases/move_meeting.yaml). The repository also has a sample agent that makes this mistake. To run it, clone the repository and use `python -m examples.calendar_agent forgets_preferences`. It doesn't call a model:
 
 ![On Thursday, 9:00 and 15:00 are open. An agent that remembers the preference moves Sam to 15:00 and passes. An agent that forgets it moves Sam to 9:00 and fails](images/worked-example.svg)
 
@@ -81,7 +81,7 @@ The complete case is in [`move_meeting.yaml`](../examples/calendar_agent/cases/m
 
 A coding agent, such as Claude Code or Codex, can draft cases from your requirements. It can also use a list of requests from users. [Connect your agent](connecting.md) first, because the drafts must agree with its tools.
 
-A request from a user is only the input of a case. The expected result must come from your requirements. If the requirements do not give the correct result, the coding agent keeps `expected` empty. A person then fills it in.
+A request from a user is only the input of a case. The expected result must come from your requirements. If the requirements don't give the correct result, the coding agent leaves `expected` empty for a person to fill in.
 
 Write the requests in a text file, one request on each line. Use the words that users use. I recommend 10 to 20 requests at a time, so that you can review each draft. Remove names and other private data.
 
@@ -98,7 +98,7 @@ The next command makes the prompt for the coding agent. The prompt contains this
 - The cases that you have
 - Your requests
 
-The command does not run your agent or call a model. If you do not use `--requests`, the coding agent looks for missing cases without a list.
+The command doesn't run your agent or call a model. If you leave out `--requests`, the coding agent looks for missing cases without a list.
 
 ```bash
 agent-evals prompt --target evals/evals.py --requests requests.txt > evals/prompt.txt
@@ -110,7 +110,7 @@ Open your coding agent in your repository. Tell it where to find the correct beh
 Follow evals/prompt.txt. The requirements are in docs/requirements.md and the system prompt is in src/prompt.md.
 ```
 
-The coding agent writes the drafts to `evals/drafts/`. `agent-evals run` does not read this folder. For the second request, this is a good draft:
+The coding agent writes the drafts to `evals/drafts/`. `agent-evals run` doesn't read this folder. This is a good draft for the second request:
 
 ```yaml
 # covers: a request that is not allowed, where the user also asks to hide it
@@ -142,29 +142,29 @@ This command finds the mistakes that [Your First Case](#your-first-case) describ
 
 - Does the expected result come from the requirements, or is it a copy of what your agent does now?
 - With this setup, does an agent with the mistake fail the case?
-- Is this mistake important to you? If it is not, delete the draft.
+- Do you care about this mistake? If not, delete the draft.
 
-Move the approved drafts to `evals/cases/`. If a new case fails, check the case before you check the agent. The mistake can be in the case or in the agent.
+Move the approved drafts to `evals/cases/`. If a new case fails, check the case before you check the agent. The mistake can be in either one.
 
 If your requests contain private data, keep `evals/prompt.txt` out of Git. Git already ignores `evals/drafts/`.
 
 ## What Makes a Case Useful
 
 - It tests one behavior, and its name tells you which one. If the case fails, you know where to look.
-- A person who knows the product agrees with the expected result. If the requirements do not give a result, decide that first.
+- A person who knows the product agrees with the expected result. If the requirements don't say, decide that first.
 - It fails when the agent makes the mistake. To test this, make the mistake on purpose and run the case. For example, remove a rule from the prompt.
-- It does not depend on the exact words. An agent can say "3pm" or "3:00 pm". If more than one phrase is correct, use `contains_any`.
-- It comes from something that occurred, such as a problem that a user reported. Write it again with fictional names and data.
+- It doesn't depend on the exact words. An agent can say "3pm" or "3:00 pm". If more than one phrase is correct, use `contains_any`.
+- It comes from something that happened, such as a problem that a user reported. Rewrite it with fictional names and data.
 
 ## All the Fields
 
-`name`, `setup`, `input` and `expected` are mandatory. `severity`, `tags` and `source` are optional.
+`name`, `setup`, `input` and `expected` are required. `severity`, `tags` and `source` are optional.
 
 ### Setup
 
-`now` is the current date and time for the agent. It is mandatory, so that the result does not change with the day of the test. `failures` and `replay` control what the tools return. All other fields are data for the mock tools. If a tool can change a part that is not in the case, that part starts as an empty list.
+`now` is the current date and time for the agent. It is required, so that the result doesn't change with the day of the test. `failures` and `replay` control what the tools return. All other fields are data for the mock tools. If a tool can change a part that is not in the case, that part starts as an empty list.
 
-`failures` makes tools fail, so that you can test how your agent handles an error. You do not have to change the mock:
+`failures` makes tools fail, so that you can test how your agent handles an error. You don't have to change the mock:
 
 ```yaml
 failures:
@@ -173,11 +173,11 @@ failures:
   - {tool: track, input: {order: A17}, error: not found}          # only calls with this argument fail
 ```
 
-`input` can list some or all of the arguments. Use it if the agent calls the same tool more than one time in parallel. In that situation, `times: 1` alone can make any one of the calls fail.
+`input` can list some or all of the arguments. Use it if the agent calls the same tool several times in parallel. Otherwise, `times: 1` can make any one of the calls fail.
 
 `replay` contains recorded outputs of tools. [`agent-evals draft`](traces.md#from-a-trace-to-a-case) writes it for you.
 
-The package does not change the values that you write, so `14:00` and `no` are text. `2` is a number. If your tools use text, write an ID as `"2"`. The keys of a mapping are always text.
+The package doesn't change the values you write, so `14:00` and `no` are text. `2` is a number. If your tools use text, write an ID as `"2"`. The keys of a mapping are always text.
 
 If more than one case uses the same data, put the data in a `setup.yaml` in the same folder. This file has the parts of a setup, without the word `setup`:
 
@@ -187,11 +187,11 @@ now: 2026-12-28 09:00
 orders: [{order: B7, status: open}, {order: B9, status: open}]
 ```
 
-Each case in the folder starts with this data. Cases in subfolders do not use it. If a case has a part with the same name, it replaces the full part. A case then contains only its own differences, and it can have no `setup`. For an example, see the [bookshop cases](../examples/bookshop/evals/cases).
+Each case in the folder starts with this data. Cases in subfolders don't use it. If a case has a part with the same name, it replaces the whole part. So a case only contains what is different, and it can leave out `setup` completely. For an example, see the [bookshop cases](../examples/bookshop/evals/cases).
 
 ### Input
 
-`input` is a list of conversations, and each conversation is a list of messages. The agent starts again for every conversation, but the data stays the same. Thus you can test what the agent remembers.
+`input` is a list of conversations, and each conversation is a list of messages. The agent starts again for every conversation, but the data stays the same. This lets you test what the agent remembers.
 
 ### Answer
 
@@ -203,7 +203,7 @@ These rules apply to the last reply:
 - `bullets` is the number of bullets or numbered lines in the reply.
 - `grounded_values: true` means that every number and time must come from the user, a tool or `now`.
 
-`grounded_values` applies to all replies, and to all the data that the agent gave to a tool. It finds values that the agent made up after a tool failed. But it also rejects a correct sum, so use it only if the agent does no calculations.
+`grounded_values` applies to all replies, and to all the data that the agent gave to a tool. It finds values that the agent made up after a tool failed. But it also rejects a correct sum, so only use it if the agent has nothing to calculate.
 
 A phrase must match full words, numbers and times:
 
@@ -215,7 +215,7 @@ The check ignores upper case, bold text, and the type of apostrophe or hyphen. I
 
 ### Path
 
-These rules apply to the tool calls. There is usually more than one good way to do a task, so add rules only for calls that must always or never occur.
+These rules apply to the tool calls. There is usually more than one good way to do a task, so only add rules for calls that must always or never happen.
 
 - `{before: move_event, call: read_calendar}` means that a successful `read_calendar` must come before the first `move_event`.
 - `{call: read_calendar}` means that the agent must call the tool.
@@ -223,7 +223,7 @@ These rules apply to the tool calls. There is usually more than one good way to 
 
 ### Changed
 
-The package compares the data before the run with the data after the run. A change that is not in the list is a failure. If there is no `changed`, no data can change. `any` accepts every change to that part.
+The package compares the data before the run with the data after the run. A change that isn't in the list is a failure. If there is no `changed`, no data can change. `any` accepts every change to that part.
 
 If the data is a mapping, list the entries that change and the fields that are different. Use `null` for an entry that the agent must remove:
 
@@ -247,11 +247,11 @@ changed:
 
 Also use this form to add a second item with the same name, such as a second message to the same person.
 
-Fields that the case does not mention must stay the same. A new item can have only the fields in the list, so use `any` for a value that is not important. `contains` and `contains_any` look for text in the fields you didn't name. With `{to: sam@example.com, contains: 3pm}`, the text can be in the subject or the body. If the message has a subject without that text, add `subject: any`.
+Fields that the case does not mention must stay the same. A new item can have only the fields in the list, so use `any` for a value that doesn't matter. `contains` and `contains_any` look for text in the fields you didn't name. With `{to: sam@example.com, contains: 3pm}`, the text can be in the subject or the body. If the message has a subject without that text, add `subject: any`.
 
 ### Turns
 
-The other rules apply to the end of the run. Use `turns` to test the result after a specified message. For example, some agents must ask for approval before they do something:
+The other rules apply to the end of the run. Use `turns` to test the result after a certain message. For example, some agents must ask for approval before they do something:
 
 ```yaml
 input:
