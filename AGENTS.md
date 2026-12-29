@@ -1,46 +1,50 @@
 # Instructions for Coding Agents
 
-agent-evals is a Python package for testing AI agents. The [README](README.md) explains what it does, the [design notes](docs/design.md) explain the decisions behind it, and the [contributor guide](.github/CONTRIBUTING.md) covers pull requests and what belongs in Git.
+agent-evals is a Python package for testing AI agents. The [README](README.md) explains what it does. The [design notes](docs/design.md) give the reasons for its design. The [contributor guide](.github/CONTRIBUTING.md) is about pull requests and the files that belong in Git.
 
 ## Where Things Are
 
-- `core/environment.py` runs the mock tools, `core/runner.py` runs the agent, and `core/checks.py` and `core/changes.py` decide what passed.
-- `starter/` is what `init` writes, and `prompt.md` is what `prompt` prints.
+- `core/environment.py` runs the mock tools, and `core/runner.py` runs the agent.
+- `core/checks.py` and `core/changes.py` decide what passed.
+- `init` writes the files in `starter/`, and `prompt` prints `prompt.md`.
 - The contributor guide has [a map of the code](.github/CONTRIBUTING.md#how-the-code-fits-together). The pictures in `docs/images/` are plain SVG.
 
 ## Rules
 
-- The core cannot depend on an agent framework, a model provider or a hosted service. It treats safety and memory only as tags and setup data.
-- The core never imports an adapter, the baseline, a judge or the cases of a user. If a new agent needs a special case in the core, fix the design first.
-- A problem in the package, a mock tool or a case is an error, and never a failure of the agent. A check that is missing data returns n/a, and never passes.
+- The core must not depend on an agent framework, a model provider or a hosted service. For the core, safety and memory are only tags and setup data.
+- The core must never import an adapter, the baseline, a judge or the cases of a user. If a new agent must have a special case in the core, correct the design first.
+- A problem in the package, a mock tool or a case is an error. It is never a failure of the agent.
+- A check with missing data returns n/a. It never passes.
 - An unknown token count or cost is `None`, and never 0.
 - Keep the public interface in `src/agent_evals/__init__.py` small.
 - The package reports results. It does not decide what a team does with them.
-- Score with code. LLM judges are only for what code cannot settle, and they stay out of the core.
-- Never commit API keys, real traces, or personal or work data. Every example has to be synthetic and generic.
+- Use code to score. Use LLM judges only for things that code cannot decide, and keep them out of the core.
+- Never commit API keys, real traces, or personal or work data. Every example must be synthetic and generic.
 - Use the terms in [docs/writing-cases.md](docs/writing-cases.md#terms) in code, docs and error messages.
-- Ask before running anything that costs money.
-- Add changes that a user would notice to [CHANGELOG.md](CHANGELOG.md). The version is in `src/agent_evals/__init__.py`.
+- Ask before you run something that costs money.
+- If a user can see a change, add it to [CHANGELOG.md](CHANGELOG.md). The version is in `src/agent_evals/__init__.py`.
 
 ## Writing
 
-These rules cover the docs, docstrings, error messages, commits and pull requests. They follow the owner's own writing.
+These rules are for the docs, docstrings, error messages, commits and pull requests. The owner asked for the style of ASD-STE100 Simplified Technical English. These rules are a summary of that style, and not a full check against the standard.
 
-- Start with what something is and who it is for. Do not open with a story, a scene or a slogan.
-- Write full sentences in plain and formal English, without contractions. Give the reason for a choice.
-- Use connectors such as "However" and "Because of this" where the logic needs them, and at most one of each in a section. Do not number steps with "First", "Next" and "After this" if the order is already clear.
-- Leave out sentences that announce the next one or repeat the last one, such as "This page explains" or "The chart below shows why this matters".
-- Use plain headings that name the topic, such as "Installation" or "Limitations".
-- Give the exact number, and say directly what does not work or was not tested.
-- Do not use em dashes, clipped fragments, emoji, "not just X, but Y" or words such as "seamless", "robust" and "powerful".
-- The [humanizer](https://github.com/blader/humanizer) skill has more examples of what to remove. If it disagrees with these rules, follow these rules.
+- Write short sentences. Use a maximum of 20 words for an instruction, and a maximum of 25 words for a description.
+- Give one instruction in each sentence. Start it with the verb, such as "Run" or "Set".
+- Put a condition before the instruction: "If the case fails, read the report."
+- Use the active voice and simple tenses. Write "The command prints a table", and not "A table is printed".
+- Use plain words, and use the same word for the same thing. Use "must" for a rule, "can" for a possibility and "I recommend" for advice.
+- Use "because" for a reason and "but" for a contrast. Do not use "since", "however" or "therefore".
+- Do not write more than six sentences in a paragraph. Use a list for steps or for more than three items.
+- Do not use contractions, em dashes, emoji, slogans or words such as "seamless", "robust" and "powerful".
+- Start with what something is and who it is for. Use plain headings that name the topic.
+- Give the exact number. Say directly what does not work and what was not tested.
 
 ## Checks
 
-Run these from the root with Python 3.10 or later. None of them call a model.
+Run these commands from the root with Python 3.10 or later. They do not call a model.
 
 - `pip install -e ".[test,lint]"` installs the package, pytest, ruff and mypy.
-- `python -m pytest`, `ruff check .` and `mypy` all have to pass.
-- `pip install -e ".[test,integrations,notebooks]"` also installs LangChain, Google ADK, the Phoenix client and what the notebook needs. Without them, the tests that need them are skipped.
-- `agent-evals run examples.calendar_agent.evals` runs a sample through the command line.
-- `python -m examples.calendar_agent` and `python -m examples.support_agent` run the samples, and `--help` lists the bugs that can be switched on.
+- `python -m pytest`, `ruff check .` and `mypy` must all pass.
+- `pip install -e ".[test,integrations,notebooks]"` also installs LangChain, Google ADK, the Phoenix client and the packages for the notebook. Without these packages, pytest skips the tests that use them.
+- `agent-evals run examples.calendar_agent.evals` runs a sample from the command line.
+- `python -m examples.calendar_agent` and `python -m examples.support_agent` run the samples. Use `--help` to list the bugs that you can switch on.

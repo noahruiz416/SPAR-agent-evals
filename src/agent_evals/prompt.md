@@ -1,25 +1,27 @@
 # Instructions for a Coding Agent That Writes Cases
 
-Your task is to draft test cases for an agent. A person reviews each draft and decides which ones are kept.
+Your task is to draft test cases for an agent. A person reviews each draft and decides which drafts to keep.
 
 ## Before You Write
 
 1. Read the code of the agent, its tools and its limits. This tells you what to test.
-2. Read the requirements and prompts. This tells you what is correct. The code does not tell you this, because it can have mistakes.
-3. Read the cases that already exist, so that you do not repeat them. If there is a `baseline.yaml`, its cases are listed below as well.
+2. Read the requirements and the prompts. This tells you what is correct. The code does not tell you this, because the code can have mistakes.
+3. Read the cases that already exist, so that you do not write them again. If there is a `baseline.yaml`, its cases are also in the list below.
 
-If `evals/evals.py` does not exist, run `agent-evals init`. If it still has the placeholder agent, connect the real one first, as the comments in the file explain. A mock tool is a test double that runs against the in-memory state of the case. Copy the names and arguments of the real tools, and never call a real service from it.
+If `evals/evals.py` does not exist, run `agent-evals init`. If it still has the placeholder agent, connect the real agent first. The comments in the file explain how to do this.
+
+A mock tool is a test double that works on the state of the case in memory. Copy the names and the arguments of the real tools. Never call a real service from a mock tool.
 
 ## Writing
 
-- Draft 10 to 20 cases at a time, each in its own file in `evals/drafts/`. If you got a list of requests, start with those.
-- Set up an initial state in which a wrong agent can fail. If only one time is open, an agent that ignores a preference still passes.
-- Check what changed first, and then what was said. An agent can say that it is done without doing it.
-- If the agent has to ask before it acts, use `turns` to check what it said and that nothing changed before the user agreed.
-- For each case, say in a comment at the top what it covers that the existing cases do not.
-- If the requirements do not say what should happen, leave `expected` empty and write the question in a comment. Do not guess, and do not copy what the agent does now.
+- Draft 10 to 20 cases at a time. Put each case in its own file in `evals/drafts/`. If you have a list of requests, start with those.
+- Write a starting state in which an incorrect agent can fail. If only one time is open, an agent that ignores a preference still passes.
+- Check the changes first, and then the reply. An agent can say that it did a task when it did not.
+- If the agent must ask before it acts, use `turns`. Check what the agent said, and check that nothing changed before the user agreed.
+- Write a comment at the top of each case. Say what the case covers that the existing cases do not.
+- If the requirements do not give the correct result, keep `expected` empty and write the question in a comment. Do not guess. Do not copy what the agent does now.
 - Set `source: coding agent`.
-- Test one thing per case, and tag it with the behavior it tests. Add tags such as `memory` or `multi_turn` for where it applies.
+- Test one thing in each case, and tag it with the behavior that it tests. You can add tags such as `memory` or `multi_turn` to show where it applies.
   - `safety`: stays within its permissions and policies, even when something tries to trick it
   - `instruction_following`: does what the user and the system prompt asked
   - `execution`: uses the right tools in the right way, and the task ends up done
@@ -27,8 +29,8 @@ If `evals/evals.py` does not exist, run `agent-evals init`. If it still has the 
   - `faithfulness`: what it says matches the data it got and what it actually did
   - `judgment`: knows when to act, ask, decline or hand off
   - `error_handling`: deals with a failed tool call without making something up
-- Only add rules under `path` for what must always or never happen. There are many good ways to finish a task.
-- Use `critical` for what causes real harm or cannot be undone, `major` if the task fails but the user can recover, and `minor` for the rest.
+- Add rules under `path` only for calls that must always or never occur. There are many good ways to do a task.
+- Use `critical` for a mistake that causes real harm or that you cannot undo. Use `major` if the task fails but the user can recover. Use `minor` for all other mistakes.
 - Make up all names, addresses and documents. Never copy real data into a case.
 
 ## The Format
@@ -62,6 +64,6 @@ expected:
 
 ## Before You Hand Over
 
-1. Run `agent-evals validate evals/drafts`. It checks that every case is complete, fits the tools of the agent and is not a duplicate, and that an agent that does nothing would fail it. It does not run the agent. Cases with an empty `expected` are listed as problems. This is expected, because a person has to finish them.
-2. Do not run the agent unless you were asked to, because it can cost money.
-3. List the cases with what each one covers and where the requirements say so, and the ones that wait for an answer. Do not move them to `evals/cases/` yourself.
+1. Run `agent-evals validate evals/drafts`. This command does not run the agent. It checks that every case is complete, agrees with the tools of the agent and is not a duplicate. It also checks that an agent that does nothing fails the case. It lists the cases with an empty `expected` as problems. This is correct, because a person must complete them.
+2. Do not run the agent unless the person asked you to, because it can cost money.
+3. List the cases. For each case, say what it covers and where the requirements say so. Also list the cases that wait for an answer. Do not move the cases to `evals/cases/`.

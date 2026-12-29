@@ -2,12 +2,31 @@
 
 There are four parts to testing an agent.
 
-First, you have to choose a model or an agent. For this I built [agent-benchmarking](https://github.com/noahruiz416/agent-benchmarking) on top of this package. It runs them on the same general tasks and compares success, cost and tokens.
+1. Choose a model or an agent.
+2. Test the behavior of your agent.
+3. Test your agent with its real tools.
+4. Learn from real users.
 
-After this, agent-evals tests if your agent conducts the correct behaviors. Its tools and data are mocked, so the tests can run each time the prompt, the model or the code changes, in this way we isolate away external dependencies purposefully and test how changes to prompts/model type impact agent behavior.
+## Choose a Model or an Agent
 
-However, a mock cannot show that the real tool works. This needs integration tests, which are not part of this package. They run the agent with its real tools in a test environment, for example with a database that is reset before each run. External APIs can still be mocked, or you can use the test mode of the provider if there is one. Since these tests are slower, they are better suited to a few checks before a release.
+I built [agent-benchmarking](https://github.com/noahruiz416/agent-benchmarking) on top of this package for this step. It runs models and agents on the same general tasks. Then it compares success, cost and tokens.
 
-Finally, once your agent has users, agent-evals can read their recorded conversations. A mistake in one of them can be turned into a case, so that you notice if it comes back.
+## Test the Behavior of Your Agent
 
-Both projects grade the outcome instead of the exact steps, since there is usually more than one good way to finish a task. I believe that evals should use as many cheap and deterministic evaluators as possible, so the grading is done with code. Because of this, grading is free and the same trace always gets the same grade. A model should only be used as a judge for what code cannot check, such as the tone of a reply.
+agent-evals tests if your agent shows the correct behaviors. The tools and the data are mocks, because we isolate external dependencies on purpose. In this way, we can see how a change to the prompt or the model affects the behavior of the agent. You can run these tests each time the prompt, the model or the code changes.
+
+## Test Your Agent with Its Real Tools
+
+A mock cannot show that the real tool works. For this you must have integration tests, which are not part of this package. Integration tests run the agent with its real tools in a test environment. For example, the environment can have a database that you reset before each run.
+
+You can still use mocks for external APIs. If the provider has a test mode, you can use that as an alternative. These tests are slower, so use a small number of them before a release.
+
+## Learn from Real Users
+
+When your agent has users, agent-evals can read the recorded conversations. If you find a mistake in a conversation, you can make a case from it. The case then shows you if the same mistake occurs again.
+
+## How the Projects Grade
+
+The two projects grade the outcome and not the exact steps, because there is usually more than one good way to do a task.
+
+I believe that evals should use as many cheap and deterministic evaluators as possible, so code does the grading. As a result, grading is free, and the same trace always gets the same grade. Use a model as a judge only for things that code cannot check, such as the tone of a reply.

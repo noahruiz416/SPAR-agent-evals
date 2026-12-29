@@ -1,6 +1,6 @@
 # Contributing to agent-evals
 
-If you found a bug, describe how to reproduce it and add a test that fails without the fix. You need Python 3.10 or later. The tests do not call a model, so they are free to run.
+If you found a bug, describe how to reproduce it. Add a test that fails without the fix. You must have Python 3.10 or later. The tests do not call a model, so they are free to run.
 
 ```sh
 python3 -m pip install -e ".[test,lint]"
@@ -9,41 +9,53 @@ ruff check .
 mypy
 ```
 
-A new check needs one case that passes and one that fails. If something is wrong with the package, a mock tool or a case, the run has to be an error and never a failure of the agent. The [design notes](../docs/design.md) explain the decisions that are easy to undo by accident.
+A new check must have one case that passes and one case that fails. If there is a problem in the package, a mock tool or a case, the run must be an error. It must never be a failure of the agent. The [design notes](../docs/design.md) explain the decisions that you can easily undo by accident.
 
 ## How the Code Fits Together
 
 ![In a test, cases.py reads the YAML and runner.py runs your agent with the mock tools in environment.py. For traces, sources reads them and redaction.py hides private data. Both end in a Run, and checks.py, report.py and compare.py work on that](../docs/images/code-map.svg)
 
-A test and a trace both end in the same record, which is called `Run`. The checks, reports and comparisons only use this record, so support for another tracing tool only needs a new file in `sources/` that creates `Run` objects.
+A test and a trace both make the same record, which has the name `Run`. The checks, reports and comparisons use only this record. To add a different tracing tool, you only write a new file in `sources/` that makes `Run` objects.
 
 ## Documentation
 
-Write plain, full sentences and give the reason for a rule. Avoid slogans, clever headings and contractions. `tests/test_docs.py` checks the links, and it also runs the main example of the README and compares the output with what the README shows. If you change the output of a command, update the docs in the same pull request.
+Write in the style of ASD-STE100 Simplified Technical English. The [instructions for coding agents](../AGENTS.md#writing) list the rules.
+
+`tests/test_docs.py` checks the links. It also runs the main example of the README and compares the output with the text in the README. If you change the output of a command, update the docs in the same pull request.
 
 ## Pull Requests
 
 1. Look for open issues and pull requests on the same subject. If you do not have write access, fork the repository.
-2. Start one branch for each change from the latest `main`, with a name that describes the change.
-3. Keep the change small. If it depends on another pull request, name it.
-4. Explain what changed, which tests you ran and what is still open. Wait for the checks to pass before merging.
+2. Start one branch for each change from the latest `main`. Give the branch a name that describes the change.
+3. Keep the change small. If it depends on another pull request, name that pull request.
+4. Explain the change, the tests that you ran and the work that is still open.
+5. Wait for the checks to pass before you merge.
+6. Delete the branch after the merge.
 
-Do not push to `main` or rewrite shared history. Delete the branch after it is merged.
+Do not push to `main`. Do not rewrite shared history.
 
 ## What Belongs in Git
 
-Commit code, tests, docs and synthetic examples. Real traces, drafts made from them, saved reports, credentials and personal files stay on your machine. The rules that remove private data from traces can miss something, so recreate a failure with fictional names and data. [Using Traces](../docs/traces.md#private-data) lists what they cover.
+Commit code, tests, docs and synthetic examples. Keep these files on your machine:
 
-If you add a generated file, say in the pull request where it came from, how to create it again and why it has to be in the repository. Check that you are allowed to publish it.
+- Real traces, and drafts from real traces
+- Saved reports
+- Credentials and personal files
 
-The files in `tests/data/` are generated. They contain the spans of a LangChain and a Google ADK agent with a scripted model and fictional data, which were sent to a local Phoenix and read back with `client.spans.get_spans()`. Only the attributes that the package reads were kept. These files are needed because every framework logs in its own way, and spans written by hand would not show that.
+The rules that remove private data from traces do not find everything. Write the failure again with fictional names and data. [Using Traces](../docs/traces.md#private-data) lists the data that the rules find.
 
-There are two exceptions for Gitleaks in `.gitleaksignore`. Both cover the same synthetic access ID in old versions of a redaction test. Anything new in that file has to be reviewed.
+If you add a generated file, explain it in the pull request. Say where it came from, how to make it again and why it must be in the repository. Make sure that you have permission to publish it.
+
+The files in `tests/data/` are generated. They contain the spans of a LangChain agent and a Google ADK agent, with a scripted model and fictional data. We sent the spans to a local Phoenix and read them back with `client.spans.get_spans()`. We kept only the attributes that the package reads. These files are necessary because every framework records data in its own way, and spans that you write by hand do not show this.
+
+`.gitleaksignore` has two exceptions for Gitleaks. Both are for the same synthetic access ID in old versions of a redaction test. Review everything that is new in this file.
 
 ### Before Committing
 
-Read `git diff --cached`, and run `sh .github/scripts/check-files.sh` from the root. It looks for private files among the staged ones. `git restore --staged -- path/to/file` takes a file out of the commit and keeps your copy.
+1. Read `git diff --cached`.
+2. Run `sh .github/scripts/check-files.sh` from the root. It looks for private files in the staged files.
+3. If you must remove a file from the commit, use `git restore --staged -- path/to/file`. This keeps your copy.
 
-To run this check on each commit, use `git config --local core.hooksPath .github/hooks`. If [Gitleaks](https://github.com/gitleaks/gitleaks) is installed, the hook also looks for credentials.
+To run this check on each commit, use `git config --local core.hooksPath .github/hooks`. If you installed [Gitleaks](https://github.com/gitleaks/gitleaks), the hook also looks for credentials.
 
-CI runs the same checks, but only after the files are uploaded. If a credential was pushed, revoke it first and then follow [the security policy](SECURITY.md).
+CI runs the same checks, but only after you upload the files. If you pushed a credential, revoke it first. Then follow [the security policy](SECURITY.md).
