@@ -2,12 +2,16 @@
 
 The tasks need tools for files, which the product does not have. So this measures the model and the SDK, and not the
 prompt or the tools of the product. Use evals/ for those.
+
+The model gets a shell here. Without a sandbox, the shell can read your API key, so the script then does not start.
 """
 
 import argparse
 import asyncio
 import json
 import os
+import shutil
+import sys
 from pathlib import Path
 
 from claude_agent_sdk import AssistantMessage, ClaudeAgentOptions, ResultMessage, TextBlock, ToolUseBlock, query
@@ -15,9 +19,10 @@ from claude_agent_sdk import AssistantMessage, ClaudeAgentOptions, ResultMessage
 TOOLS = ["Bash", "Edit", "Read", "Write"]
 
 
-async def work(model: str) -> int:
+async def work(model: str, hide_key: bool) -> int:
     options = ClaudeAgentOptions(model=model, tools=TOOLS, allowed_tools=TOOLS, setting_sources=[], strict_mcp_config=True,
-                                 max_turns=60, system_prompt="You are a careful assistant. You work on the files in the current folder.")
+                                 env={"CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1" if hide_key else "0"}, max_turns=60,
+                                 system_prompt="You are a careful assistant. You work on the files in the current folder.")
     async for message in query(prompt=Path("TASK.md").read_text(encoding="utf-8"), options=options):
         if isinstance(message, AssistantMessage):
             for block in message.content:       # the benchmark keeps this for the trials that fail
@@ -37,4 +42,11 @@ async def work(model: str) -> int:
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--model", default=os.environ.get("SCOUT_MODEL", "haiku"))
-raise SystemExit(asyncio.run(work(parser.parse_args().model)))
+parser.add_argument("--shell-can-read-key", action="store_true",
+                    help="run without the sandbox. Only use this in a container, with a key that has a low limit")
+args = parser.parse_args()
+if not args.shell_can_read_key and not (shutil.which("bwrap") and shutil.which("socat")):
+    print("The sandbox that hides your API key from the model needs Linux with bubblewrap and socat. See the README.",
+          file=sys.stderr)
+    raise SystemExit(127)       # agent-bench then reports that the agent did not start, and not that it failed
+raise SystemExit(asyncio.run(work(args.model, not args.shell_can_read_key)))

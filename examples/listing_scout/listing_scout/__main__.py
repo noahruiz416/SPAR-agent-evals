@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .agent import Scout
+from .agent import ModelError, Scout
 from .market import Market
 
 
@@ -32,4 +32,7 @@ async def chat() -> None:
         await scout.close()
 
 
-asyncio.run(chat())
+try:
+    asyncio.run(chat())
+except ModelError as error:
+    sys.exit(f"The model did not answer: {error}\nThe README explains how to add your credentials.")
