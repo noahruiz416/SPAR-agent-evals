@@ -1,6 +1,6 @@
 # agent-evals
 
-agent-evals is a Python package for testing AI agents. It runs your agent against mock versions of its tools, and then automatically grades the trace of each run against the outcomes that you expect. The trace contains the reply, the tool calls and the data that changed.
+agent-evals is a Python package for testing AI agents. It runs your agent against mock versions of its tools, and then automatically grades the trace of each run against the outcomes that you expect.
 
 It is for developers who want to know if a change to the prompt, the model or the code made their agent better or worse. It works with any agent that can be called from Python, and it has templates for LangChain and Google ADK.
 
@@ -14,7 +14,7 @@ This package is one part of how I approach evals for agents. Each part answers a
 2. Does my agent do its own job? agent-evals tests one agent with mocks of its own tools and data, each time the prompt, the model or the code changes.
 3. What goes wrong with real users? agent-evals also reads recorded conversations. A mistake in one of them can be turned into a case, so that you notice if it comes back.
 
-Both projects grade the outcome instead of the exact steps, since there is usually more than one good way to finish a task. The grading is done with code and not by another model. Because of this, the same trace always gets the same grade, and grading is free and does not need an API key.
+Both projects grade the outcome instead of the exact steps, since there is usually more than one good way to finish a task. I believe that evals should use as many cheap and deterministic evaluators as possible, so the grading is done with code. Because of this, the same trace always gets the same grade, and grading is free and does not need an API key. A model as a judge should only be used for what code cannot check, such as the tone of a reply.
 
 ## Installation
 
