@@ -46,6 +46,6 @@ Run these commands from the root with Python 3.10 or later. They do not call a m
 
 - `pip install -e ".[test,lint]"` installs the package, pytest, ruff and mypy.
 - `python -m pytest`, `ruff check .` and `mypy` must all pass.
-- `pip install -e ".[test,integrations,notebooks]"` also installs LangChain, Google ADK, the Phoenix client and the packages for the notebook. Without these packages, pytest skips the tests that use them.
+- `pip install -e ".[test,integrations,notebooks]"` also installs LangChain, Google ADK, the Claude Agent SDK, the Phoenix client and the packages for the notebook. Without these packages, pytest skips the tests that use them.
 - `agent-evals run examples.calendar_agent.evals` runs a sample from the command line.
 - `python -m examples.calendar_agent` and `python -m examples.support_agent` run the samples. Use `--help` to list the bugs that you can switch on.
