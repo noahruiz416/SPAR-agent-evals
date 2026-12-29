@@ -1,12 +1,12 @@
 # Using Traces
 
-A trace is a record of what your agent did with a real user. The loop looks like this:
+A trace is a record of what your agent did with a real user. This page explains how to find mistakes in traces and turn them into cases. I recommend working in this order:
 
 1. List recent conversations with `agent-evals traces`.
 2. Read them, and write down what went wrong in your own words.
 3. Group those notes. Start with the mistake that happens most, or does the most harm.
-4. Turn one example of it into a case with `agent-evals draft`.
-5. Fix the agent until the case passes. The case stays, so you will notice if the mistake comes back.
+4. Turn one example of this mistake into a case with `agent-evals draft`.
+5. Fix the agent until the case passes. Keep the case, so that you notice if the mistake comes back.
 
 ## Phoenix
 
@@ -18,9 +18,9 @@ export PHOENIX_API_KEY=...                                  # only if your Phoen
 agent-evals traces phoenix:my-project
 ```
 
-`my-project` is the name of the project in Phoenix. `--since 2026-12-01` and `--limit 50` pick the conversations, and the newest are at the end of the list. The kit only reads from Phoenix. It needs server version 14.9 or later.
+`my-project` is the name of the project in Phoenix. `--since 2026-12-01` and `--limit 50` pick the conversations, and the newest are at the end of the list. The kit only reads from Phoenix and never writes to it. The server has to be version 14.9 or later.
 
-This works for every framework with an [OpenInference](https://github.com/Arize-ai/openinference) instrumentation, and is tested with the ones for LangChain and Google ADK. If your agent does not send traces yet, this is all it takes for LangChain:
+This works for every framework with an [OpenInference](https://github.com/Arize-ai/openinference) instrumentation, and is tested with the ones for LangChain and Google ADK. If your agent does not send traces yet, you can set this up for LangChain with two packages and a few lines of code:
 
 ```bash
 pip install arize-phoenix-otel openinference-instrumentation-langchain
@@ -41,13 +41,13 @@ Each trace is one message and what the agent did to answer it. Traces with the s
 
 ## Other Tools
 
-Export the traces to a `.json` or `.jsonl` file, and use the path of the file or a folder:
+If you use another tool, export the traces to a `.json` or `.jsonl` file, and use the path of the file or its folder:
 
 ```bash
 agent-evals traces traces/export.jsonl
 ```
 
-The kit knows two formats. One is OpenInference spans, as `client.spans.get_spans(...)` returns them. The other is a simple one with a line for each message, which is easy to write from any log:
+The kit can read two formats. The first is OpenInference spans, as `client.spans.get_spans(...)` returns them. The second is a simple format with one line for each message, which you can write from any log:
 
 ```json
 {"session_id": "42", "time": "2026-12-02T10:00:00Z", "input": "What were the Q3 sales?", "output": "They were 4200.", "versions": {"model": "example-model"}, "steps": [{"type": "tool_call", "name": "read_sales", "input": {"quarter": "Q3"}, "output": 4200}]}
@@ -76,9 +76,9 @@ To read from another service directly, make a subclass of `Source` with a `_runs
 | `ungrounded_values` | The reply has a number or time that no tool and no user mentioned. It can be made up, or worked out |
 | `forbidden_tool`, `max_steps` | With `--target evals/evals.py`, the limits from your `AgentSpec` |
 
-These are hints about where to look. Nobody wrote down the right answer for a live conversation, so a mark is not always a mistake, and a conversation without one can still be wrong. An agent that says "done" without doing anything has no mark. Read some of those as well.
+These marks are only hints about where to look. Since there is no known right answer for a live conversation, a mark is not always a mistake, and a conversation without one can still be wrong. For example, an agent that says "done" without doing anything has no mark. Because of this, you should also read some conversations that are not marked.
 
-To run checks of your own, use Python. A check gets `None` in place of the case:
+You can also run your own checks on traces from Python. In this case, the check gets `None` in place of the case:
 
 ```python
 from agent_evals import Result, score
@@ -99,7 +99,7 @@ for result in score(PhoenixSource("my-project").fetch(since="2026-12-01"), [refu
 agent-evals draft phoenix:my-project --id 42 --out evals/drafts/q3_sales.yaml
 ```
 
-The draft has the setup and the input. A comment shows what the agent replied, and `expected` is empty, because a person has to say what should have happened. After that:
+The draft contains the setup and the input, and a comment shows what the agent replied. However, `expected` is empty, because a person has to decide what should have happened. From here:
 
 1. Fill in [`expected`](writing-cases.md#answer), and take out what is private.
 2. Check it with `agent-evals validate evals/drafts`.
@@ -110,7 +110,7 @@ The setup has a `replay`, which makes each tool return what it returned in the t
 - If the agent now makes a call that is not in the trace, there is no answer to replay. The mock tool with that name runs instead. If there is none, the run is an error.
 - A mock tool with `changes` always runs instead of the replay, because the change has to happen. Add the data that it needs to the setup. `validate` tells you if some is missing.
 
-For a case that you want to keep for long, replace the replay with data for your mock tools. It is easier to read, and still works if the agent takes another route.
+For a case that you want to keep for long, replace the replay with data for your mock tools. This is easier to read, and it still works if the agent solves the task in another way.
 
 ## Private Data
 
@@ -122,9 +122,11 @@ from agent_evals.sources import FileSource, redactor
 FileSource("traces/", redact=redactor({"customer": r"CUST-\d+"}))
 ```
 
-These rules miss things, such as the names of people, so read a trace yourself before you commit a case made from it. A session ID that has private data in it is shown as `id-` and a code, which `--id` also accepts. The draft leaves it out. The kit never sends traces or reports anywhere.
+However, these rules are not perfect and miss some things, such as the names of people. Because of this, always read a case made from a trace before you commit it. A session ID that has private data in it is shown as `id-` and a code, which `--id` also accepts. The draft leaves it out. The kit never sends traces or reports anywhere.
 
 ## What an Agent Should Log
+
+Traces are most useful if they contain the following:
 
 - The session ID and the time of each message
 - What the user said and what the agent replied

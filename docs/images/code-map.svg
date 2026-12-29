@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 270" role="img" aria-labelledby="t d">
-  <title id="t">How the code is put together</title>
+  <title id="t">Structure of the code</title>
   <desc id="d">Two tracks that join. In a test, cases.py reads the YAML, and runner.py runs your agent with the mock tools in environment.py. For real use, sources reads traces from Phoenix or from files, and redaction.py hides private data. Both end in the same record, called Run, with every message and step. From there on the code is shared: checks.py, report.py and compare.py.</desc>
   <style>
     svg { --bg: #fff; --ink: #1f2328; --soft: #6b7078; --red: #c0341d; }
@@ -38,11 +38,11 @@
   <text class="note mid" x="490" y="204" xml:space="preserve">every message and step</text>
   <circle cx="625" cy="160" r="5" style="fill: var(--bg); stroke: var(--ink); stroke-width: 2"/>
   <text class="mid" x="625" y="126" xml:space="preserve">checks.py</text>
-  <text class="note mid" x="625" y="144" xml:space="preserve">is this right?</text>
+  <text class="note mid" x="625" y="144" xml:space="preserve">decides what passed</text>
   <circle cx="735" cy="160" r="5" style="fill: var(--bg); stroke: var(--ink); stroke-width: 2"/>
   <text class="mid" x="735" y="186" xml:space="preserve">report.py</text>
   <text class="note mid" x="735" y="204" xml:space="preserve">pass or fail</text>
   <circle cx="850" cy="160" r="5" style="fill: var(--bg); stroke: var(--ink); stroke-width: 2"/>
   <text class="mid" x="850" y="126" xml:space="preserve">compare.py</text>
-  <text class="note mid" x="850" y="144" xml:space="preserve">better?</text>
+  <text class="note mid" x="850" y="144" xml:space="preserve">two versions</text>
 </svg>

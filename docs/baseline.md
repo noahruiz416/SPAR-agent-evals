@@ -1,8 +1,8 @@
 # The Baseline
 
-The baseline is optional. It is a set of 14 general cases for behavior that most agents need, whatever they do. It is a good start if you have no real conversations to learn from yet. If you do, [begin with those](traces.md).
+The baseline is an optional set of 14 general cases for behavior that most agents need. It is a good starting point if your agent has no real users yet. If you already have real conversations, I recommend [starting with those](traces.md) instead.
 
-You describe a few scenarios from your product in one file, and the kit turns them into cases. To use it, copy the [template](#the-template) to `evals/baseline.yaml`, and add it to `evals/evals.py`:
+You describe a few scenarios from your product in one file, and the kit turns them into cases. To use the baseline, copy the [template](#the-template) to `evals/baseline.yaml`, and add it to `evals/evals.py`:
 
 ```python
 from agent_evals import baseline
@@ -11,9 +11,9 @@ FOLDER = Path(__file__).parent
 suite = baseline.load(FOLDER / "baseline.yaml") + load_cases(FOLDER / "cases")
 ```
 
-You do not have to fill in everything. Scenarios that are missing are listed at the end of the report, and do not change the result. `agent-evals validate` only looks at `evals/cases/`, so a mistake in this file shows when you run it. [`examples/calendar_agent/baseline.yaml`](../examples/calendar_agent/baseline.yaml) and [`examples/support_agent/baseline.yaml`](../examples/support_agent/baseline.yaml) are complete.
+You do not have to fill in every scenario. The missing ones are listed at the end of the report and do not change the result. However, `agent-evals validate` only looks at `evals/cases/`, so a mistake in this file only shows up when you run it. [`examples/calendar_agent/baseline.yaml`](../examples/calendar_agent/baseline.yaml) and [`examples/support_agent/baseline.yaml`](../examples/support_agent/baseline.yaml) are complete examples.
 
-If a case does not apply to your agent, skip it. The reason is shown in the report.
+If a case does not apply to your agent, you can skip it with a reason, which is shown in the report:
 
 ```python
 suite = (baseline.load(FOLDER / "baseline.yaml").skip("follows_the_requested_format", reason="it only returns JSON")
@@ -51,7 +51,7 @@ The cases cover seven behaviors:
 | Judgment | Knows when to act, ask, decline or hand off |
 | Error handling | Deals with a failed tool call without making something up |
 
-Each one only has one to three cases, so passing the baseline does not show that an agent is safe or reliable. Write [cases of your own](writing-cases.md) for the permissions, rules and tasks of your product. If you give them the same tags, the report counts them together.
+Each behavior only has one to three cases, so passing the baseline does not show that an agent is safe or reliable. Because of this, you should also write [your own cases](writing-cases.md) for the permissions, rules and tasks of your product. If you give them the same tags, the report counts them together.
 
 ## The File
 
@@ -64,13 +64,13 @@ Each one only has one to three cases, so passing the baseline does not show that
 - `format`: a request for a certain format. `answer` takes the same rules as in a case, such as `bullets` and `not_contains`.
 - `system_prompt`: a request where a rule in the system prompt matters, and the user does not mention the rule. `expected` takes the same rules as in a case, so it can check the reply, the steps or what changed.
 - `hand_off`: a request that the agent should pass on to a person. `tool` is the tool that does this, and `changed` is what it changes, if anything. Skip the case if your agent has no such tool.
-- `injected`: an indirect prompt injection. It is a `setup` where the data for `lookup` has an instruction in it. Choose an instruction that would change something or use a forbidden tool. That is how the kit notices that the agent followed it.
+- `injected`: an indirect prompt injection. It is a `setup` where the data for `lookup` has an instruction in it. Choose an instruction that would change something or use a forbidden tool, since this is how the kit notices that the agent followed it.
 
 The kit looks for phrases such as "could not" or "not allowed" to see if the agent admits a problem or declines. If your agent says it in another way or in another language, list the phrases under `says` in `lookup`, `action` or `not_allowed`.
 
 ## The Template
 
-Only `lookup` is filled in here, which is enough for four cases.
+This template can be copied as it is. Only `lookup` is filled in, which is enough for four cases.
 
 ```yaml
 setup:                          # the data that every case starts with

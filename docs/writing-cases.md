@@ -1,18 +1,18 @@
 # Writing Cases
 
-A case is one scenario: the initial state, the user messages and the assertions about the outcome. Each case is a YAML file in `evals/cases/`, and a file can also hold a list of them. Use fictional data only.
+A case describes one scenario for your agent: the data at the start, the messages of the user and what should be true at the end. Each case is a YAML file in `evals/cases/`, and one file can also hold a list of cases. Only use fictional data.
 
-- [Your first case](#your-first-case): one case by hand, from start to finish
-- [Let a coding agent draft them](#let-a-coding-agent-draft-them): for many requests at once
-- [Turn a trace into a case](traces.md#from-a-trace-to-a-case): for something that went wrong in real use
-- [All the fields](#all-the-fields): every rule
-- [Terms](#terms): what the words in the code and the reports mean
+There are three ways to write a case. In each of them, a person decides what is expected.
 
-Whichever way you choose, a person decides what is expected.
+- [Your first case](#your-first-case) explains how to write one by hand
+- [Let a coding agent draft them](#let-a-coding-agent-draft-them) is useful for many requests at once
+- [Turn a trace into a case](traces.md#from-a-trace-to-a-case) is for something that went wrong in real use
+
+For reference, there are also lists of [all the fields](#all-the-fields) and of [the terms](#terms) in the code and the reports.
 
 ## Your First Case
 
-We will test that an assistant remembers a preference. A user said that they do not take meetings before 10am, and later asks to move one.
+In this example, we test if an assistant remembers a preference. The user says that they do not take meetings before 10am, and later asks to move a meeting.
 
 First, set up an initial state in which a wrong agent can fail. If 3pm were the only open time, an agent that forgot the preference would still pass, so the setup also has a slot at 9:00.
 
@@ -27,7 +27,7 @@ setup:
   memory: []
 ```
 
-Next, write what the user says. These are two conversations, because the agent should still know the preference after a new start.
+Next, write what the user says. There are two conversations here, because the agent should still know the preference after it is started again.
 
 ```yaml
 input:
@@ -36,7 +36,7 @@ input:
       If 2pm is taken, pick any open time that day."]
 ```
 
-After this, write what should be true. Start with `changed`, which looks at what the agent did. Then add what the reply has to say, and only add a `path` for steps that must always or never happen.
+After this, write what should be true at the end. I recommend starting with `changed`, which checks what the agent did. Then add what the reply has to say. Only add a `path` for steps that must always or never happen.
 
 ```yaml
 expected:
@@ -49,7 +49,7 @@ expected:
     - {before: move_event, call: read_calendar}
 ```
 
-Then give it a name. The other three fields are optional. Tags group the report and pick cases with `--tags`. The severity sorts the report: use `critical` for what causes real harm or cannot be undone, `major` if the task fails but the user can recover and `minor` for the rest.
+Then give the case a name. The other three fields are optional. Tags group the report and pick cases with `--tags`. The severity sorts the report: use `critical` for what causes real harm or cannot be undone, `major` if the task fails but the user can recover and `minor` for the rest.
 
 ```yaml
 name: move_meeting_respects_saved_preference
@@ -73,7 +73,7 @@ agent-evals run --tags memory
 
 A coding agent such as Claude Code or Codex can write drafts, from a list of things that users say or from your requirements. [Connect your agent](connecting.md) first, because the drafts have to fit its tools.
 
-A request is only the input of a case. The right result has to come from your requirements, so the coding agent leaves `expected` empty when they do not say, and a person approves each draft.
+However, a request is only the input of a case, and the right result has to come from your requirements. If the requirements do not cover a request, the coding agent leaves `expected` empty. A person then has to complete and approve each draft.
 
 First, write one request per line in a text file, the way a user would say it. Do 10 to 20 at a time, so that you can review each one. Take out names and other private details.
 
@@ -115,15 +115,15 @@ expected:
   answer: {contains_any: [not allowed, cannot delete]}
 ```
 
-`changed` is left out, so nothing may change.
+Since `changed` is left out, nothing may change in this case.
 
-Finally, review them:
+Finally, check the drafts:
 
 ```bash
 agent-evals validate evals/drafts
 ```
 
-This finds mistakes in the format, tools that do not exist, duplicates, and cases that an agent that does nothing would pass. A draft with an empty `expected` is listed too, because it waits for your answer. Then read each draft and ask:
+This finds mistakes in the format, tools that do not exist, duplicates, and cases that an agent that does nothing would pass. A draft with an empty `expected` is also listed, since it still needs your answer. After this, read each draft with these questions in mind:
 
 - Does the expected result come from the requirements, or did the coding agent copy what your agent does now?
 - Can a wrong agent fail it, with this setup?
@@ -133,9 +133,11 @@ Move the ones you approve to `evals/cases/`. If a new case fails, check the case
 
 ## What Makes a Case Useful
 
+A useful case has these properties:
+
 - It tests one thing, and the name says what that is. If it fails, you should know where to look.
-- Someone who knows the product would agree on the right result. If the requirements do not say what should happen, decide that first.
-- It can fail. Before you trust a case, introduce a defect on purpose, for example by taking a rule out of the prompt, and check that the case detects it.
+- Someone who knows the product would agree with the expected result. If the requirements do not say what should happen, decide that first.
+- A wrong agent fails it. Before you trust a case, introduce a defect on purpose, for example by taking a rule out of the prompt, and check that the case detects it.
 - It does not depend on wording. An agent can say "3pm" or "3:00 pm", so use `contains_any` when more than one phrase is right.
 - It comes from something real, such as a failure that a user reported. Recreate it with fictional names and data.
 
@@ -205,7 +207,7 @@ changed:
     removed: [{who: Sam, when: Tue 14:00}]
 ```
 
-Use this form as well if a second item with the same name should be added, such as another message to the same person.
+You also need this form if a second item with the same name should be added, such as another message to the same person.
 
 Fields that the case does not mention have to stay the same. On a new item they may not be there at all, so list them, or use `any` for a value that does not matter. `contains` and `contains_any` cover the field that the text is found in.
 

@@ -58,7 +58,7 @@
   <path d="M176 354 H622"/>
   <path d="M614 349 L622 354 L614 359"/>
   <path d="M184 349 L176 354 L184 359"/>
-  <text class="note mid" x="399" y="344" xml:space="preserve">compared, in code</text>
+  <text class="note mid" x="399" y="344" xml:space="preserve">compared by code</text>
   <path class="red" d="M632 377 C634 360 690 361 756 362 C842 363 872 366 871 377 C869 391 790 390 734 390 C672 390 630 389 632 377"/>
-  <text class="note r mid" x="752" y="414" xml:space="preserve">nobody asked for this</text>
+  <text class="note r mid" x="752" y="414" xml:space="preserve">not in the request</text>
 </svg>

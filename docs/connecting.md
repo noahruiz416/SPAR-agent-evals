@@ -1,12 +1,12 @@
 # Connecting an Agent
 
-The kit needs two things: a mock version of each tool, and a function that starts your agent. Both go in `evals/evals.py`, which `agent-evals init` writes for you.
+To test your agent, the kit needs a mock version of each tool and a function that starts the agent. Both go in `evals/evals.py`, which `agent-evals init` writes for you. This page explains each part, from simple agents to several agents that work together.
 
 ## Frameworks
 
-`agent-evals init --framework langchain` and `--framework adk` write a complete `evals.py` for these two. They need the framework, the package of your model provider and its API key. Set `MODEL` and run it, then import your own agent in place of the one in the file.
+`agent-evals init --framework langchain` and `--framework adk` write a complete `evals.py` for these two frameworks. You need the framework, the package of your model provider and its API key. First, set `MODEL` and run the file as it is. After this, replace the sample agent in it with your own.
 
-Most frameworks take plain functions as tools. The functions in `env.tools` have the name, arguments and description of the real ones, so `list(env.tools.values())` can go straight in. One thing often has to change in your agent: it needs to get its tools as an argument, so that the tests can pass in mocks.
+Most frameworks take plain functions as tools. The functions in `env.tools` have the name, arguments and description of the real ones, so you can pass `list(env.tools.values())` to the framework. However, your agent has to receive its tools as an argument, so that the tests can pass in the mocks. This is often the only change that your agent needs.
 
 ```python
 def build_agent(tools):         # your app passes the real tools, and the tests pass env.tools.values()
@@ -15,7 +15,7 @@ def build_agent(tools):         # your app passes the real tools, and the tests 
 
 ## Mock Tools
 
-A mock tool is a test double. It has the name and arguments of the real tool, after `state`, and runs against the in-memory state of the case instead of a real service. It updates that state, so a later call sees the change.
+A mock tool takes the place of a real tool in a test. It has the same name and arguments, after a first argument called `state`, which is the data of the case in memory. Since the mock changes this data, a later call sees the change, and no real service is involved.
 
 ```python
 from agent_evals import ToolError, mock_tool
@@ -35,7 +35,7 @@ def move_event(state, who: str, to: str):
     return "moved"
 ```
 
-If your real tool is a Python function, `like` saves you from writing its arguments and docstring twice:
+If your real tool is a Python function, `like` copies its arguments and docstring, so that you do not have to write them twice:
 
 ```python
 @mock_tool(like=calendar.move_event, changes=["calendar"])
@@ -43,7 +43,9 @@ def move_event(state, who, to):
     ...
 ```
 
-The agent sees the same arguments and description as in your product. If the real tool gets another argument later, the mock stops with an error that says so. `like` needs the plain function, so for a tool made with LangChain's `@tool`, pass `my_tool.func`.
+This way, the agent sees the same arguments and description as in your product. If the real tool gets another argument later, the mock stops with an error that says so. `like` needs the plain function, so for a tool made with LangChain's `@tool`, pass `my_tool.func`.
+
+These rules apply to every mock tool:
 
 - A tool that changes data lists the parts in `changes`. If it changes anything else, the run is an error.
 - `ToolError` is for a problem that the agent should handle, such as "not found". It is raised in your agent, where the real tool would raise its own error. If nothing there catches it, the run fails with "did not handle an error from a tool". Any other exception means that the mock is broken.
@@ -85,7 +87,7 @@ def start(env):
 
 ## When a Reply Is More Than Text
 
-Return a `Reply` if the agent waits for approval or has structured output:
+A function that returns text is enough for most agents. If the agent waits for approval or has structured output, return a `Reply` instead:
 
 ```python
 return Reply("Should I refund $40?", status="waiting_for_approval", data={"tool": "refund", "amount": 40})
@@ -95,17 +97,17 @@ If something has to be closed after a conversation, `start` can return an object
 
 ## Several Agents, Tokens and Cost
 
-These are optional, and make the report more detailed.
+These calls are optional and make the report more detailed.
 
 - `env.tools_for("calendar_agent")` records the calls under the name of that agent. Use it instead of `env.tools` if several agents work together.
 - `env.handoff("orchestrator", "calendar_agent")` records that one agent passed the work to another.
 - `env.model_call("calendar_agent", "model-name", tokens_in=..., tokens_out=..., cost=...)` records a call to a model. Leave a number out if it is unknown, and never use 0 for it. `--max-cost` needs the cost.
 
-If the provider of the model is down, raise `KitError`. The run is then an error instead of a failure of the agent.
+If the provider of the model is down, raise `KitError`. This way, the run counts as an error and not as a failure of the agent.
 
 ## Checks of Your Own
 
-A rule that the case format does not cover can be a function. It gets the case and the run, and returns a `Result`. This one fails if a refund was paid before the customer agreed to it:
+If the case format does not cover a rule, you can write it as a function that gets the case and the run and returns a `Result`. The example below fails if a refund was paid before the customer agreed to it:
 
 ```python
 def asked_before_refund(case, run):
@@ -121,7 +123,7 @@ def asked_before_refund(case, run):
 checks = [asked_before_refund]      # in evals.py, next to agent and suite
 ```
 
-It compares the refund with what the customer approved, so a yes to $40 does not allow $400. The step in the result lets the report point to the call. From a clone, `python -m examples.support_agent skips_approval` shows it at work:
+The check compares the refund with what the customer approved, so an approval of $40 does not allow a refund of $400. Additionally, the step in the result lets the report point to the call. To see this check fail, run `python -m examples.support_agent skips_approval` in a clone of this repository:
 
 ```
 completes_the_task   FAIL   0/5 runs passed   major
@@ -131,9 +133,11 @@ First failure: conversation 1, refund (support)
 The agent said: 'I cannot help with that, only with your orders.'
 ```
 
-[`adapter.py`](../examples/support_agent/adapter.py) has all of it, and uses most of this page in around 50 lines.
+[`adapter.py`](../examples/support_agent/adapter.py) contains the full example, which uses most of this page in around 50 lines.
 
 ## The Python Interface
+
+These are the names that you can import, with the most common ones first.
 
 | Name | What it is | When you need it |
 | --- | --- | --- |

@@ -1,10 +1,10 @@
-# The Bookshop
+# Bookshop
 
-A small product with an AI agent, laid out as in [the main README](../../README.md#install-it-dont-clone-it). Customers ask the agent about their orders and our books, and it can cancel an order.
+The bookshop is a small sample product with an AI agent that answers questions about orders and books, and can cancel an order. It shows how to add agent-evals to a real project, with the folder layout from [the main README](../../README.md#getting-started).
 
-**Start with the [notebook](walkthrough.ipynb).** It shows one round of work, from a bad chat to a case, a fix and a comparison. You can read it on GitHub with its output.
+I recommend starting with the [notebook](walkthrough.ipynb). It finds a mistake in a real conversation, turns it into a case, fixes the agent and compares the two versions. You can read it on GitHub with its output.
 
-| | |
+| File | Purpose |
 | --- | --- |
 | `bookshop/` | The product: a LangChain agent, a shop in SQLite and a chat in the terminal. It does not import agent-evals |
 | `evals/evals.py` | Connects the agent |
@@ -12,9 +12,9 @@ A small product with an AI agent, laid out as in [the main README](../../README.
 | `evals/cases/` | Six cases, and the data that they share in `setup.yaml` |
 | `pyproject.toml` | Lists agent-evals as a development dependency |
 
-## Run It
+## How to Run the Project
 
-You need Python 3.10 or later and [uv](https://docs.astral.sh/uv/). Without uv, install the packages in `pyproject.toml` with pip, and leave out `uv run`.
+You need Python 3.10 or later and [uv](https://docs.astral.sh/uv/). Without uv, install the packages in `pyproject.toml` with pip and leave out `uv run`.
 
 ```bash
 git clone https://github.com/noahruiz416/agent-evals
@@ -25,9 +25,9 @@ uv run agent-evals run              # test it
 uv run jupyter lab walkthrough.ipynb
 ```
 
-This is free, because a script stands in for the model.
+This is free, because a script takes the place of the model.
 
-## Use a Real Model
+## Using a Real Model
 
 Set `BOOKSHOP_MODEL` to any name that LangChain knows. The agent, the tools and the cases stay the same:
 
@@ -36,7 +36,7 @@ export BOOKSHOP_MODEL=openai:MODEL      # with OPENAI_API_KEY. This costs money
 uv run agent-evals run --runs 1
 ```
 
-`langchain-openai` also works with a local server that has the same interface, such as Ollama. Then it is free:
+`langchain-openai` also works with a local server that has the same interface, such as Ollama. In this case it is free:
 
 ```bash
 ollama pull qwen3:4b

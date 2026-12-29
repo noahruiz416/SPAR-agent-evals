@@ -6,7 +6,7 @@ A Python package that describes, runs and scores tests for any agent. The [READM
 
 - `core/environment.py` runs the mock tools, `core/runner.py` runs the agent, and `core/checks.py` and `core/changes.py` decide what passed.
 - `starter/` is what `init` writes, and `prompt.md` is what `prompt` prints.
-- The contributor guide has [a map of the code](.github/CONTRIBUTING.md#how-the-code-fits-together). The pictures in `docs/images/` are plain SVG.
+- The contributor guide has [a map of the code](.github/CONTRIBUTING.md#structure-of-the-code). The pictures in `docs/images/` are plain SVG.
 
 ## Rules
 
@@ -21,6 +21,16 @@ A Python package that describes, runs and scores tests for any agent. The [READM
 - Use the terms in [docs/writing-cases.md](docs/writing-cases.md#terms), in code, docs and error messages alike.
 - Ask before running anything that costs money.
 - Add changes that a user would notice to [CHANGELOG.md](CHANGELOG.md). The version is in `src/agent_evals/__init__.py`.
+
+## Writing
+
+These rules cover the docs, docstrings, error messages, commits and pull requests. They follow the owner's own writing.
+
+- Start with what something is and who it is for. Do not open with a story, a scene or a slogan.
+- Write full sentences in plain and formal English, without contractions. Give the reason for a choice, such as "Because of this" or "since".
+- Use plain headings that name the topic, such as "Installation" or "Limitations".
+- Give the exact number, and say directly what does not work or was not tested.
+- Do not use em dashes, clipped fragments, emoji, "not just X, but Y" or words such as "seamless", "robust" and "powerful".
 
 ## Checks
 

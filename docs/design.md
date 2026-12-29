@@ -1,19 +1,19 @@
 # Design Notes
 
-Why the kit works the way it does, for people who change it. To use it, you do not need this page.
+This page explains the decisions behind the kit, for people who want to change it. You do not need it to use the kit.
 
 ## Runs
 
 - A crash inside `send()` is a failure of the agent. A crash in `start()` or `close()` is an error, because it is in the connection.
-- The first problem in a report is the one with the earliest step. That is where the change happened, and the reason can be earlier.
-- `Turn` has the fields `error`, `status` and `data`. Without them, a crash, a reply that waits for approval and structured output would be lost. This is hard to change once people have saved reports.
+- The first problem in a report is the one with the earliest step. This is where the change happened, though the reason for it can be earlier.
+- `Turn` has the fields `error`, `status` and `data`. Without them, a crash, a reply that waits for approval and structured output would be lost. Since these fields are in saved reports, they are hard to change later.
 - One event loop lasts for a whole conversation, because async clients often keep a connection.
 - A run with a cost limit stops at the first run whose cost is unknown, and keeps what it has.
 
 ## Cases
 
 - In `changed`, an item replaces the starting item that has the same first field.
-- Fields that a case does not mention count as changes too, such as a `cc` on a message. This is strict, and some cases need `any`.
+- Fields that a case does not mention count as changes too, such as a `cc` on a message. This is strict, so some cases need `any`.
 - YAML normally reads `14:00` as 840 and `no` as false. The loader in `core/cases.py` keeps them as text.
 - `validate` rejects a case that passes for an agent that does nothing. Such a case is easy to write by accident, for example with only a `never` rule.
 - The kit does not call a model to write cases. It prints a prompt for a coding agent, which can also read the code and the requirements, so the kit needs no API key.
@@ -28,11 +28,11 @@ Why the kit works the way it does, for people who change it. To use it, you do n
 
 ## Traces
 
-- Spans are read in the OpenInference format, so everything that sends traces to Phoenix works. The root span often holds the internal state of a framework. If it is not plain text, the message and the reply come from the calls to the model.
+- Spans are read in the OpenInference format, which is the one that Phoenix uses. The root span often holds the internal state of a framework. If it is not plain text, the message and the reply come from the calls to the model.
 - Some frameworks log the value of a single tool argument without its name. The arguments then come from the model call that asked for the tool.
 - If a framework and the client of a provider both log the same model call, only the outer one is counted.
 
 ## Open Questions
 
-- A case can only describe the last reply and the final state. Expectations for each turn would make a check such as `asked_before_refund` part of the case format.
+- A case can only describe the last reply and the final state. With expectations for each turn, a check such as `asked_before_refund` could be part of the case format.
 - An injected failure applies to a tool. If an agent makes two calls to the same tool at once, `times: 1` fails one of them at random. An optional filter on the arguments would fix this.
