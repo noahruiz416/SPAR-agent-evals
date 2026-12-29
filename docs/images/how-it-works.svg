@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" role="img" aria-labelledby="t d">
+  <title id="t">How a run works</title>
+  <desc id="d">A case file has a setup, an input and an expected result. The setup fills the state that the mock tools work on. The input is sent to your agent, which keeps its real model and prompt. The agent calls the mock tools, and they read and change the state. After the run, the checks compare the reply, the tool calls and the state with the expected result, and the result goes into a report.</desc>
+  <style>
+    svg { --bg: #fff; --ink: #1f2328; --soft: #59636e; --line: #818b98; --fill: #f6f8fa; --red: #cf222e; }
+    @media (prefers-color-scheme: dark) { svg { --bg: #0d1117; --ink: #f0f6fc; --soft: #9198a1; --line: #6e7681; --fill: #151b23; --red: #ff7b72; } }
+    .bg { fill: var(--bg); }
+    text { font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; fill: var(--ink); }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+    .note { fill: var(--soft); font-size: 13px; }
+    .key { font-weight: 600; }
+    .r { fill: var(--red); }
+    .mid { text-anchor: middle; }
+    path { fill: none; stroke: var(--line); stroke-width: 1.5; }
+    path.red { stroke: var(--red); }
+    rect.b { fill: var(--fill); stroke: var(--line); stroke-width: 1.5; }
+  </style>
+  <rect class="bg" width="900" height="300"/>
+  <rect class="b" x="20" y="40" width="180" height="220" rx="6"/>
+  <text class="key mid" x="110" y="28">Case (YAML)</text>
+  <text class="code key mid" x="110" y="85">input</text>
+  <text class="note mid" x="110" y="104">messages from the user</text>
+  <text class="code key mid" x="110" y="150">setup</text>
+  <text class="note mid" x="110" y="169">the starting data</text>
+  <text class="code key mid" x="110" y="215">expected</text>
+  <text class="note mid" x="110" y="234">what should be true</text>
+  <rect class="b" x="330" y="40" width="180" height="75" rx="6"/>
+  <text class="key mid" x="420" y="66">Your agent</text>
+  <text class="note mid" x="420" y="88">real model and prompt</text>
+  <rect class="b" x="330" y="150" width="180" height="75" rx="6"/>
+  <text class="key mid" x="420" y="176">Mock tools</text>
+  <text class="note mid" x="420" y="198">run in memory</text>
+  <rect class="b" x="620" y="95" width="130" height="75" rx="6"/>
+  <text class="key mid" x="685" y="121">Checks</text>
+  <text class="note mid" x="685" y="143">written in code</text>
+  <rect class="b" x="800" y="95" width="85" height="75" rx="6"/>
+  <text class="key mid" x="842.5" y="121">Report</text>
+  <text class="note mid" x="842.5" y="143">JSON, text</text>
+  <path d="M200 77 L328 77"/>
+  <path d="M322 72 L328 77 L322 82"/>
+  <path d="M200 187 L328 187"/>
+  <path d="M322 182 L328 187 L322 192"/>
+  <path d="M400 115 L400 148"/>
+  <path d="M395 142 L400 148 L405 142"/>
+  <path d="M440 150 L440 117"/>
+  <path d="M435 123 L440 117 L445 123"/>
+  <text class="note" x="452" y="138">tool calls</text>
+  <path d="M510 77 L565 77 L565 120 L618 120"/>
+  <path d="M612 115 L618 120 L612 125"/>
+  <path d="M510 187 L565 187 L565 145 L618 145"/>
+  <path d="M612 140 L618 145 L612 150"/>
+  <text class="note" x="574" y="82">reply</text>
+  <text class="note" x="574" y="190">changes</text>
+  <path d="M200 245 L685 245 L685 172"/>
+  <path d="M680 178 L685 172 L690 178"/>
+  <path d="M750 132 L798 132"/>
+  <path d="M792 127 L798 132 L792 137"/>
+</svg>

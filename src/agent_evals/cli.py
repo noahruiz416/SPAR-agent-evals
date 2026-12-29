@@ -22,9 +22,9 @@ from .baseline import BEHAVIORS
 from .core.cases import Case, CaseError, read_cases
 from .core.compare import compare
 from .core.environment import Environment, describe
-from .core.report import Report
+from .core.report import Report, RunResult, line, transcript
 from .core.runner import AgentSpec, evaluate, run_case
-from .core.checks import Result, forbidden_tools, replied, step_limit, ungrounded_values
+from .core.checks import Check, Result, forbidden_tools, replied, step_limit, ungrounded_values
 from .core.run_record import Run
 from .core.scoring import name_checks, score, score_run
 from .core.suite import Suite
@@ -49,6 +49,9 @@ HERE = Path(__file__).parent
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = build_parser().parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):     # some consoles cannot print an emoji, and the report should still be shown
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
     try:
         return args.run(args)
     except (ValueError, OSError) as error:      # a mistake in a file or an option, so the message is enough
@@ -61,10 +64,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
 
 class BrokenTarget(Exception):
-    """The Python file of the user does not load. It shows their lines of the traceback, and not those of the kit."""
+    """The Python file of the user does not load. Only their lines of the traceback are shown."""
 
     def __init__(self, target: str, cause: Exception):
-        shown = error = traceback.TracebackException.from_exception(cause)
+        shown = traceback.TracebackException.from_exception(cause)
+        error: Optional[traceback.TracebackException] = shown
         while error:
             error.stack = traceback.StackSummary.from_list(
                 [f for f in error.stack if not f.filename.startswith((str(HERE), "<frozen")) and "importlib" not in f.filename])
@@ -76,13 +80,13 @@ class BrokenTarget(Exception):
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="agent-evals", description="Describe, run and score tests for any agent.")
+    parser = argparse.ArgumentParser(prog="agent-evals", description="Test AI agents with mock tools and your own data.")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(required=True, metavar="command")
 
     start = commands.add_parser("init", help="write a folder with a working setup to change")
     start.add_argument("folder", nargs="?", type=Path, default=Path("evals"), help="a new folder (default: evals)")
-    start.add_argument("--framework", choices=FRAMEWORKS, help="start from an agent in this framework, not from plain Python")
+    start.add_argument("--framework", choices=FRAMEWORKS, help="start from an agent in this framework instead of plain Python")
     start.set_defaults(run=init_command)
 
     run = commands.add_parser("run", help="run the cases against your agent")
@@ -97,6 +101,12 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--out", type=Path, help="save the report as JSON, with everything the agent said and did")
     run.set_defaults(run=run_command)
 
+    read = commands.add_parser("show", help="print a saved report again, or a whole run from it")
+    read.add_argument("report", type=Path)
+    read.add_argument("--case", help="print what was said and done in a run of this case")
+    read.add_argument("--run", type=int, dest="attempt", metavar="NUMBER", help="which run of the case (default: the first one that did not pass)")
+    read.set_defaults(run=show_command)
+
     side = commands.add_parser("compare", help="put two or more saved reports side by side")
     side.add_argument("reports", nargs="+", type=Path)
     side.add_argument("--minimum", type=float, default=0, help="success rate needed to be ranked (default: 0)")
@@ -110,6 +120,7 @@ def build_parser() -> argparse.ArgumentParser:
     look = commands.add_parser("traces", help="list recorded conversations, and point out the ones to read first")
     look.add_argument("source", help=TRACES)
     look.add_argument("--since", help="leave out what ended before this time, such as 2026-12-01")
+    look.add_argument("--id", help="print this whole conversation instead of the list")
     look.add_argument("--limit", type=int, default=20, help="the most conversations to list (default: 20)")
     look.add_argument("--target", help="also look for the forbidden tools and the step limit of this agent. " + TARGET)
     look.set_defaults(run=traces_command)
@@ -117,7 +128,7 @@ def build_parser() -> argparse.ArgumentParser:
     sketch = commands.add_parser("draft", help="turn a trace into a case that a person can finish")
     sketch.add_argument("source", help=TRACES)
     sketch.add_argument("--id", help="which conversation to use, if there is more than one")
-    sketch.add_argument("--out", type=Path, help="write the case here, and never over a file that exists")
+    sketch.add_argument("--out", type=Path, help="write the case to this file, which must not exist yet")
     sketch.set_defaults(run=draft_command)
 
     guide = commands.add_parser("prompt", help="print a prompt for a coding agent that drafts cases for you")
@@ -155,13 +166,39 @@ def run_command(args: argparse.Namespace) -> int:
         if unknown:
             raise ValueError(f"there is no case called {' or '.join(unknown)}")
         suite = Suite([c for c in suite if c.name in args.cases])
+    if args.out:        # checked before the runs, since they can cost money
+        if args.out.is_dir():
+            raise ValueError(f"{args.out} is a folder, so name a file in it, such as {args.out / 'report.json'}")
+        args.out.parent.mkdir(parents=True, exist_ok=True)
     report = evaluate(agent, suite, args.runs, args.timeout, checks, args.max_cost, args.parallel,
                       on_run=lambda case, r: print(f"{r.status:5} {case.name} {r.run.attempt}", file=sys.stderr, flush=True))
     report.selected = args.tags or args.cases
-    if args.out:
-        report.save(args.out)
-    print(report)
+    try:
+        if args.out:
+            report.save(args.out)
+    finally:
+        print(report)
     return 2 if report.kit_broke() or report.stopped else 0 if report.passed else 1
+
+
+def show_command(args: argparse.Namespace) -> int:
+    report = Report.load(args.report)
+    if args.case is None:
+        if args.attempt is not None:
+            raise ValueError("--run needs --case, to say which case the run is from")
+        print(report)
+        return 0
+    found = next((c for c in report.cases if c.case.name == args.case), None)
+    if found is None:
+        raise ValueError(f"there is no case called {args.case} in {args.report}")
+    runs = [r for r in found.runs if args.attempt in (None, r.run.attempt)]
+    if not runs:
+        raise ValueError(f"{args.case} has no run {args.attempt}" if args.attempt is not None else f"{args.case} was not run")
+    result: RunResult = next((r for r in runs if r.status != "pass"), runs[0])
+    print(f"{line(found)}\n\nRun {result.run.attempt}\n\n{transcript(result.run)}\n\nChecks:")
+    for name, check in result.checks.items():
+        print(f"  {name}: {check.status}{f', {check.reason}' if check.reason else ''}")
+    return 0
 
 
 def compare_command(args: argparse.Namespace) -> int:
@@ -175,7 +212,10 @@ def compare_command(args: argparse.Namespace) -> int:
 
 
 def validate_command(args: argparse.Namespace) -> int:
-    agent, checks, unreadable, problems, seen, count = None, [], None, [], {}, 0
+    agent, unreadable, count = None, None, 0
+    checks: list = []
+    problems: list[str] = []
+    seen: dict[tuple[str, str], str] = {}
     target, reason = args.target or nearest_evals(args.path), None
     try:
         if target:
@@ -187,7 +227,7 @@ def validate_command(args: argparse.Namespace) -> int:
     except BrokenTarget as error:
         if args.target:
             raise
-        reason = f"{target} does not load: {describe(error.__cause__).splitlines()[0]}"
+        reason = f"{target} does not load: {describe(error.__cause__ or error).splitlines()[0]}"
     if reason:
         print(f"The cases were not compared with the agent, because {reason}\n", file=sys.stderr)
     for file, case in read_cases(args.path):
@@ -273,7 +313,15 @@ def about(target: str) -> str:
 
 def traces_command(args: argparse.Namespace) -> int:
     """Without a case nobody knows the right answer, so this only finds suspects for a person to read."""
-    checks = [replied, tools_worked, ungrounded_values]
+    if args.limit < 1:
+        raise ValueError("limit must be at least 1")
+    if args.id:
+        chosen = open_source(args.source).get(args.id)
+        if chosen is None:
+            raise ValueError(f"there is no conversation {args.id} in {args.source}")
+        print(transcript(chosen))
+        return 0
+    checks: list[Check] = [replied, tools_worked, ungrounded_values]
     if args.target:
         agent, _, _ = load_target(args.target)
         checks += [forbidden_tools(agent.forbidden)] if agent.forbidden else []
@@ -294,7 +342,8 @@ def traces_command(args: argparse.Namespace) -> int:
         if run.missing:
             print(f"    not logged: {', '.join(run.missing)}")
     print(f"\n{len(results)} conversation{'s' * (len(results) != 1)}, {suspects} to read first. These checks do not know the right answer, so the others "
-          f"can be wrong too.\nTo turn one into a case: agent-evals draft {args.source} --id ID --out evals/drafts/NAME.yaml")
+          f"can be wrong too.\n\nTo read one: agent-evals traces {args.source} --id ID\n"
+          f"To turn one into a case: agent-evals draft {args.source} --id ID --out evals/drafts/NAME.yaml")
     return 0
 
 
@@ -342,9 +391,10 @@ def import_target(target: str) -> ModuleType:
         raise ValueError(f"there is no {target}, which should be {TARGET}")
     sys.path.insert(0, str(path.parent))
     spec = importlib.util.spec_from_file_location(path.stem, path)
-    module = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader     # there always is one for a .py file
+    loader, module = spec.loader, importlib.util.module_from_spec(spec)
     sys.modules[path.stem] = module
-    load(target, lambda: spec.loader.exec_module(module))
+    load(target, lambda: loader.exec_module(module))
     return module
 
 

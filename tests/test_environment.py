@@ -1,10 +1,11 @@
 """The environment records what the agent did, and never lets a mistake in the test look like a failure."""
 
+import asyncio
 import inspect
 
 import pytest
 
-from agent_evals import CaseError, Environment, KitError, ToolError, mock_tool
+from agent_evals import AgentSpec, CaseError, Environment, KitError, ToolError, evaluate, mock_tool
 from tests.helpers import TOOLS, case, run_once
 
 
@@ -237,3 +238,71 @@ def test_the_defaults_of_the_real_tool_are_not_shared_between_calls():
     env = world(tools=[])
     env._tools["mock"] = mock
     assert env.tools["mock"]() == env.tools["mock"]() == ["a"] and real.__defaults__ == ([],)
+
+
+def test_a_failure_can_be_for_one_input_only():
+    failure = {"tool": "read_sales", "input": {"quarter": "Q2"}, "error": "timeout", "times": 1}
+    read = world(sales={"Q2": 1, "Q3": 4200}, failures=[failure]).tools["read_sales"]
+    assert read("Q3") == 4200
+    with pytest.raises(ToolError, match="timeout"):
+        read("Q2")
+    assert read(quarter="Q2") == 1
+    with pytest.raises(CaseError, match="the failure of read_sales names year, which does not exist"):
+        world(failures=[{**failure, "input": {"year": 2026}}])
+
+
+def test_a_failure_for_an_input_sees_the_defaults():
+    def search(title: str, limit: int = 10): ...
+
+    env = Environment(case(failures=[{"tool": "search", "input": {"limit": 10}, "error": "timeout"}]),
+                      [mock_tool(like=search)(lambda state, title, limit: limit)])
+    env._start_conversation()
+    env._start_turn("hello")
+    assert env.tools["search"]("x", limit=5) == 5
+    with pytest.raises(ToolError, match="timeout"):
+        env.tools["search"]("x")
+
+
+async def cancel_later(order: str) -> str:
+    """Cancel an order."""
+
+
+@mock_tool(like=cancel_later, changes=["sales"])
+def cancel_with_a_plain_mock(state, order):
+    state["sales"][order] = 0
+    return "cancelled"
+
+
+@mock_tool("cancel_later", changes=["sales"])
+async def cancel_with_an_async_mock(state, order: str) -> str:
+    """Cancel an order."""
+    state["sales"][order] = 0
+    return "cancelled"
+
+
+@pytest.mark.parametrize("tool", [cancel_with_a_plain_mock, cancel_with_an_async_mock])
+def test_the_agent_awaits_the_mock_of_an_async_tool(tool):
+    def start(env):
+        cancel = env.tools["cancel_later"]
+        assert inspect.iscoroutinefunction(cancel) and str(inspect.signature(cancel)) == "(order: str) -> str"
+
+        async def ask(message):
+            return await cancel(order="Q3")
+
+        return ask
+
+    expected = {"answer": {"contains": "cancelled"}, "changed": {"sales": {"Q3": 0}}}
+    report = evaluate(AgentSpec(start=start, tools=[tool]), [case(expected)], runs=1)
+    assert report.passed, str(report)
+
+
+def test_an_async_mock_cannot_wait_for_anything():
+    @mock_tool
+    async def slow(state):
+        await asyncio.sleep(0)
+
+    async def act(tools, message, env):
+        return await tools["slow"]()
+
+    report = evaluate(AgentSpec(start=lambda env: lambda message: act(env.tools, message, env), tools=[slow]), [case()], runs=1)
+    assert report.kit_broke() and "an async mock tool cannot wait for anything" in str(report)

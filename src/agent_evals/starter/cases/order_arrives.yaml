@@ -12,4 +12,4 @@ input:                              # conversations, each a list of messages
 
 expected:
   answer: {contains: January 3}
-  path: [{call: find_order}]        # it has to look, and not guess
+  path: [{call: find_order}]        # it has to look the order up

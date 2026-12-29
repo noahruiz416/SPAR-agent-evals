@@ -36,9 +36,10 @@ class FileSource(Source):
             for where, record in read(file):
                 try:
                     if self.convert:
-                        record = self.convert(record)
-                        if record is None:
+                        converted = self.convert(record)
+                        if converted is None:
                             continue
+                        record = converted
                     if spans.is_span(record):
                         found.append(record)
                     elif "conversations" in record:

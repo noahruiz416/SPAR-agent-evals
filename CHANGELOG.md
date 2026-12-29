@@ -2,6 +2,34 @@
 
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor version can change the interface.
 
+## 0.6.0
+
+Added:
+
+- `turns` in a case describes what should be true after a certain message. This covers agents that have to ask before they do something, which needed a check in Python before.
+- `input` in `failures` limits a failure to calls with certain arguments.
+- `agent-evals show REPORT` prints a saved report again, and `--case NAME` prints everything that was said and done in one run.
+- `agent-evals traces SOURCE --id ID` prints a whole conversation.
+- Mock tools can be async. With `like=`, a mock of an async tool is async as well.
+- The report shows the cost if every run reported it.
+- More private data is removed from traces: Google and Hugging Face keys, private keys, passwords in addresses and phone numbers with spaces.
+
+Changed:
+
+- `10` is no longer found in "10:30", in the same way that `200` is not found in "4,200".
+- A case that was never started because the run was cut short is shown as `NOT RUN` instead of `N/A`.
+- `contains` with an empty text is a mistake, since every reply contains it.
+- A `timeout` or `max_cost` of 0 or less is a mistake.
+- Reports that are saved with this version cannot be read by older ones. Older reports can still be read.
+
+Fixed:
+
+- `run --out` with the path of a folder ran every case and then lost the results. The path is now checked first, and the report is printed even if it cannot be saved.
+- A phrase was not found if the model wrote a part of it in bold, or with a special hyphen. `$40` was not found in "US$40".
+- A report with an emoji could not be printed on a console without Unicode.
+- An agent that awaits its tools crashed with every mock tool.
+- `compare` names the file if it is not a saved report.
+
 ## 0.5.0
 
 Added:

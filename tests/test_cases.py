@@ -103,3 +103,8 @@ def test_keys_are_text_in_python_as_well(tmp_path):
     assert found.state == {"orders": {"17": "x"}} and found.expected == {"changed": {"orders": {"17": "y"}}}
     with pytest.raises(CaseError, match="17 is there twice"):
         load(tmp_path, GOOD.replace("setup: {now: 2026-12-28 09:00}", 'setup: {now: 2026-12-28 09:00, orders: {17: a, "17": b}}'))
+
+
+def test_an_empty_text_would_be_in_every_reply(tmp_path):
+    with pytest.raises(CaseError, match="contains has an empty text"):
+        load(tmp_path, GOOD.replace("contains: hello", "contains: ['']"))

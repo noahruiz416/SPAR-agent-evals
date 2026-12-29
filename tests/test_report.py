@@ -5,9 +5,9 @@ import json
 
 import pytest
 
-from agent_evals import Report, Result, Suite, evaluate
-from agent_evals.core.report import CaseResult, RunResult
-from tests.helpers import case, spec
+from agent_evals import Reply, Report, Result, Suite, ToolError, evaluate
+from agent_evals.core.report import CaseResult, RunResult, transcript
+from tests.helpers import case, run_once, spec
 
 
 def result(severity, *statuses, name="a"):
@@ -67,3 +67,39 @@ def test_the_report_says_what_the_agent_said():
     changed = case(expected={"changed": {"notes": [{"text": "x"}]}})
     text = str(evaluate(spec(lambda *_: "I saved it."), [changed], runs=2))
     assert text.count("The agent said: 'I saved it.'") == 1
+
+
+def test_a_transcript_has_everything_that_happened():
+    def act(tools, message, env):
+        env.handoff("boss", "helper")
+        env.model_call("helper", "example-model", tokens_in=1200, tokens_out=30)
+        for text in ("x", ""):
+            try:
+                tools["add_note"](text)
+            except ToolError:
+                pass
+        return Reply("Shall I?\nIt is ready.", "waiting_for_approval")
+
+    result, _ = run_once(act, case({"changed": {"notes": ["x"]}}))
+    assert transcript(result.run) == """\
+User:   What were the Q3 sales?
+        [boss] handed off to helper
+        [helper] model call to example-model: 1,200 tokens in, 30 tokens out
+        [helper] add_note(text=x) -> saved   (changed notes)
+        [helper] add_note(text=) -> failed: the note is empty
+Agent:  Shall I?
+        It is ready. (waiting for approval)"""
+
+
+def test_the_cost_is_shown_if_every_run_reported_it():
+    def act(tools, message, env):
+        env.model_call("helper", "m", cost=0.01)
+        return "4200"
+
+    assert "Cost: $0.0200" in str(evaluate(spec(act), [case()], runs=2))
+    assert "Cost" not in str(evaluate(spec(lambda *_: "4200"), [case()], runs=1))
+
+
+def test_a_case_that_was_not_run_says_so():
+    report = evaluate(spec(lambda *_: "4200"), [case(), dataclasses.replace(case(), name="other")], runs=1, max_cost=1)
+    assert "other   NOT RUN   major" in str(report)

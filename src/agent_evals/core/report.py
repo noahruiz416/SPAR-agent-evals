@@ -12,8 +12,9 @@ from pathlib import Path
 from typing import Any, Optional, Union
 
 from .cases import SEVERITIES, Case
+from .changes import show
 from .checks import Result, Status
-from .run_record import Run
+from .run_record import Run, Step
 
 SCHEMA_VERSION = "0.1"
 
@@ -34,7 +35,7 @@ class RunResult:
         bad = [(n, r) for n, r in self.checks.items() if r.status == self.status]
         if self.status not in ("fail", "error"):
             return None
-        return min(bad, key=lambda pair: order.get(pair[1].step, len(order)))
+        return min(bad, key=lambda pair: order.get(pair[1].step or "", len(order)))
 
 
 @dataclass
@@ -65,7 +66,7 @@ class CaseResult:
                     text += f"\nFirst failure: {place(r.run, result.step)}"
                 same.setdefault(text, []).append(r.run.attempt)
                 reply = last_reply(r.run)
-                if name != "answer" and reply:      # that check already quotes it
+                if name not in ("answer", "turns") and reply:       # these checks already quote one
                     replies.setdefault(text, f"\nThe agent said: {reply!r}")
         return "\n\n".join(f"Run{'s' * (len(attempts) > 1)} {', '.join(map(str, attempts))}: {text}{replies.get(text, '')}"
                            for text, attempts in same.items())
@@ -102,7 +103,12 @@ class Report:
 
     @classmethod
     def load(cls, path: Union[str, Path]) -> "Report":
-        return cls.from_json(Path(path).read_text(encoding="utf-8"))
+        text = Path(path).read_text(encoding="utf-8")
+        try:
+            return cls.from_json(text)
+        except (KeyError, TypeError, ValueError) as error:
+            reason = "it is not JSON" if isinstance(error, json.JSONDecodeError) else str(error)
+            raise ValueError(f"{path} cannot be read as a saved report: {reason}") from None
 
     def to_json(self) -> str:
         data: dict[str, Any] = {"schema_version": SCHEMA_VERSION,
@@ -117,7 +123,8 @@ class Report:
         data = json.loads(text)
         found = data.pop("schema_version", None) if isinstance(data, dict) else None
         if found != SCHEMA_VERSION:
-            raise ValueError(f"this is not a report, or its version {found} is not supported")
+            raise ValueError("it has no schema version" if found is None else
+                             f"schema version {found} is not supported, expected {SCHEMA_VERSION}")
         data.pop("major_pass_rate", None)       # from before 0.4.0
         data["selected"] = data.pop("only", None) or data.get("selected", [])       # its name before 0.5.0
         data["cases"] = [
@@ -129,9 +136,10 @@ class Report:
     def __str__(self) -> str:
         sections = [self.summary()]
         sections += [f"{line(c)}\n\n{c.problems()}".rstrip() for c in self.not_passed()]
-        passed = [line(c) for c in self.cases if c.status == "pass"]
+        passed = [c for c in self.cases if c.status == "pass"]
         if passed:
-            sections.append("\n".join(passed))
+            width = max(len(c.case.name) for c in passed)
+            sections.append("\n".join(line(c, width) for c in passed))
         for title, names in (("Baseline scenarios that are not set up", self.unfilled), ("Skipped", self.skipped)):
             if names:
                 sections.append(f"{title}:\n" + "\n".join(f"  {n}: {why}" for n, why in names.items()))
@@ -143,6 +151,10 @@ class Report:
                  + (f". Only {', '.join(self.selected)} was run" if self.selected else "")]
         if self.stopped:
             lines.append(f"Incomplete: {self.stopped}")
+        costs = [r.run.total("cost") for c in self.cases for r in c.runs]
+        known = [c for c in costs if c is not None]
+        if known and len(known) == len(costs):
+            lines.append(f"Cost: ${sum(known):.4f}")
         tags: dict[str, list[bool]] = {}
         for c in self.cases:
             for tag in c.case.tags:
@@ -150,14 +162,56 @@ class Report:
         return "\n".join(lines + [f"  {tag}: {sum(ok)}/{len(ok)}" for tag, ok in tags.items()])
 
 
-def line(c: CaseResult) -> str:
-    return f"{c.case.name}   {c.status.upper()}   {c.passed}/{len(c.runs)} runs passed   {c.case.severity}"
+def line(c: CaseResult, width: int = 0) -> str:
+    status = f"{c.status.upper()}   {c.passed}/{len(c.runs)} runs passed" if c.runs else "NOT RUN"
+    return f"{c.case.name:{width}}   {status}   {c.case.severity}"
+
+
+def transcript(run: Run, limit: int = 500) -> str:
+    """The whole run as text: what the user said, what the agent called and what it replied."""
+    several = len({s.agent for s in run.steps()}) > 1
+    lines: list[str] = []
+    for number, conversation in enumerate(run.conversations, 1):
+        if len(run.conversations) > 1:
+            lines += [*([""] if lines else []), f"Conversation {number}"]
+        for turn in conversation.turns:
+            lines.append(f"User:   {indent(turn.input, limit)}")
+            for step in turn.steps:
+                lines.append(f"        {f'[{step.agent}] ' if several else ''}{describe_step(step, limit)}")
+            if turn.output is not None:
+                waiting = " (waiting for approval)" if turn.status == "waiting_for_approval" else ""
+                lines.append(f"Agent:  {indent(turn.output, limit)}{waiting}")
+            else:
+                lines.append(f"Agent:  no reply{f', because {turn.error}' if turn.error else ' was logged'}")
+    if run.kit_error:
+        lines.append(f"Kit error: {run.kit_error}")
+    return "\n".join(lines)
+
+
+def describe_step(step: Step, limit: int) -> str:
+    if step.type == "handoff":
+        return f"handed off to {step.name}"
+    if step.type == "model_call":
+        tokens = [f"{n:,} tokens {way}" for n, way in ((step.tokens_in, "in"), (step.tokens_out, "out")) if n is not None]
+        return f"model call to {step.name}" + (f": {', '.join(tokens)}" if tokens else "") + (f", failed: {step.error}" if step.error else "")
+    given = step.input if isinstance(step.input, dict) else {} if step.input is None else {"input": step.input}
+    result = f"failed: {step.error}" if step.error else shorten(show(step.output), limit)
+    changed = f"   (changed {', '.join(step.extra['changed'])})" if step.extra.get("changed") else ""
+    return f"{step.name}({shorten(', '.join(f'{k}={show(v)}' for k, v in given.items()), limit)}) -> {result}{changed}"
+
+
+def indent(text: str, limit: int) -> str:
+    return shorten(text, limit).replace("\n", "\n        ")
+
+
+def shorten(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[:limit] + "..."
 
 
 def last_reply(run: Run, limit: int = 300) -> Optional[str]:
     turns = [t for c in run.conversations for t in c.turns]
     text = turns[-1].output if turns else None
-    return text if not text or len(text) <= limit else text[:limit] + "..."
+    return shorten(text, limit) if text else None
 
 
 def place(run: Run, step_id: str) -> str:

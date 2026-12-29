@@ -42,9 +42,12 @@ class Source:
             run = self._clean(run)
             if filter is None or filter(run):
                 found.append((last, run))
-        if all(last for last, _ in found):
-            found.sort(key=lambda pair: pair[0])
-        runs = [run for _, run in found]
+        dated = [(last, run) for last, run in found if last is not None]
+        if len(dated) == len(found):
+            dated.sort(key=lambda pair: pair[0])
+            runs = [run for _, run in dated]
+        else:
+            runs = [run for _, run in found]
         return runs if limit is None else runs[max(0, len(runs) - limit):]
 
     def get(self, id: str) -> Optional[Run]:
@@ -86,7 +89,9 @@ def join(session: str, records: list[dict]) -> Run:
     """Turns that were logged one by one become one run. What the log does not have is listed in `missing`."""
     if all(r.get("time") for r in records):
         records = sorted(records, key=lambda r: parse_time(r["time"]))
-    turns, missing, versions, count = [], set(), {}, 0
+    turns, count = [], 0
+    missing: set[str] = set()
+    versions: dict[str, str] = {}
     for record in records:
         versions.update(record.get("versions") or {})
         if "output" not in record:

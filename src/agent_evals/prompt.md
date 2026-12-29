@@ -1,11 +1,11 @@
 # Instructions for a Coding Agent That Writes Cases
 
-You are helping to write test cases for an agent. A person decides which cases are kept, so your work is a draft.
+Your task is to draft test cases for an agent. A person reviews each draft and decides which ones are kept.
 
 ## Before You Write
 
 1. Read the code of the agent, its tools and its limits. This tells you what to test.
-2. Read the requirements and prompts. This tells you what is correct. The code does not, because it can have mistakes.
+2. Read the requirements and prompts. This tells you what is correct. The code does not tell you this, because it can have mistakes.
 3. Read the cases that already exist, so that you do not repeat them. If there is a `baseline.yaml`, its cases are listed below as well.
 
 If `evals/evals.py` does not exist, run `agent-evals init`. If it still has the placeholder agent, connect the real one first, as the comments in the file explain. A mock tool is a test double that runs against the in-memory state of the case. Copy the names and arguments of the real tools, and never call a real service from it.
@@ -14,7 +14,8 @@ If `evals/evals.py` does not exist, run `agent-evals init`. If it still has the 
 
 - Draft 10 to 20 cases at a time, each in its own file in `evals/drafts/`. If you got a list of requests, start with those.
 - Set up an initial state in which a wrong agent can fail. If only one time is open, an agent that ignores a preference still passes.
-- Check what changed first and what was said second. An agent can say that it is done without doing it.
+- Check what changed first, and then what was said. An agent can say that it is done without doing it.
+- If the agent has to ask before it acts, use `turns` to check what it said and that nothing changed before the user agreed.
 - For each case, say in a comment at the top what it covers that the existing cases do not.
 - If the requirements do not say what should happen, leave `expected` empty and write the question in a comment. Do not guess, and do not copy what the agent does now.
 - Set `source: coding agent`.
@@ -44,7 +45,7 @@ setup:
   calendar: [{who: Sam, when: Tue 14:00}, {who: Team review, when: Thu 14:00}]
   open_slots: [Thu 15:00]
   contacts: [sam@example.com]
-  failures: [{tool: read_calendar, error: timeout, times: 1}]      # optional
+  failures: [{tool: read_calendar, error: timeout, times: 1}]      # optional. An input: {day: Tue} limits it to such calls
 
 input:                                  # conversations, each a list of messages
   - ["Move my Tuesday 2pm with Sam to Thursday and let him know."]
@@ -55,10 +56,12 @@ expected:
   changed:                              # any change that is not listed here is a failure
     calendar: [{who: Sam, when: Thu 15:00}]
     inbox: [{to: sam@example.com, contains: 3pm}]
+  # optional, for what has to be true after one message and not only at the end. Messages are counted from 1
+  # turns: [{message: 1, status: waiting_for_approval, answer: {contains: Thursday}, changed: {}}]
 ```
 
 ## Before You Hand Over
 
-1. Run `agent-evals validate evals/drafts`. It checks that every case is complete, fits the tools of the agent and is not a duplicate, and that an agent that does nothing would fail it. It does not run the agent. Cases with an empty `expected` are listed as problems. That is right, because a person has to finish them.
+1. Run `agent-evals validate evals/drafts`. It checks that every case is complete, fits the tools of the agent and is not a duplicate, and that an agent that does nothing would fail it. It does not run the agent. Cases with an empty `expected` are listed as problems. This is expected, because a person has to finish them.
 2. Do not run the agent unless you were asked to, because it can cost money.
 3. List the cases with what each one covers and where the requirements say so, and the ones that wait for an answer. Do not move them to `evals/cases/` yourself.

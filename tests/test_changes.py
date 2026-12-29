@@ -2,7 +2,7 @@
 
 import pytest
 
-from agent_evals.core.changes import missing_text, problems
+from agent_evals.core.changes import missing_text, problems, says
 
 SAM, REVIEW = {"who": "Sam", "when": "Tue 14:00"}, {"who": "Review", "when": "Thu 14:00"}
 MOVED = {"who": "Sam", "when": "Thu 15:00"}
@@ -97,7 +97,7 @@ def test_text():
     assert not missing_text({"contains": ["Thursday", "3PM"]}, "See you thursday at 3pm.")
     assert missing_text({"contains": "3pm"}, "See you at 13pm") == ["3pm"]
     assert not missing_text({"contains_any": ["3pm", "3:00 pm"]}, "at 3:00\npm")
-    assert missing_text({"contains_any": ["3pm", "15:00"]}, "at 9am") == ["3pm or 15:00"]
+    assert missing_text({"contains_any": ["3pm", "15:00"]}, "at 9am") == ["any of [3pm, 15:00]"]
 
 
 def test_an_item_that_changed_is_not_called_added_and_removed():
@@ -129,3 +129,22 @@ def test_a_number_is_not_found_inside_another(phrase, text, found):
 def test_a_field_that_was_added_or_removed():
     assert "note was added as x" in problems({}, {"x": [{"id": 1}]}, {"x": [{"id": 1, "note": "x"}]})[0].reason
     assert "note was removed, and was x" in problems({}, {"x": [{"id": 1, "note": "x"}]}, {"x": [{"id": 1}]})[0].reason
+
+
+@pytest.mark.parametrize("text, phrase, found", [
+    ("It arrives on January **3**.", "January 3", True),
+    ("**January** 3", "January 3", True),
+    ("This is **bold**", "**", True),
+    ("It costs US$40.", "$40", True),
+    ("It costs $400.", "$40", False),
+    ("a non\u2011refundable ticket", "non-refundable", True),
+    ("open 9\u201310am", "9-10am", True),
+    ("cafe\u0301", "caf\u00e9", True),
+    ("It leaves at 10:30.", "10", False),
+    ("It leaves at 10:30.", "30", False),
+    ("It leaves at 10:30.", "10:30", True),
+    ("It leaves at 10:00.", "10", True),
+    ("It leaves Tue 14:00.", "Tue 14", True),
+])
+def test_the_way_a_model_writes_does_not_matter(text, phrase, found):
+    assert says(text, phrase) is found

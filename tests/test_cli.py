@@ -1,5 +1,8 @@
 """The exit codes and output that CI depends on."""
 
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -7,8 +10,9 @@ import pytest
 from agent_evals import Report, baseline
 from agent_evals.cli import main
 
+ROOT = Path(__file__).parents[1]
 EVALS = """
-from tests.helpers import case, spec
+from tests.helpers import case, read_sales, spec
 from agent_evals import mock_tool
 
 @mock_tool()
@@ -18,7 +22,7 @@ def bad(state):
 def act(tools, message, env):
     {body}
 
-agent = spec(act, tools=[bad])
+agent = spec(act, tools=[bad, read_sales])
 suite = [case()]
 """
 
@@ -183,3 +187,48 @@ def test_validate_never_skips_the_agent_quietly(tmp_path, monkeypatch, capsys):
     (folder / "evals.py").unlink()
     (tmp_path / ".git").mkdir()
     assert main(["validate", "evals/support/cases"]) == 0 and "there is no evals.py" in capsys.readouterr().err
+
+
+def test_a_bad_place_for_the_report_is_noticed_before_anything_runs(tmp_path, capsys):
+    assert main(["run", target(tmp_path, "raise SystemExit"), "--out", str(tmp_path)]) == 2
+    shown = capsys.readouterr()
+    assert "is a folder, so name a file in it" in shown.err and "sales" not in shown.err
+
+
+def test_a_report_that_cannot_be_saved_is_still_printed(tmp_path, capsys, monkeypatch):
+    def full(self, path):
+        raise OSError("no space left on device")
+
+    monkeypatch.setattr(Report, "save", full)
+    assert main(["run", target(tmp_path, "return '4200'"), "--runs", "1", "--out", str(tmp_path / "a.json")]) == 2
+    shown = capsys.readouterr()
+    assert "1 of 1 cases passed" in shown.out and "no space left" in shown.err
+
+
+@pytest.mark.parametrize("option, reason", [("--timeout", "timeout must be above 0"), ("--max-cost", "max_cost must be above 0")])
+def test_limits_have_to_make_sense(tmp_path, capsys, option, reason):
+    assert main(["run", target(tmp_path, "return '4200'"), option, "0"]) == 2
+    assert reason in capsys.readouterr().err
+
+
+def test_a_console_without_unicode_still_shows_the_report(tmp_path):
+    evals = target(tmp_path, "return 'no \\U0001f389'")
+    done = subprocess.run([sys.executable, "-m", "agent_evals", "run", evals, "--runs", "1"], capture_output=True, cwd=ROOT,
+                          env={**os.environ, "PYTHONPATH": str(ROOT / "src"), "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"})
+    assert done.returncode == 1 and b"0/1 runs passed" in done.stdout
+
+
+def test_show_prints_a_run_from_a_saved_report(tmp_path, capsys):
+    out = str(tmp_path / "a.json")
+    main(["run", target(tmp_path, "return f\"It was {tools['read_sales']('Q3') + 1}.\""), "--runs", "2", "--out", out])
+    report = capsys.readouterr().out
+    assert main(["show", out]) == 0 and capsys.readouterr().out == report
+    assert main(["show", out, "--case", "sales"]) == 0
+    shown = capsys.readouterr().out
+    assert shown.startswith("sales   FAIL   0/2 runs passed   major\n\nRun 1\n\nUser:   What were the Q3 sales?\n"
+                            "        read_sales(quarter=Q3) -> 4200\nAgent:  It was 4201.\n\nChecks:\n  replied: pass\n")
+    assert "  answer: fail, the last reply does not say 4200" in shown
+    assert main(["show", out, "--case", "sales", "--run", "2"]) == 0 and "Run 2" in capsys.readouterr().out
+    for args, reason in ((["--case", "x"], "there is no case called x"), (["--case", "sales", "--run", "3"], "has no run 3"),
+                         (["--run", "1"], "--run needs --case")):
+        assert main(["show", out, *args]) == 2 and reason in capsys.readouterr().err

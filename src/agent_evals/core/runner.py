@@ -12,7 +12,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Optional, Protocol, Union
 
-from .cases import Case
+from .cases import REPLY_STATUSES, Case
 from .checks import Check
 from .environment import Environment, KitError, MockTool, ToolError, describe, plain
 from .report import CaseResult, Report, RunResult
@@ -73,6 +73,10 @@ def evaluate(agent: AgentSpec, suite: Union[Suite, Iterable[Case]], runs: int = 
     given = suite if isinstance(suite, Suite) else Suite(list(suite))
     if runs < 1 or parallel < 1:
         raise ValueError(f"{'runs' if runs < 1 else 'parallel'} must be at least 1")
+    if timeout <= 0:
+        raise ValueError("timeout must be above 0")
+    if max_cost is not None and max_cost <= 0:
+        raise ValueError("max_cost must be above 0")
     if not given.cases:
         raise ValueError("there are no cases to run")       # otherwise it would look like a pass
     if len({c.name for c in given}) < len(given):
@@ -211,7 +215,7 @@ def send(ask: Ask, message: str, env: Environment, loop: Loop) -> bool:
     if not isinstance(reply, Reply) or not isinstance(reply.text, str):
         env._break(f"the agent must reply with text or a Reply, not {type(reply).__name__}")
         return False
-    if reply.status not in ("done", "waiting_for_approval"):
+    if reply.status not in REPLY_STATUSES:
         env._break(f"{reply.status!r} is not a reply status")
         return False
     try:

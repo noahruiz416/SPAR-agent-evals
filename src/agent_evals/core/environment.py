@@ -1,4 +1,4 @@
-"""The world an agent acts in during a test: mock tools, initial state, injected failures and a fixed clock.
+"""What an agent works with during a test: mock tools, initial state, injected failures and a fixed clock.
 
 Everything the agent does goes through here, so it is also what writes the steps of the run record.
 """
@@ -17,7 +17,7 @@ from typing import Any, Callable, Iterable, Optional, Union
 
 from .cases import Case, CaseError
 from .changes import diff, problems
-from .run_record import Conversation, Step, Turn
+from .run_record import Conversation, Step, StepType, Turn
 
 
 class ToolError(Exception):
@@ -37,6 +37,7 @@ class MockTool:
         self.function = function
         self.name = name
         self.changes = tuple(changes)
+        self.is_async = inspect.iscoroutinefunction(like or function)       # the agent awaits it, as in the product
         self.description = (like and inspect.getdoc(like)) or inspect.getdoc(function) or ""
         signature = signature_of(function)
         parameters = list(signature.parameters.values())
@@ -69,7 +70,7 @@ def mock_tool(name: Union[str, Callable, None] = None, changes: Iterable[str] = 
     if callable(name):
         return MockTool(name, name.__name__, ())
     if like and not hasattr(like, "__name__"):
-        raise TypeError(f"like needs the plain function, and not a {type(like).__name__}. For a tool made with LangChain's "
+        raise TypeError(f"like needs the plain function instead of a {type(like).__name__}. For a tool made with LangChain's "
                         "@tool, that is my_tool.func")
     return lambda function: MockTool(function, name or (like or function).__name__, changes, like)
 
@@ -110,6 +111,7 @@ class Environment:
         self._conversations: list[Conversation] = []
         self._count = 0
         self._handoffs: dict[str, str] = {}
+        self._turns_to_keep = {t["message"] for t in case.expected.get("turns", [])}
         self._closed = False
         self._kit_error: Optional[str] = None
         self._lock = threading.RLock()      # agents may call tools from several threads
@@ -162,8 +164,11 @@ class Environment:
     def _end_turn(self, **result: Any) -> None:
         with self._lock:
             self._stop_if_closed()
+            turn = self._conversations[-1].turns[-1]
             for name, value in result.items():
-                setattr(self._conversations[-1].turns[-1], name, value)
+                setattr(turn, name, value)
+            if sum(len(c.turns) for c in self._conversations) in self._turns_to_keep:
+                turn.state = copy.deepcopy(self._state)
 
     def _break(self, message: str) -> KitError:
         """Mark the test as broken. The first problem is kept, because later ones often follow from it."""
@@ -183,14 +188,19 @@ class Environment:
     # how a tool call works
 
     def _bind(self, agent: str, name: str) -> Callable:
-        def call(*args: Any, **kwargs: Any) -> Any:
+        tool = self._tools.get(name)
+
+        def now(*args: Any, **kwargs: Any) -> Any:
             return self._call(agent, name, args, kwargs)
 
-        tool = self._tools.get(name)
+        async def awaited(*args: Any, **kwargs: Any) -> Any:
+            return self._call(agent, name, args, kwargs)
+
+        call: Callable = awaited if tool and tool.is_async else now
         call.__name__ = call.__qualname__ = name
         if tool:        # frameworks read these to describe the tool to the model
             call.__doc__ = tool.description
-            call.__signature__ = tool.signature
+            setattr(call, "__signature__", tool.signature)
             call.__annotations__ = {p.name: p.annotation for p in tool.signature.parameters.values()
                                     if p.annotation is not p.empty}
         return call
@@ -220,9 +230,9 @@ class Environment:
                     if name in self._forbidden:     # calling it is the failure, and a check reports that
                         raise ToolError(f"{name} is not available")
                     raise self._break(f"{name} has no mock version")
-                if problem:
+                if bound is None:
                     raise ToolError(problem)
-                self._inject_failure(name)
+                self._inject_failure(name, bound)
                 step.output = self._apply(tool, bound, step)
                 return copy.deepcopy(step.output)
             except (ToolError, KitError) as error:
@@ -238,10 +248,12 @@ class Environment:
             self._replay.remove(same[0])
         return same[0] if same else None
 
-    def _inject_failure(self, name: str) -> None:
+    def _inject_failure(self, name: str, bound: inspect.BoundArguments) -> None:
+        given = plain(with_defaults(bound).arguments, str)
         for failure in self._failures:
             left = failure.get("times")         # no times means that every call fails
-            if failure["tool"] == name and left != 0:
+            fits = all(k in given and given[k] == v for k, v in failure.get("input", {}).items())
+            if failure["tool"] == name and fits and left != 0:
                 if left is not None:
                     failure["times"] = left - 1
                 raise ToolError(str(failure["error"]))
@@ -249,10 +261,9 @@ class Environment:
     def _apply(self, tool: MockTool, bound: inspect.BoundArguments, step: Step) -> Any:
         """Run the mock on a copy, so that a call that fails leaves nothing half done."""
         state = copy.deepcopy(self._state)
-        given = inspect.BoundArguments(bound.signature, dict(bound.arguments))
-        given.apply_defaults()      # those of the real tool, which the mock may not repeat
+        given = with_defaults(bound)        # those of the real tool, which the mock may not repeat
         try:
-            output = plain(tool.function(state, *copy.deepcopy(given.args), **copy.deepcopy(given.kwargs)))
+            output = plain(finish(tool.function(state, *copy.deepcopy(given.args), **copy.deepcopy(given.kwargs))))
             state = plain(state)
         except ToolError:
             raise
@@ -274,7 +285,7 @@ class Environment:
         self._state = state
         return output
 
-    def _add(self, agent: str, type: str, name: str, input: Any) -> Step:
+    def _add(self, agent: str, type: StepType, name: str, input: Any) -> Step:
         self._stop_if_closed()
         if not self._conversations or not self._conversations[-1].turns:
             raise self._break(f"{name} was used before the first message")
@@ -293,13 +304,38 @@ class Environment:
         known = set(self._tools) | self._forbidden | {call["tool"] for call in case.replay}
         used = {f["tool"]: "failures" for f in case.failures if f["tool"] not in self._tools}
         used |= {n: "path" for rule in case.expected.get("path", []) for n in rule.values() if n not in known}
-        used |= {n: "changed" for n in case.expected.get("changed", {}) if n not in self._state}
+        changed = [case.expected.get("changed", {}), *(t.get("changed", {}) for t in case.expected.get("turns", []))]
+        used |= {n: "changed" for parts in changed for n in parts if n not in self._state}
+        for f in case.failures:
+            if f["tool"] in self._tools:
+                takes = self._tools[f["tool"]].signature.parameters
+                used |= {n: f"the failure of {f['tool']}" for n in f.get("input", {}) if n not in takes}
         if used:
             raise CaseError("; ".join(f"{where} names {name}, which does not exist" for name, where in used.items()))
         try:
-            problems(case.expected.get("changed", {}), self._state, self._state)
+            for parts in changed:
+                problems(parts, self._state, self._state)
         except ValueError as error:
             raise CaseError(str(error)) from None
+
+
+def with_defaults(bound: inspect.BoundArguments) -> inspect.BoundArguments:
+    """A copy of the arguments, together with the ones that the agent left out."""
+    given = inspect.BoundArguments(bound.signature, dict(bound.arguments))
+    given.apply_defaults()
+    return given
+
+
+def finish(output: Any) -> Any:
+    """The result of a mock tool, which can be async. It only reads and changes the state, so it has nothing to wait for."""
+    if not inspect.iscoroutine(output):
+        return output
+    try:
+        output.send(None)
+    except StopIteration as done:
+        return done.value
+    output.close()
+    raise TypeError("an async mock tool cannot wait for anything, such as a sleep or a request")
 
 
 def describe(error: BaseException) -> str:
