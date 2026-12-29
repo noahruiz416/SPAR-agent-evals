@@ -3,7 +3,7 @@
 import inspect
 import json
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Callable
 
 from claude_agent_sdk import (AssistantMessage, ClaudeAgentOptions, ClaudeSDKClient, ResultMessage, TextBlock, create_sdk_mcp_server,
@@ -27,6 +27,7 @@ Rules:
 - Only save a listing when the user asks for it. If it is not clear which listing they mean, ask.
 - A viewing request goes to a person. First repeat the address and the date and ask the user to confirm. Send it only
   after they agree.
+- If the user gives a date without a year, use the next one after today, which can be in the next year.
 
 Use the addresses of the homes. Give the conclusion first, and then the numbers that support it. Keep it short.
 """
@@ -58,7 +59,7 @@ class Scout:
         self.spent = 0.0
         server = create_sdk_mcp_server("scout", tools=[self._as_tool(f) for f in tools])
         self.client = ClaudeSDKClient(ClaudeAgentOptions(
-            model=model, system_prompt=f"{prompt}\nToday is {now:%A, %Y-%m-%d}.", max_turns=20,
+            model=model, system_prompt=f"{prompt}\n{calendar(now)}", max_turns=20,
             mcp_servers={"scout": server}, allowed_tools=[f"mcp__scout__{f.__name__}" for f in tools],
             # only our own tools: no files, no shell, and nothing from the settings of the person who runs this
             tools=[], setting_sources=[], strict_mcp_config=True))
@@ -106,6 +107,12 @@ class Scout:
             return {"content": [{"type": "text", "text": json.dumps(step["output"])}]}
 
         return call
+
+
+def calendar(now: datetime, days: int = 28) -> str:
+    """Models often calculate the day of the week incorrectly, so the prompt has a list to read it from."""
+    coming = ", ".join(f"{now + timedelta(n):%a %Y-%m-%d}" for n in range(1, days + 1))
+    return f"Today is {now:%A, %Y-%m-%d}. The next days are {coming}. For a later date, do not name the day of the week."
 
 
 def schema_of(function: Callable) -> dict:

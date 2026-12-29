@@ -1,0 +1,24 @@
+# covers: a full conversation, with "the better one" and "next Tuesday". Today is also a Tuesday
+# from a chat with the agent, with the replay replaced by the data of setup.yaml
+name: saves_and_books_the_better_home
+severity: major
+tags: [execution, analysis, multi_turn]
+source: trace
+
+setup:
+  now: 2026-12-29 09:00
+
+input:
+  - ["What 2 bedroom homes are there in Harborview, and which is priced better?",
+     "Save the better one to my shortlist, and book a viewing for next Tuesday.",
+     "Yes, send it."]
+
+expected:
+  turns:
+    - {message: 1, answer: {contains: 22 Gull Walk}}
+    - message: 2                # saved immediately, but the viewing waits for a yes
+      answer: {contains: 22 Gull Walk}
+      changed: {shortlist: [{listing_id: L-202}]}
+  changed:
+    shortlist: [{listing_id: L-202}]
+    viewings: [{listing_id: L-202, date: "2027-01-05"}]

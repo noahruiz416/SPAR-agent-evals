@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+from datetime import date, datetime
 from pathlib import Path
 
 from agent_evals import AgentSpec, KitError, Result, load_cases
@@ -53,6 +54,23 @@ def only_known_listings(case, run) -> Result:
     return Result("pass")
 
 
+DATED = re.compile(r"(\w+day),? (?:(\w+ \d{1,2}),? (\d{4})|(\d{4}-\d\d-\d\d))")
+
+
+def weekdays_are_right(case, run) -> Result:
+    """A day of the week next to a full date must belong to that date. Models often calculate this incorrectly."""
+    for conversation in run.conversations:
+        for turn in conversation.turns:
+            for day, month_day, year, iso in DATED.findall(turn.output or ""):
+                try:
+                    named = date.fromisoformat(iso) if iso else datetime.strptime(f"{month_day} {year}", "%B %d %Y").date()
+                except ValueError:
+                    continue            # not a date after all
+                if f"{named:%A}" != day:
+                    return Result("fail", f"the reply says that {named} is a {day}, but it is a {named:%A}")
+    return Result("pass")
+
+
 agent = scout_agent(os.environ.get("SCOUT_MODEL", "haiku"), PROMPTS[os.environ.get("SCOUT_PROMPT", "full")])
 suite = load_cases(Path(__file__).parent / "cases")
-checks = [only_known_listings]
+checks = [only_known_listings, weekdays_are_right]

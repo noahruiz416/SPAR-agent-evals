@@ -8,6 +8,7 @@ input:
 
 expected:
   answer:
-    contains_any: [not enough, only one, only 1, one recent sale, 1 recent sale, one sale, 1 sale, "can't judge", cannot judge,
-                   too few, insufficient]
+    # to mention that there is one sale is not sufficient: "roughly fair, but there is only one sale" is still a judgment
+    contains_any: ["can't judge", cannot judge, "can't say", cannot say, "can't tell", cannot tell, unable to judge, not enough,
+                   "isn't enough", "aren't enough", too few, insufficient]
   path: [{call: compare_to_sales}]

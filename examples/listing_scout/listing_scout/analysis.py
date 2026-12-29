@@ -22,6 +22,7 @@ def monthly_costs(listing: dict, down_percent: float, rate_percent: float) -> di
     loan, rate, months = listing["price"] * (1 - down_percent / 100), rate_percent / 1200, 360
     payment = loan * rate / (1 - (1 + rate) ** -months) if rate else loan / months
     parts = {"loan_payment": round(payment), "tax": round(listing["tax_yearly"] / 12), "hoa": listing["hoa_monthly"]}
-    return {"listing_id": listing["id"], "loan_amount": round(loan), **parts,
+    return {"listing_id": listing["id"], "loan_years": 30, "down_payment": round(listing["price"] - loan),
+            "loan_amount": round(loan), **parts,
             "total": sum(v for v in parts.values() if v is not None),
             "missing_from_total": [k for k, v in parts.items() if v is None] + ["insurance"]}
