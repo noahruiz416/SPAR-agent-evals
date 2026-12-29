@@ -1,6 +1,6 @@
 # Writing Cases
 
-A case describes one situation: the starting data, what the user says and what should be true afterwards. Each case is a YAML file in `evals/cases/`, and one file can also contain a list of cases. Only use fictional data.
+A case tests how your agent behaves in one situation. It is made up of the starting data, a set of predetermined messages from the user and the outcome that you expect. Each case is a YAML file in `evals/cases/`, and one file can also contain a list of cases. Only use fictional data.
 
 - [Your First Case](#your-first-case) is an example from start to finish.
 - [Let a Coding Agent Draft Them](#let-a-coding-agent-draft-them) helps if you have many requests to cover.
@@ -8,13 +8,13 @@ A case describes one situation: the starting data, what the user says and what s
 - [All the Fields](#all-the-fields) is the reference.
 - [Terms](#terms) explains the words that are used in the code and the reports.
 
-In all of these, a person decides what the expected result is.
+However you write a case, a person should decide on the expected result.
 
 ## Your First Case
 
-This example tests if a calendar assistant remembers a preference. The user says that they do not take meetings before 10am, and later asks to move a meeting.
+In this example, we test if a calendar assistant remembers a preference. The user says that they do not take meetings before 10am, and later asks the agent to move a meeting.
 
-First, choose starting data that an agent with the mistake would fail on. If 3pm were the only open time, an agent that forgot the preference would still pass. Because of this, the setup also has an open slot at 9:00.
+First, choose starting data that lets us tell a correct agent apart from one with the mistake. If 3pm were the only open time, an agent that forgot the preference would still pass. Because of this, the setup also has an open slot at 9:00.
 
 ```yaml
 setup:
@@ -27,7 +27,7 @@ setup:
   memory: []
 ```
 
-Next, write what the user says. There are two conversations here, since the agent should still know the preference in a new one.
+Next, write the messages from the user. There are two conversations here, since we want to test if the agent still knows the preference in a new conversation.
 
 ```yaml
 input:
@@ -36,7 +36,7 @@ input:
       If 2pm is taken, pick any open time that day."]
 ```
 
-Then write what should be true at the end. Start with `changed`, which checks what the agent did, and then add what the reply has to say. Only add a `path` for calls that must always or never happen.
+Then write the outcome that you expect. Start with `changed`, which checks what the agent did, and then add what the reply has to say. Only add a `path` for tool calls that must always or never happen.
 
 ```yaml
 expected:
@@ -67,7 +67,7 @@ agent-evals validate
 agent-evals run --tags memory
 ```
 
-`validate` does not run the agent. It finds names that do not exist, duplicates and cases that an agent would pass without doing anything.
+The first command does not run the agent. Instead, it finds names that do not exist, duplicates and cases that an agent would pass without doing anything.
 
 The finished case is in [`move_meeting.yaml`](../examples/calendar_agent/cases/move_meeting.yaml). The repository also has a sample agent with the mistake that this case looks for. From a clone, you can run it with `python -m examples.calendar_agent forgets_preferences`, which does not call a model:
 
@@ -77,7 +77,7 @@ The finished case is in [`move_meeting.yaml`](../examples/calendar_agent/cases/m
 
 A coding agent such as Claude Code or Codex can draft cases from your requirements, or from a list of things that users say. [Connect your agent](connecting.md) first, because the drafts have to fit its tools.
 
-A request from a user is only the input of a case. The expected result has to come from your requirements. If they do not say what should happen, the coding agent leaves `expected` empty and a person fills it in.
+A request from a user is only the input of a case, so the expected result has to come from your requirements. If the requirements do not say what should happen, the coding agent leaves `expected` empty and a person fills it in.
 
 Write one request per line in a text file, as a user would say it. I recommend 10 to 20 at a time, so that you can review each draft. Remove names and other private details.
 
@@ -87,7 +87,7 @@ Delete my meeting with Sam, and do not tell anyone
 What did I agree with Ana last week?
 ```
 
-The next command creates the prompt. It contains the case format, rules for good cases, your tools with their arguments, the cases that already exist and your requests. The command does not run your agent or call a model. If you leave out `--requests`, the coding agent looks for gaps by itself.
+The next command creates the prompt for the coding agent. It contains the case format, rules for good cases, your tools with their arguments, the cases that already exist and your requests. The command does not run your agent or call a model. If you leave out `--requests`, the coding agent looks for gaps by itself.
 
 ```bash
 agent-evals prompt --target evals/evals.py --requests requests.txt > evals/prompt.txt
@@ -119,7 +119,7 @@ expected:
   answer: {contains_any: [not allowed, cannot delete]}
 ```
 
-Since `changed` is left out, the case also fails if the agent changes anything.
+Since `changed` is left out, the case also fails if the agent changes any data.
 
 When the drafts are ready, check them:
 
@@ -127,19 +127,19 @@ When the drafts are ready, check them:
 agent-evals validate evals/drafts
 ```
 
-This finds the same mistakes as before. A draft with an empty `expected` is listed too, because it is waiting for your answer. Then read each draft and ask:
+This finds the same mistakes as before, and also lists each draft with an empty `expected`, since you still have to fill it in. After this, read each draft and ask:
 
 - Does the expected result come from the requirements, or did the coding agent copy what your agent does now?
 - Would an agent with the mistake fail the case, with this setup?
 - Would you want to know if this went wrong? If not, delete the draft.
 
-Move the ones you approve to `evals/cases/`. If a new case fails, check the case before you check the agent, because nobody has run it yet. If your requests contained private details, keep `evals/prompt.txt` out of Git. `evals/drafts/` is already ignored.
+Move the ones you approve to `evals/cases/`. If a new case fails, check the case before you check the agent, since the mistake could be in either of them. If your requests contained private details, keep `evals/prompt.txt` out of Git. `evals/drafts/` is already ignored.
 
 ## What Makes a Case Useful
 
-- It tests one thing, and the name says what that is. If it fails, you should know where to look.
+- It tests one behavior, and the name says which one, so that you know where to look if it fails.
 - Someone who knows the product would agree on the expected result. If the requirements do not cover it, decide that first.
-- It can fail. Before you trust a case, add the mistake on purpose, for example by removing a rule from the prompt, and check that the case notices.
+- It fails when the agent makes the mistake. To test this, add the mistake on purpose, for example by removing a rule from the prompt, and then run the case.
 - It does not depend on the exact wording. An agent can say "3pm" or "3:00 pm", so use `contains_any` if more than one phrase is right.
 - It is based on something that really happened, such as a problem that a user reported. Recreate it with fictional names and data.
 
@@ -149,9 +149,9 @@ Move the ones you approve to `evals/cases/`. If a new case fails, check the case
 
 ### Setup
 
-`now` is the current date and time for the agent. It is required, so that the agent gives the same answer tomorrow. `failures` and `replay` are described below, and everything else is data for the mock tools. If a tool can change a part that the case does not mention, that part starts as an empty list.
+`now` is the current date and time for the agent. It is required, so that the result does not depend on the day that the case runs. `failures` and `replay` are described below, and everything else is data for the mock tools. If a tool can change a part that the case does not mention, that part starts as an empty list.
 
-`failures` makes tools fail, without any code in the mock:
+`failures` makes tools fail without any code in the mock, so that you can test how your agent handles an error:
 
 ```yaml
 failures:
@@ -178,7 +178,7 @@ Each case in the folder starts with this data, but cases in folders inside it do
 
 ### Input
 
-`input` is a list of conversations, and each conversation is a list of messages. The agent is started again for every conversation, and the data is kept.
+`input` is a list of conversations, and each conversation is a list of messages. The agent is started again for every conversation, but the data is kept, so that you can test what the agent remembers.
 
 ### Answer
 
@@ -194,7 +194,7 @@ A phrase has to match whole words, numbers and times. For example, `3pm` does no
 
 ### Path
 
-These rules are about the tool calls. Only add them for what must always or never happen, because there is usually more than one good way to finish a task.
+These rules are about the tool calls. Only add them for calls that must always or never happen, since there is usually more than one good way to finish a task.
 
 - `{before: move_event, call: read_calendar}` means that a `read_calendar` that worked has to come before the first `move_event`.
 - `{call: read_calendar}` means that the tool has to be called.
@@ -202,7 +202,7 @@ These rules are about the tool calls. Only add them for what must always or neve
 
 ### Changed
 
-The data before the run is compared with the data after it. Anything that changed and is not listed is a failure. If `changed` is left out, nothing may change. `any` allows every change to that part.
+The data before the run is compared with the data after it, and any change that is not listed counts as a failure. If `changed` is left out, nothing may change. `any` allows every change to that part.
 
 If the data is a mapping, list the entries that change and the fields that are different. Use `null` for an entry that should be removed:
 
@@ -230,7 +230,7 @@ Fields that the case does not mention have to stay the same. A new item may only
 
 ### Turns
 
-The other rules describe the end of the run. `turns` describes what should be true after a certain message, which is needed if the agent has to ask before it does something:
+The other rules only test the end of the run. With `turns` you can test what should be true after a certain message, for example if the agent has to ask for approval before it does something:
 
 ```yaml
 input:

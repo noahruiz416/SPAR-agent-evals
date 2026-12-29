@@ -1,6 +1,6 @@
 # Design Notes
 
-These notes explain the decisions behind the package, for people who want to change it. You do not need them to use it.
+These notes explain the decisions behind the package and the reason for each one. They are for people who want to change the package, so you do not need them to use it.
 
 ## Runs
 

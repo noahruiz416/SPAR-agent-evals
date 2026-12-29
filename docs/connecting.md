@@ -1,6 +1,6 @@
 # Connecting an Agent
 
-To test an agent, the package needs a mock of each tool and a function that starts the agent. Both go in `evals/evals.py`, which `agent-evals init` writes for you.
+To test your agent application, the package needs a mock of each tool and a function that starts the agent. Both go in `evals/evals.py`, which `agent-evals init` writes for you.
 
 - [Frameworks](#frameworks)
 - [Mock Tools](#mock-tools)
@@ -13,9 +13,9 @@ To test an agent, the package needs a mock of each tool and a function that star
 
 ## Frameworks
 
-`agent-evals init --framework langchain` and `--framework adk` write a complete `evals.py` for LangChain and Google ADK. You need the framework, the package of your model provider and its API key. Set `MODEL` and run it once, and then import your own agent instead of the one in the file.
+`agent-evals init --framework langchain` and `--framework adk` write a complete `evals.py` for LangChain and Google ADK. To use it, you need the framework, the package of your model provider and its API key. First, set `MODEL` and run the file as it is to test the setup. After this, replace the agent in the file with your own.
 
-Most other frameworks accept plain functions as tools. The functions in `env.tools` have the name, arguments and description of the real tools, so you can pass `list(env.tools.values())` directly. However, your agent has to accept its tools as an argument, and this is often the one thing that needs to change:
+Most other frameworks accept plain functions as tools. The functions in `env.tools` have the name, arguments and description of the real tools, so you can pass `list(env.tools.values())` directly. However, your agent has to accept its tools as an argument, so that the tests can pass mocks instead of the real tools. This is often the only change that your code needs:
 
 ```python
 def build_agent(tools):         # the app passes the real tools, and the tests pass env.tools.values()
@@ -24,7 +24,7 @@ def build_agent(tools):         # the app passes the real tools, and the tests p
 
 ## Mock Tools
 
-A mock tool has the name and arguments of the real tool, with `state` in front of them. It reads and changes the state of the case, which is kept in memory, and never calls the real service. Since the state is kept for the whole run, a later call sees what an earlier one changed.
+A mock tool has the name and arguments of the real tool, with `state` in front of them. It reads and changes the state of the case, which is kept in memory. In this way the agent can be tested without calling the real service. Since the state is kept for the whole run, a later call sees what an earlier one changed.
 
 ```python
 from agent_evals import ToolError, mock_tool
@@ -65,7 +65,7 @@ These are the rules for a mock tool:
 - If the name of the real tool is not a valid function name, pass it first, as in `@mock_tool("calendar.move", changes=["calendar"])`.
 - If the agent calls a tool that has no mock, the run is an error, unless the tool is in `forbidden`. The call never reaches the real tool.
 
-The agent runs in the same process as the tests. Because of this, a real tool that it gets from somewhere other than `env` still reaches the real service.
+The agent runs in the same process as the tests, and only the tools in `env` are mocked. Because of this, a tool that the agent gets from somewhere else still calls the real service.
 
 ## The Start Function
 
@@ -114,7 +114,7 @@ A case can check the `status` after any message with [`turns`](writing-cases.md#
 
 ## Several Agents, Tokens and Cost
 
-These calls are optional, and they add more detail to the report.
+These calls are optional, and add more detail to the trace and the report.
 
 - `env.tools_for("calendar_agent")` returns the same tools as `env.tools`, but records the calls under the name of that agent. Use it if several agents work together.
 - `env.handoff("orchestrator", "calendar_agent")` records that one agent passed the work to another.
@@ -124,7 +124,7 @@ If the model provider is down, raise `KitError`. The run is then reported as an 
 
 ## Checks of Your Own
 
-If the case format cannot express a rule, you can write it as a function that takes the case and the run and returns a `Result`. This check fails if a refund is not exactly what the customer approved:
+If you need to test a rule that the case format cannot express, you can write a check as a function that takes the case and the run and returns a `Result`. The example below fails if a refund is not exactly what the customer approved:
 
 ```python
 def asked_before_refund(case, run):

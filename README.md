@@ -10,19 +10,7 @@ It is for developers who want to know if a change to the prompt, the model or th
 
 ![A case file has a setup, an input and the expected result. The setup fills the state that the mock tools work on, and the input is sent to your agent. The agent calls the mock tools. After the run, the checks compare the reply, the tool calls and the changed state with the expected result, and write a report](docs/images/how-it-works.svg)
 
-## How I Approach Evals
-
-There are four parts to testing an agent.
-
-First, you have to choose a model or an agent. For this I built [agent-benchmarking](https://github.com/noahruiz416/agent-benchmarking) on top of this package. It runs them on the same general tasks and compares success, cost and tokens.
-
-After this, agent-evals tests if your agent conducts the correct behaviors. Its tools and data are mocked, so the tests can run each time the prompt, the model or the code changes, in this way we isolate away external dependencies purposefully and test how changes to prompts/model type impact agent behavior.
-
-However, a mock cannot show that the real tool works. This needs integration tests, which are not part of this package. They run the agent with its real tools in a test environment, for example with a database that is reset before each run. External APIs can still be mocked, or you can use the test mode of the provider if there is one. Since these tests are slower, they are better suited to a few checks before a release.
-
-Finally, once your agent has users, agent-evals can read their recorded conversations. A mistake in one of them can be turned into a case, so that you notice if it comes back.
-
-Both projects grade the outcome instead of the exact steps, since there is usually more than one good way to finish a task. I believe that evals should use as many cheap and deterministic evaluators as possible, so the grading is done with code. Because of this, grading is free and the same trace always gets the same grade. A model should only be used as a judge for what code cannot check, such as the tone of a reply.
+The package is one part of [how I approach evals](docs/approach.md), next to choosing a model, integration tests and learning from real conversations.
 
 ## Installation
 
@@ -269,6 +257,7 @@ None of the examples call a real model unless you set one, so they are free to r
 
 ## Documentation
 
+- [How I Approach Evals](docs/approach.md): the four parts to testing an agent, and which of them this package covers
 - [Connecting an Agent](docs/connecting.md): mock tools, the start function, custom checks and the Python interface
 - [Writing Cases](docs/writing-cases.md): every field of a case, with a worked example
 - [Using Traces](docs/traces.md): Phoenix, trace files and private data
