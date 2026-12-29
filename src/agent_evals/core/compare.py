@@ -6,9 +6,11 @@ import random
 import statistics
 from collections import defaultdict
 from dataclasses import dataclass, field
-from typing import Iterable, Literal, Optional
+from typing import Callable, Iterable, Literal, Optional
 
 from .report import CaseResult, Report
+
+Tally = tuple[int, int]     # the runs that passed, and all the runs that count
 
 
 @dataclass
@@ -76,7 +78,7 @@ def compare(reports: Iterable[Report], names: Optional[list[str]] = None, minimu
         raise ValueError("there is nothing to compare")
     refuse_mixed(reports)
     summaries = [summarize(r, n, group) for r, n in zip(reports, names)]
-    rank(reports, summaries, minimum)
+    rank(reports, summaries, minimum, group)
     return Comparison(summaries, by_tag(reports, group),
                       [describe_changes(reports[0], r, names[0], n) for r, n in zip(reports[1:], names[1:])],
                       list(dict.fromkeys(name for r in reports[1:] for name in find_changes(reports[0], r)["Broke"])))
@@ -88,9 +90,18 @@ def refuse_mixed(reports: list[Report]) -> None:
         if other.suite_version != first.suite_version:
             raise ValueError(f"these reports are from different versions of a suite, {first.suite_version} and "
                              f"{other.suite_version}, so they cannot be compared")
-        if first.suite_version is not None and (definitions(first) != definitions(other) or first.runs != other.runs):
-            raise ValueError("these reports cannot be compared, because they did not run the same: " + " against ".join(
-                f"{len(r.cases)} cases with {r.runs} run{'s' * (r.runs != 1)} each" for r in (first, other)))
+        different = what_differs(first, other) if first.suite_version is not None else []
+        if different:
+            raise ValueError(f"these reports cannot be compared, because they did not run the same: {'; '.join(different)}")
+
+
+def what_differs(first: Report, second: Report) -> list[str]:
+    """Why two reports of the same version of a suite did not run the same thing."""
+    a, b = definitions(first), definitions(second)
+    lists = {"only in the first report": [n for n in a if n not in b], "only in the second report": [n for n in b if n not in a],
+             "with the same name but other contents": [n for n in a if n in b and a[n] != b[n]]}
+    found = [f"{len(names)} case{'s' * (len(names) != 1)} {what}, such as {names[0]}" for what, names in lists.items() if names]
+    return found + ([f"{first.runs} against {second.runs} runs per case"] if first.runs != second.runs else [])
 
 
 def definitions(report: Report) -> dict[str, dict]:
@@ -115,33 +126,49 @@ def summarize(report: Report, name: str, group: Optional[str] = None) -> Summary
     return Summary(name, len(runs), errors, passed / len(runs) if runs else 0.0, low, high,
                    statistics.fmean(all(c) for c in judged) if judged else 0.0, cost,
                    cost / passed if cost is not None and passed else None, total("tokens_in"), total("tokens_out"),
-                   statistics.median(times) if times and len(times) == len(runs) else None, groups)
+                   statistics.median(times) if times and len(times) == len(runs) else None,
+                   {g: rate([tally]) for g, tally in groups.items()})
 
 
-def by_group(report: Report, group: Optional[str]) -> dict[str, float]:
-    """The success of each group of cases that depend on each other. Without a kind of tag, that is each case."""
+def by_group(report: Report, group: Optional[str]) -> dict[str, Tally]:
+    """The runs of each group of cases that depend on each other. Without a kind of tag, that is each case."""
     found: dict[str, list[bool]] = defaultdict(list)
     for c in report.cases:
         tag = next((t for t in c.case.tags if group and t.startswith(f"{group}:")), c.case.name)
         found[tag] += [r.status == "pass" for r in c.runs if r.status != "error"]
-    return {name: statistics.fmean(runs) for name, runs in found.items() if runs}
+    return {name: (sum(runs), len(runs)) for name, runs in found.items() if runs}
 
 
-def interval(values: list[float], draws: int = 4000) -> tuple[float, float]:
-    """95% CI from resampling whole groups, since runs of the same case are not independent."""
-    if len(set(values)) == 1:       # resampling has no width here, but groups that were not tested can still differ
-        share = 0.025 ** (1 / len(values))
-        return share * values[0], share * values[0] + 1 - share
+def rate(groups: Iterable[Tally]) -> float:
+    """The success rate over all the runs, so a group with more runs counts for more."""
+    passed, total = map(sum, zip(*groups))
+    return passed / total
+
+
+def interval(groups: list[Tally]) -> tuple[float, float]:
+    """95% CI from resampling whole groups, since runs of the same case are not independent.
+
+    Resampling has almost no width if nearly every group is the same, but groups that were not tested can still differ. So
+    it is never narrower than the exact limit for that many groups with the same result.
+    """
+    low, high = resample(groups, rate)
+    share = 0.025 ** (1 / len(groups))
+    exact = share * rate(groups)
+    return min(low, exact), max(high, exact + 1 - share)
+
+
+def resample(groups: list, measure: Callable[[list], float], draws: int = 4000) -> tuple[float, float]:
+    """The middle 95% of a measure, if it is taken again and again from groups that are picked at random."""
     rng = random.Random(0)
-    means = sorted(statistics.fmean(rng.choices(values, k=len(values))) for _ in range(draws))
-    return means[int(draws * 0.025)], means[int(draws * 0.975) - 1]
+    found = sorted(measure(rng.choices(groups, k=len(groups))) for _ in range(draws))
+    return found[int(draws * 0.025)], found[int(draws * 0.975) - 1]
 
 
-def rank(reports: list[Report], summaries: list[Summary], minimum: float) -> None:
+def rank(reports: list[Report], summaries: list[Summary], minimum: float, group: Optional[str]) -> None:
     """Compare each report with the best one, using a paired bootstrap over the groups.
 
     It does not correct for the number of reports."""
-    ranked = []
+    ranked: list[tuple[Summary, dict[str, Tally]]] = []
     for report, s in zip(reports, summaries):
         why = ["cut short"] if report.stopped else []
         why += [f"{s.errors} runs broke"] if s.errors else []
@@ -149,21 +176,27 @@ def rank(reports: list[Report], summaries: list[Summary], minimum: float) -> Non
         if why:
             s.note = f"not ranked: {', '.join(why)}"
         else:
-            ranked.append(s)
+            ranked.append((s, by_group(report, group)))
     if len(summaries) < 2 or not ranked:
         return
-    best = max(ranked, key=lambda s: s.success)
-    tied = sum(s.success == best.success for s in ranked) > 1
-    for s in ranked:
-        gaps = [best.groups[g] - s.groups[g] for g in best.groups if g in s.groups]
+    best, best_groups = max(ranked, key=lambda pair: pair[0].success)
+    tied = sum(s.success == best.success for s, _ in ranked) > 1
+    for s, groups in ranked:
+        pairs = [(best_groups[g], groups[g]) for g in best_groups if g in groups]
         # with fewer than 6 that differ, even a sign test cannot reach 5%
-        behind = sum(gap != 0 for gap in gaps) >= 6 and interval(gaps)[0] > 0
+        behind = sum(rate([a]) != rate([b]) for a, b in pairs) >= 6 and resample(pairs, gap)[0] > 0
         s.note = ("tied for the highest success rate" if tied and s.success == best.success else
                   "highest success rate" if s is best else
                   "significantly below the best" if behind else "not distinguishable from the best")
-    priced = [s for s in ranked if s.cost_per_success is not None]
+    priced = [s for s, _ in ranked if s.cost_per_success is not None]
     if len(priced) > 1:
         min(priced, key=lambda s: s.cost_per_success or 0).note += ", cheapest per success"
+
+
+def gap(pairs: list[tuple[Tally, Tally]]) -> float:
+    """How much higher the success rate of the first report is, over the same groups."""
+    first, second = zip(*pairs)
+    return rate(first) - rate(second)
 
 
 def by_tag(reports: list[Report], group: Optional[str]) -> dict[str, dict[str, list[Optional[float]]]]:
@@ -184,14 +217,16 @@ def by_tag(reports: list[Report], group: Optional[str]) -> dict[str, dict[str, l
 def find_changes(old: Report, new: Report) -> dict[str, list[str]]:
     """The names of the cases with another result, by kind. Only cases that are the same in both can break or get fixed."""
     before, after = ({c.case.name: c for c in r.cases} for r in (old, new))
-    lists: dict[str, list[str]] = {"Broke": [], "Fixed": [], "Also changed": [], "The test broke, so not compared": []}
+    lists: dict[str, list[str]] = {"Broke": [], "Fixed": [], "Also changed": [],
+                                   "The test broke, so not compared": [], "Not run, so not compared": []}
     for name in before:
         if name not in after or before[name].case.to_dict() != after[name].case.to_dict():
             continue
         a, b = before[name], after[name]
         if share(a) == share(b) and a.status == b.status:
             continue
-        kind = "The test broke, so not compared" if "error" in (a.status, b.status) else \
+        kind = "Not run, so not compared" if not a.runs or not b.runs else \
+            "The test broke, so not compared" if "error" in (a.status, b.status) else \
             "Broke" if a.status == "pass" else "Fixed" if b.status == "pass" else "Also changed"
         lists[kind].append(name)
     return lists

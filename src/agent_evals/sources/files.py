@@ -60,7 +60,8 @@ class FileSource(Source):
 def read(file: Path) -> Iterator[tuple[str, dict]]:
     text = file.read_text(encoding="utf-8")
     if file.suffix == ".jsonl":
-        for number, line in enumerate(text.splitlines(), 1):
+        # splitlines() would also break a line at characters that can be inside a JSON text, such as U+2028
+        for number, line in enumerate(text.split("\n"), 1):
             if line.strip():
                 try:
                     yield f"{file}, line {number}", json.loads(line)

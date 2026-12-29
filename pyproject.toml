@@ -69,3 +69,7 @@ exclude = ["starter/"]
 check_untyped_defs = true
 warn_unused_ignores = true
 warn_redundant_casts = true
+
+[[tool.mypy.overrides]]
+module = "phoenix.*"         # an optional package, so it is not there in every environment
+ignore_missing_imports = true

@@ -21,6 +21,7 @@ from typing import Any, Callable, Optional, Sequence
 from . import __version__
 from .baseline import BEHAVIORS
 from .core.cases import Case, CaseError, drafting, read_cases
+from .core import checks as builtin_checks
 from .core.checks import Check, Result, forbidden_tools, replied, step_limit, ungrounded_values
 from .core.compare import compare
 from .core.environment import Environment, describe
@@ -225,8 +226,13 @@ def validate_command(args: argparse.Namespace) -> int:
     target, reason = args.target or nearest_evals(args.path), None
     try:
         if target:
-            with drafting():
+            with drafting() as without:
                 agent, _, checks = load_target(target)
+            stops = [f"{target}: {text}, so `agent-evals run` stops" for text in without]
+            if "drafts" in args.path.resolve().parts:       # the first drafts are checked before there are cases
+                print("".join(f"{text}\n\n" for text in stops), end="", file=sys.stderr)
+            else:
+                problems += stops
         else:
             reason = f"there is no evals.py above {args.path}. Name it with --target"
     except CaseError as error:      # in one of the cases that evals.py loads, which can be one of these
@@ -289,7 +295,9 @@ def nearest_evals(path: Path) -> Optional[str]:
 def is_vacuous(case: Case, agent: AgentSpec, checks: list) -> bool:
     """Whether a no-op agent passes. Such a case is vacuous, which is easy to miss in a draft."""
     no_op = AgentSpec(start=lambda env: lambda message: "", tools=agent.tools, forbidden=agent.forbidden)
-    return score_run(case, run_case(no_op, case), name_checks(case, agent.forbidden, None, checks)).status == "pass"
+    named = name_checks(case, agent.forbidden, None, checks)
+    del named["replied"]        # an empty reply always fails this one, which says nothing about the case
+    return score_run(case, run_case(no_op, case), named).status == "pass"
 
 
 def prompt_command(args: argparse.Namespace) -> int:
@@ -309,8 +317,9 @@ def prompt_command(args: argparse.Namespace) -> int:
 
 def about(target: str) -> str:
     """What a coding agent would otherwise have to look up: the tools, the cases that exist and the gaps."""
-    with drafting():
+    with drafting() as without:
         agent, suite, _ = load_target(target)
+    print("".join(f"{target}: {text}\n" for text in without), end="", file=sys.stderr)
     lines = ["## This Agent", "", f"It is connected in `{target}`. These are the mock tools, and the data that each one may "
              "change:", ""]
     for tool in agent.tools:
@@ -351,7 +360,7 @@ def traces_command(args: argparse.Namespace) -> int:
     for result in results:
         run, started = result.run, start_of(result.run)
         turns = [t for c in run.conversations for t in c.turns]
-        first = " ".join(turns[0].input.split())
+        first = " ".join(turns[0].input.split()) if turns else ""       # none if the agent did not start
         print(f"{run.id}   {f'{started:%Y-%m-%d %H:%M}' if started else 'no time'}   {len(turns)} "
               f"message{'s' * (len(turns) != 1)}   {first[:80]}{'...' * (len(first) > 80)}")
         found = [f"{name}: {' '.join(r.reason.split())}" for name, r in result.checks.items() if r.status in ("fail", "error")]
@@ -397,7 +406,12 @@ def load_target(target: str) -> tuple[AgentSpec, Suite, list]:
     if not isinstance(module.agent, AgentSpec):
         raise ValueError(f"agent in {target} must be an AgentSpec")
     suite = module.suite if isinstance(module.suite, Suite) else Suite(list(module.suite))
-    return module.agent, suite, list(getattr(module, "checks", []))
+    checks = getattr(module, "checks", [])
+    if checks is builtin_checks:        # from `from agent_evals import checks`
+        checks = []
+    if not isinstance(checks, (list, tuple)):
+        raise ValueError(f"checks in {target} must be a list")
+    return module.agent, suite, list(checks)
 
 
 def import_target(target: str) -> ModuleType:

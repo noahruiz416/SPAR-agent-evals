@@ -37,13 +37,19 @@ def draft(run: Run) -> str:
     calls = run.tool_calls()
     id = "" if is_public_id(run.id) else " ".join(run.id.split())
     notes = NOTES.format(id=f"the trace {id}" if id else "a trace", tool=calls[0].name if calls else "name_of_a_tool")
-    if started:
+    if run.source == "test":
+        notes += (f"#   5. Copy `now` from the setup of the case{f' {run.case_id}' if run.case_id else ''}. The report only has the "
+                  "real time of the run.\n")
+    elif started:
         setup["now"] = started.strftime("%Y-%m-%d %H:%M")
     else:
         notes += "#   5. Add `now` to the setup, because the trace does not say when it happened.\n"
     if run.before is not None:
         setup.update(run.before)
-        failed = [{"tool": s.name, "error": s.error, "times": 1} for s in calls if s.error]
+        # wrong arguments fail again without this, and a case cannot name an argument that the tool does not have.
+        # A mock that broke is not a failure of the tool, and the case should show that it still breaks
+        failed = [{"tool": s.name, **({"input": s.input} if s.input else {}), "error": s.error, "times": 1}
+                  for s in calls if s.error and s.error != run.kit_error and not s.error.startswith(f"wrong arguments for {s.name}:")]
         if failed:
             setup["failures"] = failed
     else:

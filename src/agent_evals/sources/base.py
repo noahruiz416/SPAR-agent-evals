@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from datetime import datetime, timezone
-from typing import Callable, Iterable, Iterator, Optional, Union
+from typing import Any, Callable, Iterable, Iterator, Optional, Union
 
 from ..core.run_record import Conversation, Run, Step, Turn
 from .redaction import redact as basic_redact
@@ -59,9 +60,18 @@ class Source:
 
     def _clean(self, run: Run) -> Run:
         clean = self.redact(run) if self.redact else run
+        for turn in (t for c in clean.conversations for t in c.turns):      # a log can have data here, and the checks read text
+            turn.input = message_text(turn.input)
+            turn.output = None if turn.output is None else message_text(turn.output)
         if clean.id != run.id:      # a placeholder is only unique in its own run
             clean.id = public_id(run.id)
         return clean
+
+
+def message_text(value: Any) -> str:
+    if value is None:
+        return ""
+    return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
 
 
 def public_id(id: str) -> str:

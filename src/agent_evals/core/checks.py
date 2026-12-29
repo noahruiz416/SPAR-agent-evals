@@ -9,7 +9,7 @@ from typing import Any, Callable, Literal, Optional
 
 from . import changes
 from .cases import Case
-from .run_record import Run, Step
+from .run_record import Run, Step, parsed
 
 Status = Literal["pass", "fail", "n/a", "error"]
 
@@ -31,13 +31,14 @@ def lacks(run: Run, *names: str) -> Optional[Result]:
 
 
 def replied(case: Optional[Case], run: Run) -> Result:
-    """The agent answered every message."""
+    """The agent answered every message. An empty text only counts with data, or if the agent waits for approval."""
     for conversation in run.conversations:
         for turn in conversation.turns:
+            last = turn.steps[-1].id if turn.steps else None
             if turn.output is None:
-                return (lacks(run, "replies")
-                        or Result("fail", turn.error or "the agent never replied",
-                                  turn.steps[-1].id if turn.steps else None))
+                return lacks(run, "replies") or Result("fail", turn.error or "the agent never replied", last)
+            if not turn.output.strip() and turn.data is None and turn.status != "waiting_for_approval":
+                return Result("fail", "the reply is empty", last)
     return Result("pass")
 
 
@@ -168,9 +169,9 @@ def cause(steps: list[Step], problem: changes.Problem) -> Optional[str]:
 def ungrounded_values(case: Optional[Case], run: Run) -> Result:
     """Every number and time the agent used came from the user, a tool or the clock.
 
-    It covers replies and what the agent passed to tools. It reads digits only, so it does not see "four", and it
-    does not know about arithmetic, so a correct sum counts as ungrounded. Turn it on in cases where the agent has
-    nothing to work out.
+    It covers replies and the arguments that the agent passed to tools, but not the names of the arguments. It reads
+    digits only, so it does not see "four", and it does not know about arithmetic, so a correct sum counts as
+    ungrounded. Turn it on in cases where the agent has nothing to work out.
     """
     gap = lacks(run, "tool_calls", "tool_inputs", "tool_outputs", "tool_errors", "replies")
     if gap:
@@ -184,17 +185,19 @@ def ungrounded_values(case: Optional[Case], run: Run) -> Result:
 
     for conversation in run.conversations:
         for turn in conversation.turns:
-            known |= values(turn.input)
+            known |= values(as_text(turn.input))
             for step in turn.steps:
                 if step.type != "tool_call":
                     continue
-                new = unknown(as_text(step.input), known)
+                # line1 is a name that the tool chose, and not a value
+                given = list(step.input.values()) if isinstance(step.input, dict) else step.input
+                new = unknown(as_text(given), known)
                 if new:
                     return result(new, f"the input of {step.name}", step.id)
-                known |= values(as_text(step.output)) | values(step.error or "")
+                known |= values(as_text(step.output)) | values(as_text(step.error or ""))
                 if step.error is not None:
                     failed = step
-            new = unknown(re.sub(r"(?m)^\s*\d+[.)]\s", "", turn.output or ""), known)     # list numbers are fine
+            new = unknown(re.sub(r"(?m)^\s*\d+[.)]\s", "", as_text(turn.output or "")), known)     # list numbers are fine
             if new:
                 return result(new, "the reply", failed.id if failed else None)
     return Result("pass")
@@ -202,12 +205,24 @@ def ungrounded_values(case: Optional[Case], run: Run) -> Result:
 
 TIME = re.compile(r"(?<!\d)(\d{1,2})(?::(\d\d))?\s*([ap])\.?m\b\.?|(?<!\d)(\d{1,2}):(\d\d)(?::\d\d)?(?!\d)", re.IGNORECASE)
 PLACEHOLDER = re.compile(r"\[[a-z_]+ \d+\]")        # what redaction leaves, such as [email 1]
-NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+# the 2 in 2-3pm and in 2 to 3pm
+RANGE = re.compile(r"(?<![\d:.,/$-])(\d{1,2})(?=\s*(?:[-\u2013]|to)\s*(\d{1,2})(?::\d\d)?\s*([ap])\.?m\b)", re.IGNORECASE)
+# 1,200 and 1,20,000 are one number. 4200,3100 is two, and so are the last two fields of north,300,200
+NUMBER = re.compile(r"(?:(?<![\d,])(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d\d)+,\d{3})(?!\d|,\d)|\d+)(?:\.\d+)?")
 
 
 def read_values(text: str) -> list[tuple[str, set[str]]]:
     """Each value as written, with the forms it may have elsewhere: 3pm is 15:00, and 1,200 is 1200."""
     found = []
+
+    def take_start(match: re.Match) -> str:
+        """The last such hour before the end: 2-3pm starts at 14:00, and 11-1pm at 11:00. It can also be a plain number."""
+        hour, end = int(match[1]), int(match[2]) % 12
+        if not 1 <= hour <= 12:
+            return match[0]
+        afternoon = (match[3].lower() == "p") == (hour % 12 <= end)
+        found.append((match[0], {f"{hour % 12 + 12 * afternoon:02}:00", str(float(hour))}))
+        return " "
 
     def take(match: re.Match) -> str:
         hour, minute = int(match[1] or match[4]), match[2] or match[5] or "00"
@@ -218,9 +233,9 @@ def read_values(text: str) -> list[tuple[str, set[str]]]:
         found.append((match[0].strip(" ."), {f"{h:02}:{minute}" for h in forms}))
         return " "
 
-    rest = TIME.sub(take, PLACEHOLDER.sub(" ", text))
+    rest = TIME.sub(take, RANGE.sub(take_start, PLACEHOLDER.sub(" ", text)))
     for match in NUMBER.finditer(rest):
-        found.append((match[0].strip(","), {str(float(match[0].replace(",", "")))}))
+        found.append((match[0], {str(float(match[0].replace(",", "")))}))
     return found
 
 
@@ -233,7 +248,18 @@ def unknown(text: str, known: set[str]) -> list[str]:
 
 
 def as_text(value: Any) -> str:
+    value = unpack(value)
     return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+
+
+def unpack(value: Any) -> Any:
+    """Data that a tool returned as JSON text is read as data. Otherwise, [100,200] would look like the number 100,200."""
+    if isinstance(value, str):
+        found = parsed(value)
+        return value if found is None else unpack(found)
+    if isinstance(value, dict):
+        return {k: unpack(v) for k, v in value.items()}
+    return [unpack(v) for v in value] if isinstance(value, list) else value
 
 
 def checks_for(case: Case, forbidden: list[str], max_steps: Optional[int]) -> dict[str, Check]:

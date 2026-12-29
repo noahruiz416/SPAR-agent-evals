@@ -16,6 +16,16 @@ Origin = Literal["test", "production"]
 ReplyStatus = Literal["done", "waiting_for_approval"]
 
 
+def parsed(text: str) -> Any:
+    """The mapping or list in a JSON text, or None if it is another kind of text."""
+    if not text.lstrip().startswith(("{", "[")):
+        return None
+    try:
+        return json.loads(text)
+    except (ValueError, RecursionError):
+        return None
+
+
 @dataclass
 class Step:
     """One thing an agent did."""

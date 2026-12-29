@@ -6,6 +6,9 @@ A case passes if all of its runs did. The report always shows how many, so 4 of 
 from __future__ import annotations
 
 import json
+import os
+import shutil
+import uuid
 from dataclasses import asdict, dataclass, field
 from datetime import date
 from pathlib import Path
@@ -96,10 +99,17 @@ class Report:
         return any(r.status == "error" for c in self.cases for r in c.runs)
 
     def save(self, path: Union[str, Path]) -> None:
-        """Save everything, including what the agent said and did. Keep it private if the data is."""
-        path = Path(path)
+        """Save everything, including what the agent said and did. Keep it private if the data is.
+
+        If this fails, an earlier report at the path is still there.
+        """
+        path, text = Path(path), self.to_json()
+        if path.exists() and not path.is_file():        # a pipe, such as /dev/stdout. It cannot be swapped, and can be opened once
+            path.write_text(text, encoding="utf-8")
+            return
+        path = Path(os.path.realpath(path))     # the file that a link points to, so that the link stays
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(self.to_json(), encoding="utf-8")
+        replace_text(path, text)
 
     @classmethod
     def load(cls, path: Union[str, Path]) -> "Report":
@@ -116,7 +126,7 @@ class Report:
         data["cases"] = [{"case": c.case.to_dict(),
                           "runs": [{"run": asdict(r.run), "checks": {n: asdict(x) for n, x in r.checks.items()}}
                                    for r in c.runs]} for c in self.cases]
-        return json.dumps(data, indent=1)
+        return json.dumps(data, indent=1, default=str)      # a check of the user can put anything in a reason
 
     @classmethod
     def from_json(cls, text: str) -> "Report":
@@ -160,6 +170,23 @@ class Report:
             for tag in c.case.tags:
                 tags.setdefault(tag, []).append(c.status == "pass")
         return "\n".join(lines + [f"  {tag}: {sum(ok)}/{len(ok)}" for tag, ok in tags.items()])
+
+
+def replace_text(path: Path, text: str) -> None:
+    """Write a new file next to the old one and swap them, because a full disk would leave only a part of the text."""
+    if path.exists():
+        path.open("a").close()      # an error if the file is read-only, since a swap would ignore that
+        if not os.access(path.parent, os.W_OK):     # there is no place for a new file
+            path.write_text(text, encoding="utf-8")
+            return
+    new = path.with_name(f".{uuid.uuid4().hex}.tmp")
+    try:
+        new.write_text(text, encoding="utf-8")
+        if path.exists():
+            shutil.copymode(path, new)
+        os.replace(new, path)
+    finally:
+        new.unlink(missing_ok=True)
 
 
 def line(c: CaseResult, width: int = 0) -> str:

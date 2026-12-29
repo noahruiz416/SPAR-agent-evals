@@ -1,6 +1,7 @@
 """The exit codes and output that CI depends on."""
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -275,3 +276,49 @@ def test_show_prints_a_run_from_a_saved_report(tmp_path, capsys):
     for args, reason in ((["--case", "x"], "there is no case called x"), (["--case", "sales", "--run", "3"], "has no run 3"),
                          (["--run", "1"], "--run needs --case")):
         assert main(["show", out, *args]) == 2 and reason in capsys.readouterr().err
+
+
+def test_the_checks_module_of_the_package_is_not_a_list_of_checks(tmp_path, capsys):
+    file = Path(target(tmp_path, "return '4200'"))
+    file.write_text("from agent_evals import checks\n" + file.read_text())
+    assert main(["run", str(file), "--runs", "1"]) == 0
+
+
+def test_cases_can_be_drafted_if_git_did_not_keep_the_empty_folder(tmp_path, capsys):
+    evals = tmp_path / "evals"
+    assert main(["init", str(evals)]) == 0
+    shutil.rmtree(evals / "cases")
+    (evals / "drafts").mkdir()
+    (evals / "drafts" / "a.yaml").write_text(CASE.format(name="a", expected="{answer: {contains: not allowed}}"))
+    assert main(["prompt", "--target", str(evals / "evals.py")]) == 0
+    assert main(["validate", str(evals / "drafts")]) == 0
+    assert "1 case, 0 problems" in capsys.readouterr().out
+    assert main(["run", str(evals / "evals.py")]) == 2 and "there is no" in capsys.readouterr().err
+    (evals / "evals.py").write_text((evals / "evals.py").read_text().replace('/ "cases"', '/ "cases.yaml"'))
+    assert main(["prompt", "--target", str(evals / "evals.py")]) == 2       # a missing file is still a mistake
+
+
+def test_validate_notices_that_run_would_find_no_cases(tmp_path, capsys):
+    evals = tmp_path / "evals"
+    assert main(["init", str(evals)]) == 0
+    code = (evals / "evals.py").read_text()
+    (evals / "drafts").mkdir()
+    (evals / "drafts" / "a.yaml").write_text(CASE.format(name="a", expected="{answer: {contains: not allowed}}"))
+    (evals / "empty").mkdir()
+    for folder, reason in (("case", "there is no"), ("empty", "there are no cases in")):
+        (evals / "evals.py").write_text(code.replace('"cases"', f'"{folder}"'))
+        capsys.readouterr()
+        assert main(["validate", str(evals / "cases")]) == 1
+        out = capsys.readouterr().out
+        assert f"{reason} {evals / folder}, so `agent-evals run` stops" in out and "3 cases, 1 problem" in out
+        assert main(["validate", str(evals / "drafts")]) == 0       # a note is enough here
+        assert reason in capsys.readouterr().err
+        assert main(["prompt", "--target", str(evals / "evals.py")]) == 0 and reason in capsys.readouterr().err
+
+
+def test_a_check_without_a_list_is_named(tmp_path, capsys):
+    file = target(tmp_path, "return '4200'")
+    Path(file).write_text(Path(file).read_text() + "\ndef checks(case, run): ...\n")
+    assert main(["run", file]) == 2
+    err = capsys.readouterr().err
+    assert f"error: checks in {file} must be a list" in err and "Traceback" not in err

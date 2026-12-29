@@ -63,7 +63,7 @@ The file can contain OpenInference spans in the format that `client.spans.get_sp
 {"session_id": "42", "time": "2026-12-02T10:00:00Z", "input": "What were the Q3 sales?", "output": "They were 4200.", "versions": {"model": "example-model"}, "steps": [{"type": "tool_call", "name": "read_sales", "input": {"quarter": "Q3"}, "output": 4200}]}
 ```
 
-Only `session_id` and `input` are required.
+Only `session_id` and `input` are required. If an `input` or `output` is data and not text, the package reads it as JSON text.
 
 - The `type` of a step is `tool_call`, `model_call` or `handoff`.
 - A step can also have an `agent`, an `error`, a `started_at` and an `ended_at`.
@@ -87,7 +87,7 @@ To read directly from another service, write a subclass of `Source` with a `_run
 
 | Check | What it finds |
 | --- | --- |
-| `replied` | A message without a reply, for example because the agent crashed |
+| `replied` | A message without a reply or with an empty one, for example because the agent crashed |
 | `tools_worked` | A tool call that failed. Read what the agent did next |
 | `ungrounded_values` | A number or time that no tool and no user mentioned. The agent may have made it up or calculated it |
 | `forbidden_tool`, `max_steps` | A call that breaks the limits in your `AgentSpec`. This needs `--target evals/evals.py` |
@@ -132,6 +132,8 @@ The setup has a `replay`. It makes each tool return the same output as in the tr
 - The replay doesn't see changes that the agent makes in the test. A lookup after a change still returns what the trace has.
 - Private data in the trace is replaced before the draft is written. The agent sees `[email 1]` and not a real address, in the messages and in the outputs. Replace each placeholder with the same fictional value everywhere in the draft, also in the `input` of the recorded calls. Otherwise, the calls no longer match.
 
+You can also make a draft from a saved report of `agent-evals run`. It has the starting data and the calls that failed, so it has no `replay`. Copy `now` from the original case, because the report only has the real time of the run.
+
 If you want to keep a case for a long time, replace the `replay` with data for your mock tools. The case is then easier to read, and it still works if the agent does the task with different calls.
 
 ## Private Data
@@ -141,7 +143,7 @@ The package removes private data when it reads a trace, before it shows or saves
 - Email addresses and phone numbers
 - Card numbers and social security numbers
 - API keys, private keys and passwords in addresses
-- Values with names such as `password`
+- Values with names that end in a word such as `password`, `secret`, `token` or `api_key`. This includes `accessToken`, `X-Api-Key` and names in a JSON text. Counts such as `tokens_in` and `max_tokens` stay
 
 In one conversation, the same value always gets the same placeholder, so you can still understand the text. You can add your own rules:
 
@@ -150,6 +152,8 @@ from agent_evals.sources import FileSource, redactor
 
 FileSource("traces/", redact=redactor({"customer": r"CUST-\d+"}))
 ```
+
+A rule with the name of a basic one (`secret`, `email`, `card`, `ssn` or `phone`) adds to it. It doesn't replace it.
 
 The rules don't find everything. For example, they don't find people's names. Always read a case from a trace before you commit it.
 

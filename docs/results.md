@@ -18,11 +18,13 @@ A failure is a mistake of the agent. An error is a problem in the test, which sa
 | A check failed | `FAIL` |
 | The agent crashed while it answered, also because of an error from the model provider that it didn't handle | `FAIL` |
 | The agent didn't catch a `ToolError` | `FAIL` |
+| The reply was empty, without `data` and without the status `waiting_for_approval` | `FAIL` |
 | The run reached `--timeout` while the agent was answering. The limit is for the full run, with all its messages | `FAIL` |
 | Your code raised `KitError`, for example because the model provider is down | `ERROR` |
 | `start()` or `close()` crashed, or the run reached `--timeout` in one of them | `ERROR` |
-| A mock tool or a check of your own crashed, or the agent called a tool that has no mock and isn't in `forbidden` | `ERROR` |
-| The case names a tool or data that doesn't exist | `ERROR` |
+| A mock tool or a check of your own crashed, or a check returned a status that doesn't exist | `ERROR` |
+| The agent called a tool that has no mock and isn't in `forbidden` | `ERROR` |
+| The case names a tool or data that doesn't exist, or has a rule under `changed` that no agent can pass | `ERROR` |
 
 If a run has both a failure and an error, it is an error. SPAR doesn't repeat a run that failed or broke.
 
@@ -57,6 +59,7 @@ For each case that didn't pass, the report shows one problem for each run: the o
 | `Fixed` | Cases that failed before and pass now |
 | `Also changed` | Cases that failed both times, with a different number of runs that passed |
 | `The test broke, so not compared` | Cases with an error in one of the reports |
+| `Not run, so not compared` | Cases without a single run in one of the reports, because `run` stopped early |
 | `Edited, so not compared` | Cases with the same name but other contents |
 | `Only in NAME` | Cases that one of the reports doesn't have |
 | `Versions` | The `versions` from your `AgentSpec` that are different |
@@ -96,7 +99,7 @@ To check a change:
 2. Run the cases that changed again with more runs, for both versions, such as `--cases NAME --runs 20`. Compare how many runs passed, such as 12/20 and 19/20, and not the headings. An agent that is right 90% of the time passes all 20 runs only 12% of the time.
 3. For a claim about the agent as a whole, add more cases. More runs make the result of each case more exact, but the 95% interval mainly depends on the number of cases.
 
-With 5 to 10 cases, `significantly below the best` is nearly out of reach, because at least 6 cases must differ. Such a small set finds specific mistakes. It can't rank two versions that are close to each other. The interval is also too narrow with so few cases, so read it as a rough guide. And you chose the cases yourself, so the success rate isn't an estimate of how often real users get a good answer.
+With 5 to 10 cases, `significantly below the best` is nearly out of reach, because at least 6 cases must differ. Such a small set finds specific mistakes. It can't rank two versions that are close to each other. The interval is wide with so few cases, and it is still only a rough guide. And you chose the cases yourself, so the success rate isn't an estimate of how often real users get a good answer.
 
 Cases that are variations of each other, such as the ones from the [baseline](baseline.md), aren't independent. That makes the interval look more certain than it is.
 
@@ -110,7 +113,7 @@ Cases that are variations of each other, such as the ones from the [baseline](ba
 | A change to the prompt, the model or the tools | `agent-evals run --out evals/reports/after.json`, then `compare` with a report of the old version | Calls your model |
 | Before a release | The same, with more runs | Calls your model |
 
-- `validate` loads `evals.py`, so install the packages of your product. It doesn't call `start`, so it needs no API key unless your code asks for one when it loads. If `evals.py` doesn't load, `validate` prints a message and only checks the form of the cases. To make this an error, add `--target evals/evals.py`.
+- `validate` loads `evals.py`, so install the packages of your product. It doesn't call `start`, so it needs no API key unless your code asks for one when it loads. If `evals.py` loads a folder that doesn't exist or has no cases, this is a problem, because `run` stops. If you only check `evals/drafts/`, it is a note. If `evals.py` doesn't load, `validate` prints a message and only checks the form of the cases. To make this an error, add `--target evals/evals.py`.
 - Git ignores `evals/reports/`, so a CI job doesn't have the old report. Store the report of `main` as a private artifact, or run both versions in the job.
 - To block a merge if a case broke, use `agent-evals compare OLD NEW --fail-if-broke`. It returns 1 if a case under `Broke` exists, and 2 if a report is incomplete or has a broken test. Without this option, `compare` returns 0.
 - `--fail-if-broke` allows cases that already failed before. It doesn't notice a case that somebody edited or deleted, so check those lists in the review. One failed run is enough for `Broke`, so it can also [block a change because of noise](#is-it-a-real-improvement).

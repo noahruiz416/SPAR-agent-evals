@@ -217,6 +217,8 @@ class Environment:
             step = self._add(agent, "tool_call", name,
                              dict(bound.arguments) if bound else {**kwargs, **({"args": args} if args else {})})
             try:
+                if bound is not None:       # before the replay, which would otherwise hide a failure for the same call
+                    self._inject_failure(name, bound)
                 if problem is None and not (tool and tool.changes):     # a tool that changes data has to change it
                     recorded = self._recorded(name, step.input)
                     if recorded is not None:
@@ -232,7 +234,6 @@ class Environment:
                     raise self._break(f"{name} has no mock version")
                 if bound is None:
                     raise ToolError(problem)
-                self._inject_failure(name, bound)
                 step.output = self._apply(tool, bound, step)
                 return copy.deepcopy(step.output)
             except (ToolError, KitError) as error:

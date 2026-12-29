@@ -18,7 +18,7 @@ We started with the quick run of BOUT, which has nine easy office tasks. Each mo
 
 | Model | Tasks passed | 95% CI | Cost per success | Median time |
 | --- | --- | --- | --- | --- |
-| `haiku` | 8 of 9 | 67%-100% | $0.0024 | 8.5s |
+| `haiku` | 8 of 9 | 59%-100% | $0.0024 | 8.5s |
 | `sonnet` | 9 of 9 | 66%-100% | $0.0249 | 6.9s |
 
 `haiku` lost its point on French grammar. It left "J'ai allé au bureau" as it was, but the correct sentence is "Je suis allé au bureau".

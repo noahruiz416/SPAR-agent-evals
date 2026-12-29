@@ -178,9 +178,9 @@ failures:
 
 `input` can list some or all of the arguments. Use it if the agent calls the same tool several times in parallel. Otherwise, `times: 1` can make any one of the calls fail.
 
-`replay` contains recorded outputs of tools. [`agent-evals draft`](traces.md#from-a-trace-to-a-case) writes it for you.
+`replay` contains recorded outputs of tools. [`agent-evals draft`](traces.md#from-a-trace-to-a-case) writes it for you. If a call matches both a failure and a replay, it fails first.
 
-The package doesn't change the values you write, so `14:00` and `no` are text. `2` is a number. If your tools use text, write an ID as `"2"`. The keys of a mapping are always text.
+The package doesn't change the values you write, so `14:00` and `no` are text. `2` is a number, and `true`, `False` and `null` are values, with or without a capital letter. If your tools use text, write an ID as `"2"`. The keys of a mapping are always text. YAML merge keys (`<<`) are not supported.
 
 If more than one case uses the same data, put the data in a `setup.yaml` in the same folder. This file has the parts of a setup, without the word `setup`:
 
@@ -212,7 +212,9 @@ These rules apply to the last reply:
 
 - It only checks that the value appears somewhere. If the agent gives the date of another order, or `now` as the date of a delivery, the value still counts. Use `contains` for the correct value.
 - It rejects a number that is only in your system prompt, such as "within 30 days".
-- It knows that 2pm is 14:00, that $40 is 40 and that 1,200 is 1200. It only reads digits.
+- It knows that 2pm is 14:00, that 2-3pm starts at 14:00, that $40 is 40 and that 1,200 is 1200. It only reads digits.
+- It reads the values that the agent gave to a tool, and not the names of the arguments. The 1 in `line1` doesn't count. A digit in the name of a field inside an argument does count, such as in `address: {line1: Main Street}`, because these names can be data, such as the ID of an order.
+- If a tool returns plain text such as `100,200`, it reads one number. Use JSON, or put a space after the comma.
 
 A phrase must match full words, numbers and times:
 
@@ -220,7 +222,7 @@ A phrase must match full words, numbers and times:
 - `200` does not match `4,200` or `200.75`.
 - `10` does not match `10:30`.
 
-The check ignores upper case, bold text, and the type of apostrophe or hyphen. If the reply has a list of numbers, there must be a space after each comma.
+The check ignores upper case, bold and italic text, and the type of apostrophe or hyphen. If the reply has a list of numbers, there must be a space after each comma.
 
 It doesn't know other forms of the same phrase:
 
@@ -267,6 +269,13 @@ changed:
 
 Also use this form to add a second item with the same name, such as a second message to the same person, or to only remove an item.
 
+SPAR rejects a rule under `changed` that no agent can pass:
+
+- An item that is the same in the setup. List only what is new or different.
+- Two items that replace the same item of the setup. Use `added` and `removed`.
+- A `removed` item that isn't in the setup with exactly these fields.
+- `contains` for an entry that has fields of its own. Name the field, such as `A17: {note: {contains: broken}}`.
+
 Items of a list can also be plain values. `contacts: [ana@example.com]` means that this address is new. To remove one, use `removed`. If the data is a single value, write the new value, such as `balance: 90`. A mapping inside a mapping works in the same way as the outer one.
 
 Fields that the case does not mention must stay the same. A new item can have only the fields in the list, so use `any` for a value that doesn't matter. `contains` and `contains_any` look for text in the fields you didn't name. With `{to: sam@example.com, contains: 3pm}`, the text can be in the subject or the body. If the message has a subject without that text, add `subject: any`.
@@ -307,4 +316,4 @@ expected:
 | Pass | A run passes if every check does. A case passes if every run does |
 | Severity | How bad a failure is. It only sorts the report |
 | `pass^k` | The share of cases where all k runs passed. It is lower than the success rate if the agent is not consistent |
-| 95% CI | A range for the success rate if you had chosen other cases of the same kind. It is too narrow with few cases. [Statistics](design.md#statistics) explains how it is calculated |
+| 95% CI | A range for the success rate if you had chosen other cases of the same kind. With few cases, it is only a rough guide. [Statistics](design.md#statistics) explains how it is calculated |

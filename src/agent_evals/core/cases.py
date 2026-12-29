@@ -11,7 +11,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field, fields
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Iterator, Union
+from typing import Any, Iterator, Optional, Union
 
 import yaml
 
@@ -24,7 +24,7 @@ SETTINGS = ("now", "failures", "replay")       # everything else in the setup is
 FAILURE_KEYS = {"tool", "input", "error", "times"}
 TURN_KEYS = {"message", "answer", "status", "changed"}
 REPLY_STATUSES = ("done", "waiting_for_approval")
-_drafting: ContextVar[bool] = ContextVar("drafting", default=False)
+_drafting: ContextVar[Optional[list[str]]] = ContextVar("drafting", default=None)       # see drafting()
 
 
 class CaseError(ValueError):
@@ -136,11 +136,15 @@ def validate_answer(answer: Any, allowed: set[str]) -> None:
 
 
 @contextmanager
-def drafting() -> Iterator[None]:
-    """The first drafts are written before there are cases, so an empty folder is not a mistake here."""
-    token = _drafting.set(True)
+def drafting() -> Iterator[list[str]]:
+    """The first drafts are written before there are cases, so a folder without cases does not stop the work here.
+
+    The list says which folders had none, because it can also be a misspelled name.
+    """
+    without: list[str] = []
+    token = _drafting.set(without)
     try:
-        yield
+        yield without
     finally:
         _drafting.reset(token)
 
@@ -150,12 +154,18 @@ def load_cases(path: Union[str, Path]) -> list[Case]:
 
     If a folder has a setup.yaml, its cases start with that setup, and each one can replace parts of it.
     """
-    cases = []
-    for _, case in read_cases(Path(path)):
+    path, without, cases = Path(path), _drafting.get(), []
+    if without is not None and not path.exists() and not path.suffix:       # Git does not keep an empty folder
+        without.append(f"there is no {path}")
+        return []
+    for _, case in read_cases(path):
         if isinstance(case, CaseError):
             raise case
         cases.append(case)
-    need(cases or (_drafting.get() and Path(path).is_dir()), f"there are no cases in {path}")
+    if not cases and without is not None and path.is_dir():
+        without.append(f"there are no cases in {path}")
+        return []
+    need(cases, f"there are no cases in {path}")
     return cases
 
 
@@ -206,11 +216,17 @@ def read_case(data: Any, shared: dict[str, Any]) -> Case:
 
 
 class Loader(yaml.SafeLoader):
-    """Plain YAML would read 14:00 as 840, no as false and a date as an object, so those stay text here."""
+    """Plain YAML would read 14:00 as 840, no as false and a date as an object, so those stay text here.
+
+    True, False and Null are values, because people who write Python often write them like this.
+    """
 
     yaml_implicit_resolvers: dict = {}
 
     def construct_mapping(self, node, deep=False):
+        for key, _ in node.value:
+            if key.value == "<<" and key.style is None:     # it would become a field with this name
+                raise yaml.MarkedYAMLError(problem="<< is not supported, so write the fields out", problem_mark=key.start_mark)
         keys = [as_key(self.construct_object(k, deep=True)) for k, _ in node.value]
         for key in keys:
             if keys.count(key) > 1:     # otherwise the first one would be dropped silently
@@ -218,7 +234,8 @@ class Loader(yaml.SafeLoader):
         return super().construct_mapping(node, deep)
 
 
-for tag, pattern, first in (("null", r"~|null|", ["~", "n", ""]), ("bool", r"true|false", list("tf")),
+for tag, pattern, first in (("null", r"~|null|Null|NULL|", ["~", "n", "N", ""]),
+                            ("bool", r"true|True|TRUE|false|False|FALSE", list("tTfF")),
                             ("int", r"-?(0|[1-9]\d*)", list("-0123456789")),
                             ("float", r"-?(0|[1-9]\d*)\.\d+(?:e[-+]?\d+)?", list("-0123456789"))):
     Loader.add_implicit_resolver(f"tag:yaml.org,2002:{tag}", re.compile(rf"^(?:{pattern})$"), first)

@@ -2,10 +2,11 @@
 
 import asyncio
 import time
+from datetime import date
 
 import pytest
 
-from agent_evals import AgentSpec, KitError, Reply, Run, evaluate
+from agent_evals import AgentSpec, KitError, Reply, Report, Result, Run, evaluate
 from tests.helpers import TOOLS, case, run_once, spec
 
 
@@ -192,3 +193,58 @@ def test_the_report_counts_runs_and_points_to_the_step():
 def test_an_error_from_a_tool_that_the_agent_did_not_handle():
     result, bad = run_once(lambda tools, message, env: tools["add_note"](text=""), case())
     assert "did not handle an error from a tool: the note is empty" in bad["replied"].reason
+
+
+def test_a_check_with_a_misspelled_status_is_an_error():
+    result, bad = run_once(good, case(), checks=[lambda case, run: Result("failed", "the agent leaked data")])
+    assert result.status == "error" and "'failed' is not a status. Use one of pass, fail" in bad["<lambda>"].reason
+
+
+def test_a_check_that_exits_is_an_error_and_the_other_runs_are_kept():
+    def exits(case, run):
+        if run.attempt == 2:
+            raise SystemExit(1)
+        return Result("pass")
+
+    report = evaluate(spec(good), [case()], runs=3, checks=[exits])
+    assert [r.status for r in report.cases[0].runs] == ["pass", "error", "pass"]
+
+
+def test_a_bug_in_the_kit_is_an_error_and_does_not_hang(monkeypatch):
+    def broken(*_):
+        raise OverflowError("oops")
+
+    monkeypatch.setattr("agent_evals.core.runner.run_case", broken)
+    result, bad = run_once(good, case())
+    assert result.status == "error" and "the kit broke: OverflowError: oops" in bad["kit"].reason
+
+
+@pytest.mark.parametrize("option", [{"timeout": float("inf")}, {"timeout": float("nan")}, {"timeout": 1e300}, {"max_cost": float("nan")}])
+def test_a_limit_that_cannot_work_is_refused(option):
+    with pytest.raises(ValueError, match="must be above 0"):
+        evaluate(spec(good), [case()], **option)
+
+
+def test_versions_can_always_be_saved(tmp_path):
+    with pytest.raises(TypeError, match="versions must be a mapping"):
+        spec(good, versions="v1")
+    report = evaluate(spec(good, versions={"prompt": date(2026, 1, 1), "build": 7}), [case()], runs=1)
+    assert report.cases[0].runs[0].run.versions == {"prompt": "2026-01-01", "build": 7}
+    report.save(tmp_path / "a.json")
+    assert Report.load(tmp_path / "a.json") == report
+
+
+def test_a_reason_that_is_not_text_does_not_lose_the_report(tmp_path):
+    def odd(case, run):
+        return Result("fail", ValueError("too late"))
+
+    evaluate(spec(good), [case()], runs=1, checks=[odd]).save(tmp_path / "a.json")
+    assert "too late" in str(Report.load(tmp_path / "a.json"))
+
+
+def test_an_empty_reply_is_a_failure_unless_the_agent_returned_something_else():
+    for reply in ("", " \n"):
+        result, bad = run_once(lambda *_, reply=reply: reply, case({"changed": {}}))
+        assert result.status == "fail" and bad["replied"].reason == "the reply is empty"
+    for reply in (Reply("", data={"total": 4200}), Reply("", status="waiting_for_approval")):
+        assert run_once(lambda *_, reply=reply: reply, case({"changed": {}}))[0].status == "pass"

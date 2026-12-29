@@ -4,12 +4,12 @@ import json
 
 import pytest
 
-from agent_evals import checks, evaluate, load_cases, score
+from agent_evals import AgentSpec, ToolError, checks, evaluate, load_cases, mock_tool, score
 from agent_evals.cli import main
 from agent_evals.sources import FileSource, draft, redactor
 from examples.calendar_agent.agent import calendar_agent
 from examples.calendar_agent.suite import suite
-from tests.helpers import case, spec
+from tests.helpers import TOOLS, case, spec
 
 TURNS = [
     {"session_id": "a", "time": "2026-12-02T10:05:00Z", "input": "And Q4?", "output": "I do not know.",
@@ -145,6 +145,7 @@ def test_a_failed_test_run_becomes_a_case_with_its_data(tmp_path):
     evaluate(calendar_agent("forgets_preferences"), cases, runs=1).save(tmp_path / "r.json")
     text = draft(FileSource(tmp_path / "r.json", redact=None).fetch()[0])
     out = tmp_path / "case.yaml"
+    text = text.replace("setup:\n", f"setup:\n  now: {cases[0].now}\n")        # the draft asks for it, since the report has no `now`
     out.write_text(finish(text, "{changed: {calendar: [{who: Sam, when: Thu 15:00}], inbox: any, memory: any}}"))
     one = load_cases(out)
     assert one[0].state == cases[0].state | {"inbox": [], "requests": []}
@@ -212,3 +213,103 @@ def test_one_conversation_can_be_read_from_the_command_line(tmp_path, capsys):
     assert shown.startswith("User:   ") and "read_sales(" in shown and "Agent:  " in shown
     assert main(["traces", file, "--id", "x"]) == 2 and "there is no conversation x" in capsys.readouterr().err
     assert main(["traces", file, "--limit", "0"]) == 2 and "limit must be at least 1" in capsys.readouterr().err
+
+
+def cleaned(tmp_path, output, **options):
+    record = {"session_id": "a", "input": "hi", "output": "hello", "steps": [{"name": "t", "input": {}, "output": output}]}
+    return next(FileSource(lines(tmp_path, [record]), **options).fetch()[0].steps()).output
+
+
+def test_a_rule_adds_to_the_basic_rule_with_the_same_name(tmp_path):
+    options = {"redact": redactor({"phone": r"\b\d{10}\b"})}
+    assert cleaned(tmp_path, "5551234567 or 555 123 4567", **options) == "[phone 1] or [phone 2]"
+
+
+@pytest.mark.parametrize("name", ["accessToken", "clientSecret", "userPassword", "X-Api-Key", "api-key", "apiKey", "API_KEY", "passWord",
+                                  "Set-Cookie", "secret_key", "AWSSecretAccessKey"])
+def test_a_secret_is_found_by_its_name(tmp_path, name):
+    assert cleaned(tmp_path, {name: "k-123"}) == {name: "[secret 1]"}
+    assert cleaned(tmp_path, json.dumps([{name: "k-123"}])) == json.dumps([{name: "[secret 1]"}])       # JSON as text
+
+
+def test_names_and_text_that_are_not_secret_stay(tmp_path):
+    data = {"tokens_in": 5, "max_tokens": 100, "maxTokens": 100, "tokenCount": 3, "keyboard": "a", "secretary": "b", "key": "c"}
+    assert cleaned(tmp_path, data) == data
+    for text in ('{"a":1,  "b":[1,2]}', '{"password": broken', "[see note]", "[" * 100_000):
+        assert cleaned(tmp_path, text) == text
+
+
+def test_an_amex_number_with_spaces_is_hidden(tmp_path):
+    assert cleaned(tmp_path, "3782 822463 10005 and 3782-822463-10005") == "[card 1] and [card 2]"
+
+
+def test_a_line_can_contain_a_line_separator_of_unicode(tmp_path):
+    text = "one\u2028two\u2029three\u0085four"
+    file = tmp_path / "log.jsonl"
+    file.write_bytes(json.dumps({"session_id": "a", "input": text}, ensure_ascii=False).encode() + b"\r\n")
+    assert FileSource(file).fetch()[0].conversations[0].turns[0].input == text
+
+
+def test_a_draft_from_a_report_makes_the_same_call_fail(tmp_path):
+    def act(tools, message, env):
+        said = []
+        for given in ({"quarter": "Q3"}, {"year": 2026}, {"quarter": "Q4"}):
+            try:
+                said.append(str(tools["read_sales"](**given)))
+            except ToolError as error:
+                said.append(str(error))
+        return " / ".join(said)
+
+    first = case(failures=[{"tool": "read_sales", "input": {"quarter": "Q4"}, "error": "timeout"}])
+    evaluate(spec(act), [first], runs=1).save(tmp_path / "r.json")
+    text = draft(FileSource(tmp_path / "r.json").fetch()[0])
+    assert "now:" not in text and "Copy `now` from the setup of the case sales" in text
+    out = tmp_path / "case.yaml"
+    out.write_text(finish(text, "{answer: {contains: 4200 /}}").replace("setup:\n", "setup:\n  now: 2026-12-28 09:00\n"))
+    assert load_cases(out)[0].failures == [{"tool": "read_sales", "input": {"quarter": "Q4"}, "error": "timeout", "times": 1}]
+    assert evaluate(spec(act), load_cases(out), runs=1).passed
+
+
+def test_a_report_of_an_agent_that_did_not_start_can_be_listed(tmp_path, capsys):
+    def start(env):
+        raise ConnectionError("no key")
+
+    evaluate(AgentSpec(start), [case()], runs=1).save(tmp_path / "r.json")
+    assert main(["traces", str(tmp_path / "r.json")]) == 0
+    out = capsys.readouterr().out
+    assert "0 messages" in out and "no key" in out
+
+
+def test_a_draft_does_not_hide_a_broken_mock(tmp_path):
+    @mock_tool
+    def broken(state):
+        raise ZeroDivisionError
+
+    def act(tools, message, env):
+        try:
+            tools["read_sales"]("")
+        except ToolError:
+            tools["broken"]()
+
+    first = case(failures=[{"tool": "read_sales", "error": "timeout"}])
+    report = evaluate(spec(act, tools=[*TOOLS, broken]), [first], runs=1)
+    assert report.kit_broke()
+    text = draft(report.cases[0].runs[0].run)
+    assert "tool: read_sales" in text and "tool: broken" not in text
+
+
+def test_messages_that_are_data_are_read_as_text(tmp_path, capsys):
+    file = lines(tmp_path, [{"session_id": "a", "input": {"text": "Q3?"}, "output": {"total": 4200}, "steps": []},
+                            {"session_id": "b", "input": None, "output": 4200},
+                            {"session_id": "c", "input": "Q3?", "output": "It failed with 500.",
+                             "steps": [{"name": "t", "input": {}, "error": {"code": 500}}]}])
+    one, two, three = FileSource(file).fetch()
+    assert [(t.input, t.output) for r in (one, two) for t in r.conversations[0].turns] == [
+        ('{"text": "Q3?"}', '{"total": 4200}'), ("", "4200")]
+    assert score([one, three], [checks.replied])[0].status == "pass"
+    assert checks.ungrounded_values(None, three).status == "pass"
+    run = json.loads(three.to_json())
+    run["conversations"][0]["turns"][0]["output"] = 4200
+    assert next(iter(FileSource(lines(tmp_path, [run], "run.jsonl")).fetch())).conversations[0].turns[0].output == "4200"
+    assert main(["traces", str(file)]) == 0 and "broke" not in capsys.readouterr().out
+    assert main(["traces", str(file), "--id", "a"]) == 0 and 'Agent:  {"total": 4200}' in capsys.readouterr().out
