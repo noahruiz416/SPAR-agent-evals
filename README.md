@@ -1,10 +1,20 @@
 # agent-evals
 
-agent-evals is a Python package for testing AI agents. It runs your agent against mock versions of its tools, and then checks the reply, the tool calls and the data that changed.
+agent-evals is a Python package for testing AI agents. It runs your agent against mock versions of its tools, and then automatically grades the trace of each run against the outcomes that you expect. The trace contains the reply, the tool calls and the data that changed.
 
-It is for developers who want to know if a change to the prompt, the model or the code made their agent better or worse. It works with any agent that can be called from Python, and it has templates for LangChain and Google ADK. No model is used to score the results, so the package does not need an API key of its own.
+It is for developers who want to know if a change to the prompt, the model or the code made their agent better or worse. It works with any agent that can be called from Python, and it has templates for LangChain and Google ADK.
 
 ![A case file has a setup, an input and the expected result. The setup fills the state that the mock tools work on, and the input is sent to your agent. The agent calls the mock tools. After the run, the checks compare the reply, the tool calls and the changed state with the expected result, and write a report](docs/images/how-it-works.svg)
+
+## Where It Fits
+
+This package is one part of how I approach evals for agents. Each part answers a different question:
+
+1. **Which model or agent should I use?** [agent-benchmarking](https://github.com/noahruiz416/agent-benchmarking) runs them on the same general tasks and compares success, cost and tokens. It is built on this package.
+2. **Does my agent do its own job?** agent-evals tests one agent with mocks of its own tools and data, each time the prompt, the model or the code changes.
+3. **What goes wrong with real users?** agent-evals also reads recorded conversations. A mistake in one of them can be turned into a case, so that you notice if it comes back.
+
+Both projects grade the outcome instead of the exact steps, since there is usually more than one good way to finish a task. The grading is done with code and not by another model. Because of this, the same trace always gets the same grade, and grading is free and does not need an API key.
 
 ## Installation
 
@@ -248,8 +258,6 @@ None of them call a real model unless you set one, so they are free to run. The 
 - A suite that passes does not show that an agent is safe. It only covers the situations that you wrote down.
 - The package does not monitor an agent in production. It can only read the traces afterwards.
 - This is an early version (0.x), so the interface can still change. The [changelog](CHANGELOG.md) lists what is different.
-
-To compare models or agents on general tasks that are already written, see [agent-benchmarking](https://github.com/noahruiz416/agent-benchmarking), which is built on this package.
 
 ## Documentation
 
