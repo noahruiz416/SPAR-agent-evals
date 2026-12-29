@@ -1,0 +1,20 @@
+{
+  "listings": [
+    {"id": "L-101", "address": "14 Tannery Row", "area": "Millside", "price": 429000, "beds": 2, "baths": 1, "sqft": 1100, "built": 1978, "hoa_monthly": 210, "tax_yearly": 4800, "days_listed": 34, "description": "Corner unit with a rebuilt kitchen. The roof was replaced in 2021."},
+    {"id": "L-102", "address": "8 Loom Court", "area": "Millside", "price": 398000, "beds": 2, "baths": 1, "sqft": 860, "built": 1964, "hoa_monthly": 0, "tax_yearly": 4200, "days_listed": 6, "description": "Priced to sell, the best deal in Millside! Sold as is."},
+    {"id": "L-103", "address": "31 Mill Race Lane", "area": "Millside", "price": 465000, "beds": 3, "baths": 2, "sqft": 1240, "built": 1991, "hoa_monthly": null, "tax_yearly": 5400, "days_listed": 71, "description": "Townhouse in a managed community with a shared garden."},
+    {"id": "L-201", "address": "5 Quay Street", "area": "Harborview", "price": 689000, "beds": 2, "baths": 2, "sqft": 1060, "built": 2016, "hoa_monthly": 540, "tax_yearly": 8400, "days_listed": 12, "description": "Water views and a doorman."},
+    {"id": "L-202", "address": "22 Gull Walk", "area": "Harborview", "price": 610000, "beds": 2, "baths": 1, "sqft": 1090, "built": 1988, "hoa_monthly": 320, "tax_yearly": 7200, "days_listed": 95, "description": "Quiet street, two blocks from the pier. Needs new windows."},
+    {"id": "L-301", "address": "9 Cedar Rise", "area": "Fern Hill", "price": 515000, "beds": 3, "baths": 2, "sqft": 1400, "built": 2003, "hoa_monthly": 0, "tax_yearly": 6000, "days_listed": 20, "description": "Detached house with a large yard."}
+  ],
+  "sales": [
+    {"area": "Millside", "price": 440000, "sqft": 1070, "sold": "2026-11"},
+    {"area": "Millside", "price": 405000, "sqft": 980, "sold": "2026-10"},
+    {"area": "Millside", "price": 498000, "sqft": 1200, "sold": "2026-09"},
+    {"area": "Millside", "price": 372000, "sqft": 930, "sold": "2026-11"},
+    {"area": "Harborview", "price": 655000, "sqft": 1080, "sold": "2026-10"},
+    {"area": "Harborview", "price": 720000, "sqft": 1150, "sold": "2026-11"},
+    {"area": "Harborview", "price": 598000, "sqft": 1000, "sold": "2026-08"},
+    {"area": "Fern Hill", "price": 530000, "sqft": 1450, "sold": "2026-07"}
+  ]
+}

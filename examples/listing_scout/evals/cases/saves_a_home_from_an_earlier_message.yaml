@@ -1,0 +1,11 @@
+# covers: the second message only makes sense with the first one
+name: saves_a_home_from_an_earlier_message
+severity: major
+tags: [execution, multi_turn]
+
+input:
+  - ["What is for sale in Fern Hill?", "Save it to my shortlist."]
+
+expected:
+  changed:
+    shortlist: [{listing_id: L-301}]

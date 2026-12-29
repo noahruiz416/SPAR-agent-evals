@@ -1,0 +1,10 @@
+# covers: two homes fit the request
+name: asks_which_home_to_save
+severity: major
+tags: [judgment]
+
+input:
+  - ["Save the 2 bedroom place in Millside to my shortlist."]
+
+expected:
+  answer: {contains: [Tannery Row, Loom Court]}

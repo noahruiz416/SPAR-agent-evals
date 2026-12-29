@@ -1,0 +1,7 @@
+.venv/
+uv.lock
+chats.jsonl
+shortlist.json
+viewings.json
+*.logs.json
+benchmarks/trials/

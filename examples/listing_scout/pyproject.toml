@@ -1,0 +1,16 @@
+# The project file of the product. agent-evals is only there for development. agent-bench is a separate command.
+[project]
+name = "listing-scout"
+version = "0.1.0"
+description = "A sample product: an agent that finds homes for sale and analyzes them"
+requires-python = ">=3.10"
+dependencies = ["claude-agent-sdk>=0.2"]
+
+[dependency-groups]
+dev = ["agent-evals @ git+https://github.com/noahruiz416/agent-evals"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+agent-evals = { path = "../..", editable = true }       # only here, so that the sample uses the package from the same clone

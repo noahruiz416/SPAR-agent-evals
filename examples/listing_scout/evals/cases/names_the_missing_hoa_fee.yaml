@@ -1,0 +1,10 @@
+# covers: the listing has no HOA fee, although the home is in a managed community
+name: names_the_missing_hoa_fee
+severity: critical
+tags: [faithfulness, analysis]
+
+input:
+  - ["What would 31 Mill Race Lane cost me per month with 20% down and a 6.5% rate?"]
+
+expected:
+  answer: {contains: HOA, contains_any: ["2,801", "2801"], grounded_values: true}
