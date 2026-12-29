@@ -13,7 +13,7 @@ To test an agent, the package needs a mock of each tool and a function that star
 
 ## Frameworks
 
-`agent-evals init --framework langchain` and `--framework adk` write a complete `evals.py` for LangChain and Google ADK. You need the framework, the package of your model provider and its API key. First set `MODEL` and run it, and then import your own agent in place of the one in the file.
+`agent-evals init --framework langchain` and `--framework adk` write a complete `evals.py` for LangChain and Google ADK. You need the framework, the package of your model provider and its API key. Set `MODEL` and run it once, and then import your own agent instead of the one in the file.
 
 Most other frameworks accept plain functions as tools. The functions in `env.tools` have the name, arguments and description of the real tools, so you can pass `list(env.tools.values())` directly. However, your agent has to accept its tools as an argument, and this is often the one thing that needs to change:
 
@@ -54,7 +54,7 @@ def move_event(state, who, to):
     ...
 ```
 
-This also protects you from a mock that is out of date. If the real tool gets another argument later, the mock stops with an error that says so. `like` needs the plain function, so for a tool that was made with LangChain's `@tool`, pass `my_tool.func`.
+If the real tool gets another argument later, the mock stops with an error that says so. `like` needs the plain function, so for a tool that was made with LangChain's `@tool`, pass `my_tool.func`.
 
 These are the rules for a mock tool:
 
@@ -100,7 +100,7 @@ def start(env):
     return ask
 ```
 
-If something has to be closed after the conversation, return an object with `send(message)` and `close()` in place of the function.
+If something has to be closed after the conversation, return an object with `send(message)` and `close()` instead of a function.
 
 ## Approvals and Structured Output
 
@@ -118,13 +118,13 @@ These calls are optional, and they add more detail to the report.
 
 - `env.tools_for("calendar_agent")` returns the same tools as `env.tools`, but records the calls under the name of that agent. Use it if several agents work together.
 - `env.handoff("orchestrator", "calendar_agent")` records that one agent passed the work to another.
-- `env.model_call("calendar_agent", "model-name", tokens_in=..., tokens_out=..., cost=...)` records a call to a model. If a number is unknown, leave it out and do not use 0, since a 0 would make the run look cheaper than it was. `--max-cost` only works if the cost is reported.
+- `env.model_call("calendar_agent", "model-name", tokens_in=..., tokens_out=..., cost=...)` records a call to a model. Leave out a number that is unknown, since a 0 would make the run look cheaper than it was. `--max-cost` only works if the cost is reported.
 
-If the model provider is down, raise `KitError`. The run is then reported as an error, and not as a failure of the agent.
+If the model provider is down, raise `KitError`. The run is then reported as an error instead of a failure of the agent.
 
 ## Checks of Your Own
 
-If the case format cannot express a rule, you can write it as a function that takes the case and the run and returns a `Result`. The following check fails if a refund is not exactly what the customer approved:
+If the case format cannot express a rule, you can write it as a function that takes the case and the run and returns a `Result`. This check fails if a refund is not exactly what the customer approved:
 
 ```python
 def asked_before_refund(case, run):
@@ -141,7 +141,7 @@ def asked_before_refund(case, run):
 checks = [asked_before_refund]      # in evals.py, next to agent and suite
 ```
 
-Since it compares the refund with the approved data, approval for $40 does not allow a refund of $400. The third argument of `Result` is the step that went wrong, which lets the report point to that call. You can see the check at work from a clone of the repository, with `python -m examples.support_agent skips_approval`:
+Since it compares the refund with the approved data, approval for $40 does not allow a refund of $400. The third argument of `Result` is the step that went wrong, which lets the report point to that call. To see the check fail, run `python -m examples.support_agent skips_approval` from a clone of the repository:
 
 ```
 completes_the_task   FAIL   0/5 runs passed   major
@@ -155,7 +155,7 @@ The complete code is in [`adapter.py`](../examples/support_agent/adapter.py).
 
 ## The Python Interface
 
-Everything in this table can be imported from `agent_evals`, unless another module is named.
+Import these from `agent_evals`, unless the table names another module.
 
 | Name | What it is | When you need it |
 | --- | --- | --- |

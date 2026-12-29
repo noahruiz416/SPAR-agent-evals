@@ -2,13 +2,13 @@
 
 agent-evals is a Python package for testing AI agents. It runs your agent against mock versions of its tools, and then checks the reply, the tool calls and the data that changed.
 
-It is for developers who want to know if a change to the prompt, the model or the code made their agent better or worse. It works with any agent that can be called from Python, and it has templates for LangChain and Google ADK. The checks are written in code and not done by another model, so the package does not need an API key of its own.
+It is for developers who want to know if a change to the prompt, the model or the code made their agent better or worse. It works with any agent that can be called from Python, and it has templates for LangChain and Google ADK. No model is used to score the results, so the package does not need an API key of its own.
 
 ![A case file has a setup, an input and the expected result. The setup fills the state that the mock tools work on, and the input is sent to your agent. The agent calls the mock tools. After the run, the checks compare the reply, the tool calls and the changed state with the expected result, and write a report](docs/images/how-it-works.svg)
 
 ## Installation
 
-You need Python 3.10 or later and git. The package is not on PyPI, so it is installed from this repository as a development dependency of the project that your agent is in:
+You need Python 3.10 or later and git. The package is not on PyPI, so install it from this repository, in the project that contains your agent:
 
 ```bash
 uv add --dev "agent-evals @ git+https://github.com/noahruiz416/agent-evals"
@@ -26,7 +26,7 @@ agent-evals init
 agent-evals run
 ```
 
-If you use uv, put `uv run` in front of each command. The first command writes an `evals/` folder with three cases and a small placeholder agent, which follows fixed rules and does not call a model. Because of this, the first run is free:
+If you use uv, put `uv run` in front of each command. The first command writes an `evals/` folder with three cases and a placeholder agent. The placeholder follows fixed rules and does not call a model, so the first run is free:
 
 ```
 3 of 3 cases passed
@@ -38,7 +38,7 @@ says_when_an_order_arrives            PASS   5/5 runs passed   major
 admits_that_an_order_does_not_exist   PASS   5/5 runs passed   major
 ```
 
-After this, replace the placeholder with your own agent and the three cases with your own. The folder looks like this:
+From here, replace the placeholder and the three cases with your own. The folder looks like this:
 
 ```
 evals/
@@ -88,10 +88,10 @@ suite = load_cases(Path(__file__).parent / "cases")
 
 - `state` is the data from the case. The arguments after it are the same as in the real tool.
 - `changes` lists the parts of the data that a tool is allowed to change.
-- `ToolError` is raised inside your agent, in the same way as an error from the real tool.
+- `ToolError` is raised inside your agent, as an error from the real tool would be.
 - `start` is called once for each conversation. It returns a function that takes a message and returns the reply, and this function can be async.
 
-There are two things to know before you run it. First, your agent still uses its real model, so a run costs what your agent normally costs. Second, only the tools in `env.tools` are mocks. If your agent gets a real tool in some other way, that tool is called for real.
+Your agent still uses its real model, so a run costs what your agent normally costs. Only the tools in `env.tools` are mocks. If your agent gets a real tool in some other way, that tool is called for real.
 
 [Connecting an Agent](docs/connecting.md) covers async tools, approvals, several agents, token counts and cost.
 
@@ -118,15 +118,15 @@ expected:
       A17: {status: cancelled}
 ```
 
-Any change that is not listed under `changed` is a failure. Because of this, the case also fails if the agent cancels A22, even though the case does not mention it under `expected`.
+Any change that is not listed under `changed` is a failure, so this case also fails if the agent cancels A22.
 
-Around five to ten cases are enough to start with. I recommend that you take the first ones from mistakes that your agent already made, since these are the ones you want to notice if they come back. There are three ways to write them:
+Around five to ten cases are enough to start with. I recommend that you base the first ones on mistakes that your agent has already made. There are three ways to write them:
 
 - [By hand](docs/writing-cases.md#your-first-case)
 - [From a recorded conversation](docs/traces.md#from-a-trace-to-a-case)
 - [With a coding agent](docs/writing-cases.md#let-a-coding-agent-draft-them), which drafts them from your requirements
 
-If you do not have any users yet, the [baseline](docs/baseline.md) has 14 general scenarios that you can fill in. In every case, a person should decide what the expected result is. A model that writes it tends to describe what the agent does now, including its mistakes.
+If you do not have any users yet, the [baseline](docs/baseline.md) has 14 general scenarios that you can fill in. A person should always decide what the expected result is, because a model that writes it tends to describe what the agent does now, including its mistakes.
 
 ## Read the Results
 
@@ -182,7 +182,7 @@ Below this, a table has the success rate of each report with a 95% confidence in
 
 ## Use Recorded Conversations
 
-If your agent sends traces to [Phoenix](https://phoenix.arize.com), the package can read them. This shows what your users actually ask, which helps to decide what to test next.
+If your agent sends traces to [Phoenix](https://phoenix.arize.com), the package can read them, so you can see what your users ask and decide what to test next.
 
 ```bash
 uv add --dev arize-phoenix-client       # or pip install
@@ -198,7 +198,7 @@ s-1   2026-12-28 19:44   2 messages   What were Q3 sales?
     ? ungrounded_values: the reply has 9999, which is not in anything the agent was given
 ```
 
-From here, you can print a conversation and turn it into the draft of a case:
+Use the ID to print a conversation, or to turn it into the draft of a case:
 
 ```bash
 agent-evals traces phoenix:my-project --id s-1
@@ -220,7 +220,7 @@ The package only reads from Phoenix. Email addresses, API keys and similar data 
 | `agent-evals draft SOURCE --id ID` | Turns a recorded conversation into the draft of a case |
 | `agent-evals prompt` | Prints a prompt for a coding agent that drafts cases |
 
-These are the options of `run` that you will need most often. `--help` lists all of them.
+`run` has these options, and `--help` lists the rest:
 
 | Option | What it does |
 | --- | --- |
@@ -240,7 +240,7 @@ These are the options of `run` that you will need most often. `--help` lists all
 | [`calendar_agent`](examples/calendar_agent) | Several agents that work together, and memory between conversations |
 | [`support_agent`](examples/support_agent) | An async agent that asks for approval before a refund |
 
-All three are free to run, since a script takes the place of the model. The last two also have bugs that you can switch on to see how they are reported.
+None of them call a real model unless you set one, so they are free to run. The last two also have bugs that you can switch on to see how they are reported.
 
 ## Limitations
 

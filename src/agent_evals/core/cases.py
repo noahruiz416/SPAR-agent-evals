@@ -200,7 +200,7 @@ class Loader(yaml.SafeLoader):
     def construct_mapping(self, node, deep=False):
         keys = [as_key(self.construct_object(k, deep=True)) for k, _ in node.value]
         for key in keys:
-            if keys.count(key) > 1:     # the first one would be dropped without a word
+            if keys.count(key) > 1:     # otherwise the first one would be dropped silently
                 raise yaml.MarkedYAMLError(problem=f"{key} is there twice", problem_mark=node.start_mark)
         return super().construct_mapping(node, deep)
 

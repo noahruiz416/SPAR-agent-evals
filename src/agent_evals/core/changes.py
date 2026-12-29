@@ -194,7 +194,7 @@ def says(text: str, phrase: str) -> bool:
     if "**" not in phrase:      # January **3** says January 3
         text = text.replace("**", "")
     words = r"\s+".join(re.escape(w) for w in phrase.split())
-    starts = r"(?<!\w)" if re.match(r"\w", words) else ""       # only a word can be cut off, and not the $ of $40
+    starts = r"(?<!\w)" if re.match(r"\w", words) else ""       # a phrase such as $40 may follow a letter, as in US$40
     ends = r"(?!\w)" if re.search(r"\w$", words) else ""
     found = re.finditer(f"{starts}{words}{ends}", text, re.IGNORECASE)
     return any(not cuts_a_number(text, m.start(), m.end()) for m in found)

@@ -36,7 +36,7 @@ input:
       If 2pm is taken, pick any open time that day."]
 ```
 
-After this, write what should be true at the end. Start with `changed`, which checks what the agent did, and then add what the reply has to say. Only add a `path` for calls that must always or never happen.
+Then write what should be true at the end. Start with `changed`, which checks what the agent did, and then add what the reply has to say. Only add a `path` for calls that must always or never happen.
 
 ```yaml
 expected:
@@ -79,7 +79,7 @@ A coding agent such as Claude Code or Codex can draft cases from your requiremen
 
 A request from a user is only the input of a case. The expected result has to come from your requirements. If they do not say what should happen, the coding agent leaves `expected` empty and a person fills it in.
 
-First, write one request per line in a text file, in the way that a user would say it. I recommend 10 to 20 at a time, so that you can review each draft. Remove names and other private details.
+Write one request per line in a text file, as a user would say it. I recommend 10 to 20 at a time, so that you can review each draft. Remove names and other private details.
 
 ```
 Move my 2pm with Sam to Thursday
@@ -87,13 +87,13 @@ Delete my meeting with Sam, and do not tell anyone
 What did I agree with Ana last week?
 ```
 
-Next, create the prompt. It contains the case format, rules for good cases, your tools with their arguments, the cases that already exist and your requests. This command does not run your agent or call a model. If you leave out `--requests`, the coding agent looks for gaps by itself.
+The next command creates the prompt. It contains the case format, rules for good cases, your tools with their arguments, the cases that already exist and your requests. The command does not run your agent or call a model. If you leave out `--requests`, the coding agent looks for gaps by itself.
 
 ```bash
 agent-evals prompt --target evals/evals.py --requests requests.txt > evals/prompt.txt
 ```
 
-From here, open your coding agent in your repository and tell it where the correct behavior is described:
+Open your coding agent in your repository and tell it where the correct behavior is described:
 
 ```
 Follow evals/prompt.txt. The requirements are in docs/requirements.md and the system prompt is in src/prompt.md.
@@ -121,13 +121,13 @@ expected:
 
 Since `changed` is left out, the case also fails if the agent changes anything.
 
-Finally, review the drafts:
+When the drafts are ready, check them:
 
 ```bash
 agent-evals validate evals/drafts
 ```
 
-This finds the same mistakes as before. A draft with an empty `expected` is listed too, because it is waiting for your answer. After this, read each draft and ask:
+This finds the same mistakes as before. A draft with an empty `expected` is listed too, because it is waiting for your answer. Then read each draft and ask:
 
 - Does the expected result come from the requirements, or did the coding agent copy what your agent does now?
 - Would an agent with the mistake fail the case, with this setup?

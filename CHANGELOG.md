@@ -17,7 +17,7 @@ Added:
 Changed:
 
 - `10` is no longer found in "10:30", in the same way that `200` is not found in "4,200".
-- A case that was never started because the run was cut short is shown as `NOT RUN`, and not as `N/A`.
+- A case that was never started because the run was cut short is shown as `NOT RUN` instead of `N/A`.
 - `contains` with an empty text is a mistake, since every reply contains it.
 - A `timeout` or `max_cost` of 0 or less is a mistake.
 - Reports that are saved with this version cannot be read by older ones. Older reports can still be read.

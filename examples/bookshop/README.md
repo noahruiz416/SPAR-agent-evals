@@ -25,7 +25,7 @@ uv run agent-evals run              # test it
 uv run jupyter lab walkthrough.ipynb
 ```
 
-This is free, because a script takes the place of the model.
+This is free, because the default model is a script.
 
 ## Use a Real Model
 
@@ -36,7 +36,7 @@ export BOOKSHOP_MODEL=openai:MODEL      # needs OPENAI_API_KEY and costs money
 uv run agent-evals run --runs 1
 ```
 
-`langchain-openai` also works with a local server that has the same interface, such as Ollama. In this case it is free:
+`langchain-openai` also works with a local server that has the same interface, such as Ollama, which is free:
 
 ```bash
 ollama pull qwen3:4b

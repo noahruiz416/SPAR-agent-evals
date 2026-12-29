@@ -1,4 +1,4 @@
-"""The world an agent acts in during a test: mock tools, initial state, injected failures and a fixed clock.
+"""What an agent works with during a test: mock tools, initial state, injected failures and a fixed clock.
 
 Everything the agent does goes through here, so it is also what writes the steps of the run record.
 """
@@ -70,7 +70,7 @@ def mock_tool(name: Union[str, Callable, None] = None, changes: Iterable[str] = 
     if callable(name):
         return MockTool(name, name.__name__, ())
     if like and not hasattr(like, "__name__"):
-        raise TypeError(f"like needs the plain function, and not a {type(like).__name__}. For a tool made with LangChain's "
+        raise TypeError(f"like needs the plain function instead of a {type(like).__name__}. For a tool made with LangChain's "
                         "@tool, that is my_tool.func")
     return lambda function: MockTool(function, name or (like or function).__name__, changes, like)
 

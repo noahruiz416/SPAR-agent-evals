@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 250" role="img" aria-labelledby="t d">
-  <title id="t">A Thursday in which a forgetful agent can fail</title>
+  <title id="t">Why the setup has an open slot at 9:00</title>
   <desc id="d">A ruler of the day from 8:00 to 17:00. Before 10:00 is shaded, because the user does not want meetings then. There are open slots at 9:00 and 15:00, and a review at 14:00. An agent that remembers the preference moves Sam to 15:00 and passes. One that forgot moves Sam to 9:00 and fails. Without an open slot at 9:00, both would pass.</desc>
   <style>
     svg { --bg: #fff; --ink: #1f2328; --soft: #59636e; --line: #818b98; --fill: #f6f8fa; --red: #cf222e; }

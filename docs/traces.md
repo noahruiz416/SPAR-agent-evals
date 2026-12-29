@@ -48,7 +48,7 @@ For other tools, export the traces to a `.json` or `.jsonl` file and use the pat
 agent-evals traces traces/export.jsonl
 ```
 
-Two formats are supported. The first one is OpenInference spans, as `client.spans.get_spans(...)` returns them. The second one has one line for each message, and is simple enough to write from any log:
+The file can contain OpenInference spans, as `client.spans.get_spans(...)` returns them. It can also have one line for each message, which is simple to write from any log:
 
 ```json
 {"session_id": "42", "time": "2026-12-02T10:00:00Z", "input": "What were the Q3 sales?", "output": "They were 4200.", "versions": {"model": "example-model"}, "steps": [{"type": "tool_call", "name": "read_sales", "input": {"quarter": "Q3"}, "output": 4200}]}
@@ -77,7 +77,7 @@ To read from another service directly, write a subclass of `Source` with a `_run
 | `ungrounded_values` | A number or time that no tool and no user mentioned. The agent could have made it up, or calculated it |
 | `forbidden_tool`, `max_steps` | A call that breaks the limits in your `AgentSpec`. This needs `--target evals/evals.py` |
 
-These marks only show where to look first. Nobody has written down the right answer for a real conversation, so a mark is not always a mistake, and a conversation without a mark can still be wrong. For example, an agent that says "done" without doing anything does not get a mark. Because of this, you should also read some of the conversations that are not marked.
+Nobody has written down the right answer for a real conversation, so these marks only show where to look first. A marked conversation can be fine, and one without a mark can still be wrong. For example, an agent that says "done" without doing anything is not marked. Because of this, you should also read some of the conversations without a mark.
 
 In Python, you can run your own checks on traces. The case is `None` here, since a trace does not have one:
 
@@ -111,9 +111,9 @@ The draft contains the setup and the input, and a comment with what the agent re
 The setup has a `replay`, which makes each tool return what it returned in the trace. This has two limits:
 
 - If the agent makes a call that is not in the trace, there is nothing to replay, so the mock tool with that name runs instead. If there is none, the run is an error.
-- A mock tool with `changes` always runs in place of the replay, because the change has to happen. Add the data that it needs to the setup. `validate` tells you if some of it is missing.
+- A mock tool with `changes` always runs instead of the replay, because the change has to happen. Add the data that it needs to the setup. `validate` tells you if some of it is missing.
 
-If you want to keep a case for a long time, I recommend that you replace the `replay` with data for your mock tools. This is easier to read, and it still works if the agent solves the task with different calls.
+If you want to keep a case for a long time, I recommend that you replace the `replay` with data for your mock tools. The case is then easier to read, and it still works if the agent solves the task with different calls.
 
 ## Private Data
 
@@ -125,7 +125,7 @@ from agent_evals.sources import FileSource, redactor
 FileSource("traces/", redact=redactor({"customer": r"CUST-\d+"}))
 ```
 
-However, the rules miss some things, such as the names of people. Because of this, always read a case that was made from a trace before you commit it. If a session ID contains private data, it is shown as `id-` followed by a code, which `--id` also accepts, and the draft leaves it out. The package never sends traces or reports anywhere.
+However, the rules miss some things, such as the names of people, so always read a case that was made from a trace before you commit it. If a session ID contains private data, it is shown as `id-` followed by a code, which `--id` also accepts, and the draft leaves it out. The package never sends traces or reports anywhere.
 
 ## What an Agent Should Log
 

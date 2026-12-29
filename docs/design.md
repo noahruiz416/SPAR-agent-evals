@@ -21,7 +21,7 @@ These notes explain the decisions behind the package, for people who want to cha
 - YAML normally reads `14:00` as 840 and `no` as false. The loader in `core/cases.py` keeps them as text.
 - `validate` rejects a case that an agent passes without doing anything. Such a case is easy to write by accident, for example with only a `never` rule.
 - Phrases are compared after small differences in typing are removed, such as bold text, curly apostrophes and special hyphens. Models use these often, and they do not change what a reply says.
-- The package does not call a model to write cases. It prints a prompt for a coding agent, which can also read the code and the requirements. Because of this, the package needs no API key.
+- The package does not call a model to write cases, so it needs no API key. It prints a prompt for a coding agent instead, which can also read the code and the requirements.
 - The baseline is not part of `init`, because a first report full of empty templates hides how the package works. It recognizes refusals and admitted failures by phrases such as "could not", so an agent can fail because of its wording. `says` replaces these phrases.
 
 ## Statistics

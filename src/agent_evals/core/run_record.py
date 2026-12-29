@@ -68,8 +68,8 @@ class Run:
     before: Optional[dict[str, Any]] = None  # environment state, None if unknown
     after: Optional[dict[str, Any]] = None
     versions: dict[str, str] = field(default_factory=dict)  # model, prompt, tools...
-    kit_error: Optional[str] = None     # the kit broke, so don't blame the agent
-    # what the trace source couldn't get: tool_calls, tool_inputs, tool_outputs, tool_errors, model_calls or replies
+    kit_error: Optional[str] = None     # the kit broke, which says nothing about the agent
+    # what the trace source could not get: tool_calls, tool_inputs, tool_outputs, tool_errors, model_calls or replies
     missing: list[str] = field(default_factory=list)
     seconds: Optional[float] = None     # how long the whole run took, None if unknown
     schema_version: str = SCHEMA_VERSION
@@ -94,7 +94,7 @@ class Run:
                 if s.type == "tool_call" and (name is None or s.name == name)]
 
     def total(self, name: Literal["tokens_in", "tokens_out", "cost"]) -> Optional[float]:
-        """Sum over model calls. None if any call didn't report it, so a gap never looks cheap."""
+        """Sum over model calls. None if any call did not report it, so that a missing value does not look like 0."""
         values = [getattr(s, name) for s in self.steps() if s.type == "model_call"]
         if not values or None in values:
             return None

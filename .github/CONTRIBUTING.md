@@ -15,7 +15,7 @@ A new check needs one case that passes and one that fails. If something is wrong
 
 ![In a test, cases.py reads the YAML and runner.py runs your agent with the mock tools in environment.py. For traces, sources reads them and redaction.py hides private data. Both end in a Run, and checks.py, report.py and compare.py work on that](../docs/images/code-map.svg)
 
-A test and a trace both end in the same record, which is called `Run`. The checks, reports and comparisons only use this record. Because of this, support for another tracing tool only needs a new file in `sources/` that creates `Run` objects.
+A test and a trace both end in the same record, which is called `Run`. The checks, reports and comparisons only use this record, so support for another tracing tool only needs a new file in `sources/` that creates `Run` objects.
 
 ## Documentation
 
@@ -32,7 +32,7 @@ Do not push to `main` or rewrite shared history. Delete the branch after it is m
 
 ## What Belongs in Git
 
-Commit code, tests, docs and synthetic examples. Real traces, drafts made from them, saved reports, credentials and personal files stay on your machine. The rules that remove private data from traces can miss something, so recreate a failure with fictional names and data. [Using Traces](../docs/traces.md#private-data) explains this.
+Commit code, tests, docs and synthetic examples. Real traces, drafts made from them, saved reports, credentials and personal files stay on your machine. The rules that remove private data from traces can miss something, so recreate a failure with fictional names and data. [Using Traces](../docs/traces.md#private-data) lists what they cover.
 
 If you add a generated file, say in the pull request where it came from, how to create it again and why it has to be in the repository. Check that you are allowed to publish it.
 

@@ -49,7 +49,7 @@ HERE = Path(__file__).parent
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = build_parser().parse_args(argv)
-    for stream in (sys.stdout, sys.stderr):     # a console that cannot show an emoji should not cost anyone their report
+    for stream in (sys.stdout, sys.stderr):     # some consoles cannot print an emoji, and the report should still be shown
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="backslashreplace")
     try:
@@ -64,7 +64,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
 
 class BrokenTarget(Exception):
-    """The Python file of the user does not load. It shows their lines of the traceback, and not those of the kit."""
+    """The Python file of the user does not load. Only their lines of the traceback are shown."""
 
     def __init__(self, target: str, cause: Exception):
         shown = traceback.TracebackException.from_exception(cause)
@@ -86,7 +86,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     start = commands.add_parser("init", help="write a folder with a working setup to change")
     start.add_argument("folder", nargs="?", type=Path, default=Path("evals"), help="a new folder (default: evals)")
-    start.add_argument("--framework", choices=FRAMEWORKS, help="start from an agent in this framework, not from plain Python")
+    start.add_argument("--framework", choices=FRAMEWORKS, help="start from an agent in this framework instead of plain Python")
     start.set_defaults(run=init_command)
 
     run = commands.add_parser("run", help="run the cases against your agent")
@@ -120,7 +120,7 @@ def build_parser() -> argparse.ArgumentParser:
     look = commands.add_parser("traces", help="list recorded conversations, and point out the ones to read first")
     look.add_argument("source", help=TRACES)
     look.add_argument("--since", help="leave out what ended before this time, such as 2026-12-01")
-    look.add_argument("--id", help="print this whole conversation, and not the list")
+    look.add_argument("--id", help="print this whole conversation instead of the list")
     look.add_argument("--limit", type=int, default=20, help="the most conversations to list (default: 20)")
     look.add_argument("--target", help="also look for the forbidden tools and the step limit of this agent. " + TARGET)
     look.set_defaults(run=traces_command)
@@ -128,7 +128,7 @@ def build_parser() -> argparse.ArgumentParser:
     sketch = commands.add_parser("draft", help="turn a trace into a case that a person can finish")
     sketch.add_argument("source", help=TRACES)
     sketch.add_argument("--id", help="which conversation to use, if there is more than one")
-    sketch.add_argument("--out", type=Path, help="write the case here, and never over a file that exists")
+    sketch.add_argument("--out", type=Path, help="write the case to this file, which must not exist yet")
     sketch.set_defaults(run=draft_command)
 
     guide = commands.add_parser("prompt", help="print a prompt for a coding agent that drafts cases for you")
@@ -166,7 +166,7 @@ def run_command(args: argparse.Namespace) -> int:
         if unknown:
             raise ValueError(f"there is no case called {' or '.join(unknown)}")
         suite = Suite([c for c in suite if c.name in args.cases])
-    if args.out:        # noticed now, and not after the runs were paid for
+    if args.out:        # checked before the runs, since they can cost money
         if args.out.is_dir():
             raise ValueError(f"{args.out} is a folder, so name a file in it, such as {args.out / 'report.json'}")
         args.out.parent.mkdir(parents=True, exist_ok=True)

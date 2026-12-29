@@ -1,4 +1,4 @@
-"""Put two or more reports side by side: what broke, what got fixed, and which one does best for the money."""
+"""Compare two or more reports: what broke, what was fixed, and how success, cost and time differ."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from .report import CaseResult, Report
 
 @dataclass
 class Summary:
-    """One report in numbers. A total that is not known for every run is None, so that a gap never looks cheap."""
+    """One report in numbers. A total that is not known for every run is None, so that a missing cost does not look like 0."""
 
     name: str
     runs: int                           # runs where the kit broke are left out, and counted in errors
