@@ -19,7 +19,7 @@ For LangChain and Google ADK, `agent-evals init --framework langchain` and `--fr
 1. Install the framework and the package of your model provider.
 2. Set the API key of the provider.
 3. Set `MODEL` in the file.
-4. Run the file once to test the setup.
+4. Run `agent-evals run --runs 1` to test the setup. This calls your model.
 5. Replace the agent in the file with your own agent.
 
 Most other frameworks accept plain functions as tools. The functions in `env.tools` have the same names, arguments and descriptions as the real tools. You can pass `list(env.tools.values())` directly.

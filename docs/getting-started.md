@@ -174,4 +174,4 @@ A change from 0/5 to 5/5 is clear, but 4/5 to 5/5 is also listed as fixed and is
 | [`support_agent`](../examples/support_agent) | An async agent that asks for approval before a refund |
 | [`listing_scout`](../examples/listing_scout) | An agent on the Claude Agent SDK, tested with SPAR and BOUT. Its [analysis](../examples/listing_scout/analysis.md) shows the mistakes that we found with real models |
 
-The first three examples do not call a real model unless you set one, so they are free to run. `listing_scout` calls a real model and [needs credentials](../examples/listing_scout/README.md#add-your-credentials). `calendar_agent` and `support_agent` also have bugs that you can switch on. Use them to see how the report shows each mistake.
+The first three examples use scripts instead of a real model, so they are free to run. Only `bookshop` can also [use a real model](../examples/bookshop/README.md#use-a-real-model). `listing_scout` calls a real model and [needs credentials](../examples/listing_scout/README.md#add-your-credentials). `calendar_agent` and `support_agent` also have bugs that you can switch on. Use them to see how the report shows each mistake.

@@ -10,11 +10,11 @@ There are four parts to testing an agent.
 I created two packages that cover parts 1, 2 and 4.
 
 - SPAR (Scenario-based Pass/fail Agent Runs) is this package, `agent-evals`. SPAR tests your agent with mocks in a controlled environment, similar to sparring in combat sports :)
-- BOUT (Benchmark Of Unified Tasks) is [agent-benchmarking](https://github.com/noahruiz416/agent-benchmarking). In a bout, the same rules apply to each fighter, and BOUT gives each agent the same set of tasks and tools.
+- BOUT (Benchmark Of Unified Tasks) is [agent-benchmarking](https://github.com/noahruiz416/agent-benchmarking). In a bout, the same rules apply to each fighter, and BOUT gives each agent the same set of tasks. Each agent brings its own tools.
 
 ## Choose a Model or an Agent
 
-Use BOUT for this step. I built it on top of SPAR. It runs models and agents on the same general tasks. Then it compares success, cost and tokens.
+Use BOUT for this step. I built it on top of SPAR. It runs agents on the same general tasks, and compares their success, cost, tokens and time. To compare models, keep the harness the same. The harness is the program around the model, such as Claude Code. To compare harnesses, keep the model the same.
 
 ## Test the Behavior of Your Agent
 

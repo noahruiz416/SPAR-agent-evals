@@ -23,6 +23,8 @@ A failure is a mistake of the agent. An error is a problem in the test, which sa
 | Your code raised `KitError`, for example because the model provider is down | `ERROR` |
 | `start()` or `close()` crashed, or the run reached `--timeout` in one of them | `ERROR` |
 | A mock tool or a check of your own crashed, or a check returned a status that doesn't exist | `ERROR` |
+| The agent returned something other than text or a valid `Reply`, such as `None` | `ERROR` |
+| Your code reported a token count or cost that isn't a real amount, such as a negative number | `ERROR` |
 | The agent called a tool that has no mock and isn't in `forbidden` | `ERROR` |
 | The case names a tool or data that doesn't exist, or has a rule under `changed` that no agent can pass | `ERROR` |
 

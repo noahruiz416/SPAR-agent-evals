@@ -45,6 +45,7 @@ Fixed:
 - `agent-evals prompt --target` and `agent-evals validate evals/drafts` work if `evals/cases/` is empty. Before, you could not use them to write your first cases. `agent-evals run` still stops, because a run without cases must not look like a pass.
 - `agent-evals validate` reports a tool in `forbidden` that has no mock in `tools`. The model does not know such a tool, so the check passed for every agent. The docs did not say this either. If you use `forbidden`, run `validate` again.
 - The baseline accepts more ways to report a problem, such as "wasn't able to", and "won't" for a request that is not allowed. Before, a correct agent could fail because of its words. `compare` lists these cases as edited if one report is from an older version.
+- The docs said that BOUT gives each agent the same tools, but each agent brings its own. They also said that running `evals.py` tests the setup of a framework, but this only loads the file. [Reading Results](docs/results.md#pass-fail-and-error) now also lists a reply that isn't text as an error.
 - The docs were wrong about four limits. `validate` does not find a mock tool that crashes, but it does find some mistakes in the baseline file. `max_steps` does not stop the agent. The package hides private data in traces, but not in the reports of `run`.
 
 ## 0.6.0
