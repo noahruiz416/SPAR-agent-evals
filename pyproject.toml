@@ -1,7 +1,7 @@
 [project]
 name = "agent-evals"
 dynamic = ["version"]
-description = "Test how an AI agent behaves, with your own tools and data"
+description = "Test AI agents with mock tools and your own data"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"

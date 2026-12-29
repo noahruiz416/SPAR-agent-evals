@@ -1,48 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 270" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 930 270" role="img" aria-labelledby="t d">
   <title id="t">How the code is put together</title>
-  <desc id="d">Two tracks that join. In a test, cases.py reads the YAML, and runner.py runs your agent with the mock tools in environment.py. For real use, sources reads traces from Phoenix or from files, and redaction.py hides private data. Both end in the same record, called Run, with every message and step. From there on the code is shared: checks.py, report.py and compare.py.</desc>
+  <desc id="d">In a test, cases.py reads the YAML, and runner.py runs your agent with the mock tools in environment.py. For real use, sources reads traces from Phoenix or from files, and redaction.py hides private data. Both end in the same record, called Run, with every message and step. From there on the code is shared: checks.py, report.py and compare.py.</desc>
   <style>
-    svg { --bg: #fff; --ink: #1f2328; --soft: #6b7078; --red: #c0341d; }
-    @media (prefers-color-scheme: dark) { svg { --bg: #0d1117; --ink: #e6e3dc; --soft: #979da5; --red: #ff7b66; } }
+    svg { --bg: #fff; --ink: #1f2328; --soft: #59636e; --line: #818b98; --fill: #f6f8fa; --red: #cf222e; }
+    @media (prefers-color-scheme: dark) { svg { --bg: #0d1117; --ink: #f0f6fc; --soft: #9198a1; --line: #6e7681; --fill: #151b23; --red: #ff7b72; } }
     .bg { fill: var(--bg); }
-    text { font: 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: var(--ink); }
-    .note { font: italic 15px Georgia, "Times New Roman", serif; fill: var(--soft); }
-    .key { font-weight: 700; }
+    text { font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; fill: var(--ink); }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+    .note { fill: var(--soft); font-size: 13px; }
+    .key { font-weight: 600; }
     .r { fill: var(--red); }
     .mid { text-anchor: middle; }
-    path, rect.b { fill: none; stroke: var(--ink); stroke-width: 1.4; }
-    path.thin { stroke: var(--soft); stroke-width: 1; }
-    path.red { stroke: var(--red); stroke-width: 2; stroke-linecap: round; }
+    path { fill: none; stroke: var(--line); stroke-width: 1.5; }
+    path.red { stroke: var(--red); }
+    rect.b { fill: var(--fill); stroke: var(--line); stroke-width: 1.5; }
   </style>
-  <rect class="bg" width="900" height="270"/>
-  <text class="key" x="20" y="86" xml:space="preserve">tests</text>
-  <text class="key" x="20" y="216" xml:space="preserve">traces</text>
+  <rect class="bg" width="930" height="270"/>
+  <text class="key" x="20" y="86">tests</text>
+  <text class="key" x="20" y="216">traces</text>
   <path style="stroke-width: 3" d="M96 80 H360 C420 80 420 160 480 160 H860"/>
   <path style="stroke-width: 3" d="M96 210 H360 C420 210 420 160 480 160"/>
   <circle cx="150" cy="80" r="5" style="fill: var(--bg); stroke: var(--ink); stroke-width: 2"/>
-  <text class="mid" x="150" y="46" xml:space="preserve">cases.py</text>
-  <text class="note mid" x="150" y="64" xml:space="preserve">reads the YAML</text>
+  <text class="code mid" x="150" y="46">cases.py</text>
+  <text class="note mid" x="150" y="64">reads the YAML</text>
   <circle cx="300" cy="80" r="5" style="fill: var(--bg); stroke: var(--ink); stroke-width: 2"/>
-  <text class="mid" x="300" y="46" xml:space="preserve">runner.py</text>
-  <text class="note mid" x="300" y="64" xml:space="preserve">runs your agent</text>
-  <text class="mid" x="300" y="108" xml:space="preserve">environment.py</text>
-  <text class="note mid" x="300" y="126" xml:space="preserve">holds the mock tools</text>
+  <text class="code mid" x="300" y="46">runner.py</text>
+  <text class="note mid" x="300" y="64">runs your agent</text>
+  <text class="code mid" x="300" y="108">environment.py</text>
+  <text class="note mid" x="300" y="126">runs the mock tools</text>
   <circle cx="150" cy="210" r="5" style="fill: var(--bg); stroke: var(--ink); stroke-width: 2"/>
-  <text class="mid" x="150" y="236" xml:space="preserve">sources/</text>
-  <text class="note mid" x="150" y="254" xml:space="preserve">Phoenix, or files</text>
+  <text class="code mid" x="150" y="236">sources/</text>
+  <text class="note mid" x="150" y="254">Phoenix or files</text>
   <circle cx="300" cy="210" r="5" style="fill: var(--bg); stroke: var(--ink); stroke-width: 2"/>
-  <text class="mid" x="300" y="236" xml:space="preserve">redaction.py</text>
-  <text class="note mid" x="300" y="254" xml:space="preserve">hides private data</text>
+  <text class="code mid" x="300" y="236">redaction.py</text>
+  <text class="note mid" x="300" y="254">hides private data</text>
   <circle cx="490" cy="160" r="9" style="fill: var(--bg); stroke: var(--ink); stroke-width: 3"/>
-  <text class="mid key" x="490" y="186" xml:space="preserve">Run</text>
-  <text class="note mid" x="490" y="204" xml:space="preserve">every message and step</text>
+  <text class="mid key" x="490" y="186">Run</text>
+  <text class="note mid" x="490" y="204">every message and step</text>
   <circle cx="625" cy="160" r="5" style="fill: var(--bg); stroke: var(--ink); stroke-width: 2"/>
-  <text class="mid" x="625" y="126" xml:space="preserve">checks.py</text>
-  <text class="note mid" x="625" y="144" xml:space="preserve">is this right?</text>
+  <text class="code mid" x="625" y="126">checks.py</text>
+  <text class="note mid" x="625" y="144">check each run</text>
   <circle cx="735" cy="160" r="5" style="fill: var(--bg); stroke: var(--ink); stroke-width: 2"/>
-  <text class="mid" x="735" y="186" xml:space="preserve">report.py</text>
-  <text class="note mid" x="735" y="204" xml:space="preserve">pass or fail</text>
+  <text class="code mid" x="735" y="186">report.py</text>
+  <text class="note mid" x="735" y="204">collects the results</text>
   <circle cx="850" cy="160" r="5" style="fill: var(--bg); stroke: var(--ink); stroke-width: 2"/>
-  <text class="mid" x="850" y="126" xml:space="preserve">compare.py</text>
-  <text class="note mid" x="850" y="144" xml:space="preserve">better?</text>
+  <text class="code mid" x="850" y="126">compare.py</text>
+  <text class="note mid" x="850" y="144">compares reports</text>
 </svg>

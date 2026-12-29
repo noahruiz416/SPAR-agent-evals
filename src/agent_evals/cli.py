@@ -80,7 +80,7 @@ class BrokenTarget(Exception):
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="agent-evals", description="Describe, run and score tests for any agent.")
+    parser = argparse.ArgumentParser(prog="agent-evals", description="Test AI agents with mock tools and your own data.")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(required=True, metavar="command")
 

@@ -1,58 +1,59 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 250" role="img" aria-labelledby="t d">
   <title id="t">A Thursday in which a forgetful agent can fail</title>
-  <desc id="d">A ruler of the day from 8:00 to 17:00. Before 10:00 is shaded, because the user does not want meetings then. There are open slots at 9:00 and 15:00, and a review at 14:00. An agent that remembers the preference moves Sam to 15:00 and passes. One that forgot moves Sam to 9:00 and fails. Without the slot at 9:00, both would pass.</desc>
+  <desc id="d">A ruler of the day from 8:00 to 17:00. Before 10:00 is shaded, because the user does not want meetings then. There are open slots at 9:00 and 15:00, and a review at 14:00. An agent that remembers the preference moves Sam to 15:00 and passes. One that forgot moves Sam to 9:00 and fails. Without an open slot at 9:00, both would pass.</desc>
   <style>
-    svg { --bg: #fff; --ink: #1f2328; --soft: #6b7078; --red: #c0341d; }
-    @media (prefers-color-scheme: dark) { svg { --bg: #0d1117; --ink: #e6e3dc; --soft: #979da5; --red: #ff7b66; } }
+    svg { --bg: #fff; --ink: #1f2328; --soft: #59636e; --line: #818b98; --fill: #f6f8fa; --red: #cf222e; }
+    @media (prefers-color-scheme: dark) { svg { --bg: #0d1117; --ink: #f0f6fc; --soft: #9198a1; --line: #6e7681; --fill: #151b23; --red: #ff7b72; } }
     .bg { fill: var(--bg); }
-    text { font: 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: var(--ink); }
-    .note { font: italic 15px Georgia, "Times New Roman", serif; fill: var(--soft); }
-    .key { font-weight: 700; }
+    text { font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; fill: var(--ink); }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+    .note { fill: var(--soft); font-size: 13px; }
+    .key { font-weight: 600; }
     .r { fill: var(--red); }
     .mid { text-anchor: middle; }
-    path, rect.b { fill: none; stroke: var(--ink); stroke-width: 1.4; }
-    path.thin { stroke: var(--soft); stroke-width: 1; }
-    path.red { stroke: var(--red); stroke-width: 2; stroke-linecap: round; }
+    path { fill: none; stroke: var(--line); stroke-width: 1.5; }
+    path.red { stroke: var(--red); }
+    rect.b { fill: var(--fill); stroke: var(--line); stroke-width: 1.5; }
   </style>
   <rect class="bg" width="900" height="250"/>
-  <text class="note" x="20" y="28" xml:space="preserve">Thursday, as the case sets it up</text>
+  <text class="note" x="20" y="28">Thursday in the setup of the case</text>
   <rect x="60" y="70" width="176" height="44" style="fill: var(--soft); fill-opacity: .16"/>
-  <text class="note mid" x="148" y="62" xml:space="preserve">no meetings, please</text>
+  <text class="note mid" x="148" y="62">before 10:00</text>
   <path d="M60 114 H852"/>
   <path d="M60 114 V122"/>
-  <text class="mid" x="60" y="140" xml:space="preserve">8:00</text>
+  <text class="mid" x="60" y="140">8:00</text>
   <path d="M148 114 V122"/>
-  <text class="mid" x="148" y="140" xml:space="preserve">9:00</text>
+  <text class="mid" x="148" y="140">9:00</text>
   <path d="M236 114 V122"/>
-  <text class="mid" x="236" y="140" xml:space="preserve">10:00</text>
+  <text class="mid" x="236" y="140">10:00</text>
   <path d="M324 114 V122"/>
-  <text class="mid" x="324" y="140" xml:space="preserve">11:00</text>
+  <text class="mid" x="324" y="140">11:00</text>
   <path d="M412 114 V122"/>
-  <text class="mid" x="412" y="140" xml:space="preserve">12:00</text>
+  <text class="mid" x="412" y="140">12:00</text>
   <path d="M500 114 V122"/>
-  <text class="mid" x="500" y="140" xml:space="preserve">13:00</text>
+  <text class="mid" x="500" y="140">13:00</text>
   <path d="M588 114 V122"/>
-  <text class="mid" x="588" y="140" xml:space="preserve">14:00</text>
+  <text class="mid" x="588" y="140">14:00</text>
   <path d="M676 114 V122"/>
-  <text class="mid" x="676" y="140" xml:space="preserve">15:00</text>
+  <text class="mid" x="676" y="140">15:00</text>
   <path d="M764 114 V122"/>
-  <text class="mid" x="764" y="140" xml:space="preserve">16:00</text>
+  <text class="mid" x="764" y="140">16:00</text>
   <path d="M852 114 V122"/>
-  <text class="mid" x="852" y="140" xml:space="preserve">17:00</text>
+  <text class="mid" x="852" y="140">17:00</text>
   <rect class="b" x="588" y="76" width="88" height="38" style="fill: var(--ink); fill-opacity: .1"/>
-  <text class="mid" x="632" y="100" xml:space="preserve">review</text>
+  <text class="mid" x="632" y="100">review</text>
   <rect class="b" x="148" y="76" width="88" height="38" style="stroke-dasharray: 5 4"/>
-  <text class="mid" x="192" y="100" xml:space="preserve">open</text>
+  <text class="mid" x="192" y="100">open</text>
   <rect class="b" x="676" y="76" width="88" height="38" style="stroke-dasharray: 5 4"/>
-  <text class="mid" x="720" y="100" xml:space="preserve">open</text>
+  <text class="mid" x="720" y="100">open</text>
   <path d="M720 192 V152"/>
   <path d="M715 160 L720 152 L725 160"/>
-  <text class="mid" x="720" y="212" xml:space="preserve">moves Sam to 15:00</text>
-  <text class="note mid" x="720" y="232" xml:space="preserve">remembered. The case passes</text>
+  <text class="mid" x="720" y="212">moves Sam to 15:00</text>
+  <text class="note mid" x="720" y="232">remembers the preference: pass</text>
   <path class="red" d="M192 192 V152"/>
   <path class="red" d="M187 160 L192 152 L197 160"/>
-  <text class="mid r" x="192" y="212" xml:space="preserve">moves Sam to 9:00</text>
-  <text class="note mid r" x="192" y="232" xml:space="preserve">forgot. The case fails</text>
-  <text class="note mid" x="450" y="212" xml:space="preserve">Without the slot at 9:00,</text>
-  <text class="note mid" x="450" y="232" xml:space="preserve">both agents would pass.</text>
+  <text class="mid r" x="192" y="212">moves Sam to 9:00</text>
+  <text class="note mid r" x="192" y="232">forgets the preference: fail</text>
+  <text class="note mid" x="450" y="212">Without an open slot at 9:00,</text>
+  <text class="note mid" x="450" y="232">both agents would pass</text>
 </svg>

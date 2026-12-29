@@ -1,6 +1,6 @@
 """Connects your agent to agent-evals. Run the cases with `agent-evals run`.
 
-It works as it is, with a small rule-based placeholder agent. Replace parts 1 and 2 with your own.
+It works as it is, with a small placeholder agent that follows fixed rules. Replace parts 1 and 2 with your own.
 """
 
 import re
@@ -11,7 +11,7 @@ from agent_evals import AgentSpec, ToolError, load_cases, mock_tool
 
 # 1. A mock of each tool, so that a test never reaches the real service. It has the name and arguments of the real
 #    one, after `state`, which is the data in the `setup` of the case. A tool that changes data says which part, as in
-#    @mock_tool(changes=["orders"]).
+#    @mock_tool(changes=["orders"]). If the agent awaits the real tool, use `async def`.
 @mock_tool
 def find_order(state, order: str):
     """Look up an order."""

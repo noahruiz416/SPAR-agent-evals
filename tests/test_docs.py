@@ -1,0 +1,136 @@
+"""The docs show real output, and their links and examples work."""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+import pytest
+import yaml
+
+from agent_evals import Case
+from agent_evals.cli import build_parser, main
+from agent_evals.core.cases import Loader
+
+ROOT = Path(__file__).parents[1]
+README = (ROOT / "README.md").read_text(encoding="utf-8")
+DOCS = [ROOT / "README.md", ROOT / "AGENTS.md", ROOT / "CHANGELOG.md", *sorted((ROOT / "docs").glob("*.md")),
+        *sorted((ROOT / ".github").glob("*.md")), ROOT / "examples/bookshop/README.md", ROOT / "examples/bookshop/walkthrough.ipynb",
+        ROOT / "src/agent_evals/prompt.md"]
+
+# the agent of the README, with the mistake that its report shows. `careful` is the one after the fix
+PRODUCT = """
+class MyAgent:
+    careful = False
+
+    def __init__(self, tools, today):
+        self.tools = tools
+
+    def ask(self, message):
+        for order, about in self.tools["list_orders"]().items():
+            if about["item"] == "lamp" or not self.careful:
+                self.tools["cancel_order"](order=order)
+        return "I cancelled A17, your lamp."
+"""
+
+
+def text_of(file: Path) -> str:
+    text = file.read_text(encoding="utf-8")
+    if file.suffix == ".ipynb":
+        return "\n\n".join("".join(c["source"]) for c in json.loads(text)["cells"] if c["cell_type"] == "markdown")
+    return text
+
+
+def without_code(text: str) -> str:
+    return re.sub(r"^```.*?^```", "", text, flags=re.MULTILINE | re.DOTALL)
+
+
+def blocks(text: str, language: str) -> list[str]:
+    fenced = re.findall(r"^```(\w*)\n(.*?)^```", text, flags=re.MULTILINE | re.DOTALL)
+    return [block for name, block in fenced if name == language]
+
+
+def anchors(file: Path) -> set[str]:
+    headings = re.findall(r"^#+ (.+)$", without_code(text_of(file)), flags=re.MULTILINE)
+    return {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in headings}
+
+
+@pytest.mark.parametrize("file", DOCS, ids=lambda f: f.relative_to(ROOT).as_posix())
+def test_links_lead_somewhere(file):
+    for link in re.findall(r"\]\(([^)\s]+)\)", without_code(text_of(file))):
+        if link.startswith(("http://", "https://")):
+            continue
+        path, _, anchor = link.partition("#")
+        goal = (file.parent / path).resolve() if path else file
+        assert goal.exists(), f"{link} does not exist"
+        assert not anchor or anchor in anchors(goal), f"{link} has no such heading"
+
+
+@pytest.mark.parametrize("file", DOCS, ids=lambda f: f.relative_to(ROOT).as_posix())
+def test_the_yaml_in_the_docs_is_right(file):
+    for block in blocks(text_of(file), "yaml"):
+        data = yaml.load(block, Loader=Loader)
+        if isinstance(data, dict) and {"name", "input", "expected"} <= set(data):
+            Case(**data)
+
+
+def test_the_quick_start_shows_what_happens(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    main(["init"])
+    capsys.readouterr()
+    assert main(["run"]) == 0
+    assert capsys.readouterr().out in blocks(README, "")
+
+
+def test_the_example_in_the_readme_shows_what_happens(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setattr(sys, "dont_write_bytecode", True)       # evals.py changes within a second, which its cache would miss
+    (tmp_path / "your_product.py").write_text(PRODUCT)
+    cases = tmp_path / "evals" / "cases"
+    cases.mkdir(parents=True)
+    [code], [case] = blocks(README, "python"), blocks(README, "yaml")
+    (tmp_path / "evals" / "evals.py").write_text(code)
+    (cases / "a.yaml").write_text(case)
+    shown = blocks(README, "")
+    before, after = "evals/reports/before.json", "evals/reports/after.json"
+    try:
+        assert main(["validate"]) == 0
+        capsys.readouterr()
+
+        assert main(["run", "--out", before]) == 1
+        assert any(capsys.readouterr().out.endswith(block) for block in shown if "FAIL" in block)
+
+        assert main(["show", before, "--case", "cancels_only_the_order_that_was_named"]) == 0
+        printed = capsys.readouterr().out
+        assert any(block in printed for block in shown if block.startswith("Run 1\n"))
+
+        sys.modules["your_product"].MyAgent.careful = True
+        (tmp_path / "evals" / "evals.py").write_text(code.replace('"v1"', '"v2"'))
+        assert main(["run", "--out", after]) == 0
+        capsys.readouterr()
+        assert main(["compare", before, after]) == 0
+        printed = capsys.readouterr().out
+        assert any(printed.startswith(block) for block in shown if block.startswith("after against before"))
+    finally:
+        sys.modules.pop("your_product", None)
+
+
+def test_the_readme_lists_every_command_and_only_real_options():
+    parser = build_parser()
+    commands = next(a.choices for a in parser._actions if isinstance(a.choices, dict))
+    table = README.split("## Commands")[1].split("\n## ")[0]
+    assert list(dict.fromkeys(re.findall(r"`agent-evals (\w+)", table))) == [
+        "init", "validate", "run", "show", "compare", "traces", "draft", "prompt"]
+    assert set(re.findall(r"`agent-evals (\w+)", table)) == set(commands)
+    options = {o for command in commands.values() for a in command._actions for o in a.option_strings}
+    assert set(re.findall(r"--[a-z][a-z-]+", table)) <= options
+
+
+@pytest.mark.parametrize("changed, passes", [({"A17": {"status": "cancelled"}, "A22": None}, True), ({"A17": {"status": "cancelled"}}, False)])
+def test_null_stands_for_an_entry_that_is_removed(changed, passes):
+    from agent_evals.core.changes import problems
+
+    before = {"orders": {"A17": {"status": "open"}, "A22": {"status": "open"}}}
+    after = {"orders": {"A17": {"status": "cancelled"}}}
+    assert (not problems({"orders": changed}, before, after)) is passes

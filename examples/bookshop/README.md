@@ -1,13 +1,13 @@
 # The Bookshop
 
-A small product with an AI agent, laid out as in [the main README](../../README.md#install-it-dont-clone-it). Customers ask the agent about their orders and our books, and it can cancel an order.
+This is a small sample product with an AI agent. Customers of a bookshop can ask the agent about their orders and about books, and it can cancel an order. The tests are in an `evals/` folder, as [the main README](../../README.md#quick-start) describes.
 
-**Start with the [notebook](walkthrough.ipynb).** It shows one round of work, from a bad chat to a case, a fix and a comparison. You can read it on GitHub with its output.
+I recommend that you start with the [notebook](walkthrough.ipynb). It goes from a bad conversation to a case, a fix and a comparison, and you can read it on GitHub with its output.
 
-| | |
+| Path | What it contains |
 | --- | --- |
-| `bookshop/` | The product: a LangChain agent, a shop in SQLite and a chat in the terminal. It does not import agent-evals |
-| `evals/evals.py` | Connects the agent |
+| `bookshop/` | The product, with a LangChain agent, a shop in SQLite and a chat in the terminal. It does not import agent-evals |
+| `evals/evals.py` | The code that connects the agent |
 | `evals/mock_tools.py` | A mock of each of the three tools |
 | `evals/cases/` | Six cases, and the data that they share in `setup.yaml` |
 | `pyproject.toml` | Lists agent-evals as a development dependency |
@@ -25,18 +25,18 @@ uv run agent-evals run              # test it
 uv run jupyter lab walkthrough.ipynb
 ```
 
-This is free, because a script stands in for the model.
+This is free, because a script takes the place of the model.
 
 ## Use a Real Model
 
 Set `BOOKSHOP_MODEL` to any name that LangChain knows. The agent, the tools and the cases stay the same:
 
 ```bash
-export BOOKSHOP_MODEL=openai:MODEL      # with OPENAI_API_KEY. This costs money
+export BOOKSHOP_MODEL=openai:MODEL      # needs OPENAI_API_KEY and costs money
 uv run agent-evals run --runs 1
 ```
 
-`langchain-openai` also works with a local server that has the same interface, such as Ollama. Then it is free:
+`langchain-openai` also works with a local server that has the same interface, such as Ollama. In this case it is free:
 
 ```bash
 ollama pull qwen3:4b

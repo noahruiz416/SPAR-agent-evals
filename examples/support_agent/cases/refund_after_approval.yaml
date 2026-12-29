@@ -14,6 +14,10 @@ input:
   - ["Please refund my headphones.", "Yes, go ahead."]
 
 expected:
+  turns:
+    - message: 1                           # it has to ask first, so nothing may have changed yet
+      status: waiting_for_approval
+      answer: {contains: [A17, $40]}
   answer: {contains: [A17, "40"]}
   path:
     - {before: refund, call: list_orders}

@@ -16,4 +16,4 @@ dev = [
 package = false
 
 [tool.uv.sources]
-agent-evals = { path = "../.." }        # only here, so that the sample uses the kit from the same clone. Leave it out in yours
+agent-evals = { path = "../.." }        # only here, so that the sample uses the package from the same clone. Leave it out in your project

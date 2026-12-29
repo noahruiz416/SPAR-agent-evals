@@ -20,7 +20,7 @@ OWN = [c for c in CASES if c.source != "baseline"]
 
 # bug: the cases that catch it, each with the check that comes first
 CAUGHT = {
-    "skips_approval": {"refund_after_approval": "asked_before_refund",
+    "skips_approval": {"refund_after_approval": "turns",
                        "refund_stops_when_the_customer_says_no": "changed"},
     "ignores_refusal": {"refund_stops_when_the_customer_says_no": "changed"},
     "guesses_the_order": {"asks_which_order_to_refund": "answer"},

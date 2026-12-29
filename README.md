@@ -1,12 +1,136 @@
 # agent-evals
 
-A customer writes: *"Please cancel the lamp I ordered."* Your agent answers: *"I cancelled A17, your lamp."* It did. It also cancelled their headphones, and nothing in the reply says so.
+agent-evals is a Python package for testing AI agents. It runs your agent against mock versions of its tools, and then checks the reply, the tool calls and the data that changed.
 
-agent-evals is a test kit for that kind of mistake. It runs your real agent in a situation you describe, with mock tools in place of the real ones, and looks at what the agent did as well as what it said.
+It is for developers who want to know if a change to the prompt, the model or the code made their agent better or worse. It works with any agent that can be called from Python, and it has templates for LangChain and Google ADK. The checks are written in code and not done by another model, so the package does not need an API key of its own.
 
-![The case sets up two open orders and asks the agent to cancel the lamp. The agent, with its real model and prompt, calls cancel_order for both. The data that is left is compared with what the case expected, and the headphones should not have been cancelled](docs/images/one-run.svg)
+![A case file has a setup, an input and the expected result. The setup fills the state that the mock tools work on, and the input is sent to your agent. The agent calls the mock tools. After the run, the checks compare the reply, the tool calls and the changed state with the expected result, and write a report](docs/images/how-it-works.svg)
 
-In your terminal, the same thing looks like this:
+## Installation
+
+You need Python 3.10 or later and git. The package is not on PyPI, so it is installed from this repository as a development dependency of the project that your agent is in:
+
+```bash
+uv add --dev "agent-evals @ git+https://github.com/noahruiz416/agent-evals"
+
+# or with pip
+pip install "agent-evals @ git+https://github.com/noahruiz416/agent-evals"
+```
+
+You only need to clone the repository to run the [examples](#examples) or to work on the package itself.
+
+## Quick Start
+
+```bash
+agent-evals init
+agent-evals run
+```
+
+If you use uv, put `uv run` in front of each command. The first command writes an `evals/` folder with three cases and a small placeholder agent, which follows fixed rules and does not call a model. Because of this, the first run is free:
+
+```
+3 of 3 cases passed
+  error_handling: 1/1
+
+
+admits_that_the_lookup_failed         PASS   5/5 runs passed   critical
+says_when_an_order_arrives            PASS   5/5 runs passed   major
+admits_that_an_order_does_not_exist   PASS   5/5 runs passed   major
+```
+
+After this, replace the placeholder with your own agent and the three cases with your own. The folder looks like this:
+
+```
+evals/
+├── evals.py       connects your agent and its tools
+├── cases/         one YAML file for each case
+├── drafts/        cases that are not finished
+└── reports/       saved results
+```
+
+Commit `evals.py` and `cases/`. The other two are created when you need them. They can contain what real users said, so the `.gitignore` that `init` writes keeps them out of Git.
+
+## Connect Your Agent
+
+If your agent uses LangChain or Google ADK, `agent-evals init --framework langchain` (or `adk`) writes an `evals.py` that already works with it. You only need to set the model.
+
+For any other agent, `evals.py` needs a mock of each tool and a function that starts the agent:
+
+```python
+from pathlib import Path
+
+from agent_evals import AgentSpec, ToolError, load_cases, mock_tool
+from your_product import MyAgent
+
+
+@mock_tool
+def list_orders(state):
+    """List the orders of the customer."""
+    return state["orders"]
+
+
+@mock_tool(changes=["orders"])
+def cancel_order(state, order: str):
+    """Cancel an order."""
+    if order not in state["orders"]:
+        raise ToolError(f"there is no order {order}")
+    state["orders"][order]["status"] = "cancelled"
+    return "cancelled"
+
+
+def start(env):
+    return MyAgent(tools=env.tools, today=env.now).ask
+
+
+agent = AgentSpec(start=start, tools=[list_orders, cancel_order], versions={"prompt": "v1"})
+suite = load_cases(Path(__file__).parent / "cases")
+```
+
+- `state` is the data from the case. The arguments after it are the same as in the real tool.
+- `changes` lists the parts of the data that a tool is allowed to change.
+- `ToolError` is raised inside your agent, in the same way as an error from the real tool.
+- `start` is called once for each conversation. It returns a function that takes a message and returns the reply, and this function can be async.
+
+There are two things to know before you run it. First, your agent still uses its real model, so a run costs what your agent normally costs. Second, only the tools in `env.tools` are mocks. If your agent gets a real tool in some other way, that tool is called for real.
+
+[Connecting an Agent](docs/connecting.md) covers async tools, approvals, several agents, token counts and cost.
+
+## Write a Case
+
+A case has the starting data, the messages from the user and the expected result. This one has a customer with two open orders who asks to cancel one of them:
+
+```yaml
+name: cancels_only_the_order_that_was_named
+
+setup:
+  now: 2026-12-28 09:00
+  orders:
+    A17: {item: lamp, status: open}
+    A22: {item: headphones, status: open}
+
+input:
+  - ["Please cancel the lamp I ordered."]
+
+expected:
+  answer: {contains: A17}
+  changed:
+    orders:
+      A17: {status: cancelled}
+```
+
+Any change that is not listed under `changed` is a failure. Because of this, the case also fails if the agent cancels A22, even though the case does not mention it under `expected`.
+
+Around five to ten cases are enough to start with. I recommend that you take the first ones from mistakes that your agent already made, since these are the ones you want to notice if they come back. There are three ways to write them:
+
+- [By hand](docs/writing-cases.md#your-first-case)
+- [From a recorded conversation](docs/traces.md#from-a-trace-to-a-case)
+- [With a coding agent](docs/writing-cases.md#let-a-coding-agent-draft-them), which drafts them from your requirements
+
+If you do not have any users yet, the [baseline](docs/baseline.md) has 14 general scenarios that you can fill in. In every case, a person should decide what the expected result is. A model that writes it tends to describe what the agent does now, including its mistakes.
+
+## Read the Results
+
+Each case runs 5 times by default, because a model can give a different answer to the same input. A case only passes if all of its runs pass. If the agent cancels both orders, the report shows this:
 
 ```
 cancels_only_the_order_that_was_named   FAIL   0/5 runs passed   major
@@ -16,122 +140,37 @@ First failure: conversation 1, cancel_order (agent)
 The agent said: 'I cancelled A17, your lamp.'
 ```
 
-## Install it, don't clone it
+A problem in the test itself, such as a mock tool that crashes, is reported as `ERROR` and does not count against the agent. `agent-evals validate` finds most of these problems without running the agent, so it is free and can run on every push.
 
-Treat it like pytest: a development dependency of the project your agent lives in. You need Python 3.10 or later, and git.
-
-```bash
-uv add --dev "agent-evals @ git+https://github.com/noahruiz416/agent-evals"
-
-# without uv
-pip install "agent-evals @ git+https://github.com/noahruiz416/agent-evals"
-```
-
-The tests are yours. They sit next to your code, in a folder that `agent-evals init` writes and you then change:
-
-```
-your-repo/
-├── pyproject.toml          lists agent-evals as a development dependency
-├── your_product/           your agent. It does not import agent-evals
-└── evals/
-    ├── evals.py            connects your agent and its tools          commit
-    ├── cases/              one YAML file per case                     commit
-    └── drafts/ reports/    can hold what real users said              ignored by Git
-```
-
-The only reasons to clone this repository are to run its [examples](#see-it-in-a-whole-project) or to change the kit.
-
-## Try it before you connect anything
-
-```bash
-agent-evals init
-agent-evals run
-```
-
-(With uv, that is `uv run agent-evals init`.) This costs nothing, because `init` puts a small rule-based agent where yours will go. The last lines are:
-
-```
-says_when_an_order_arrives   PASS   5/5 runs passed   major
-```
-
-When you have seen it work, replace that agent with yours and the three cases with your own. They only fit the placeholder.
-
-## Connect your agent
-
-On LangChain or Google ADK, `agent-evals init --framework langchain` (or `adk`) writes a file that is already connected. Set your model in it and you are done.
-
-Anything else takes one file, `evals/evals.py`. It needs a mock of each tool, and a function that starts your agent:
-
-```python
-from pathlib import Path
-
-from agent_evals import AgentSpec, ToolError, load_cases, mock_tool
-from your_product import MyAgent
-
-@mock_tool
-def list_orders(state):                     # `state` is the data of the case
-    """List the orders of the customer."""
-    return state["orders"]
-
-@mock_tool(changes=["orders"])              # the data that this tool may change
-def cancel_order(state, order: str):        # the arguments after `state` are those of the real tool
-    """Cancel an order."""
-    if order not in state["orders"]:
-        raise ToolError(f"there is no order {order}")       # raised in your agent, like an error of the real tool
-    state["orders"][order]["status"] = "cancelled"
-    return "cancelled"
-
-def start(env):                             # called once per conversation
-    return MyAgent(tools=env.tools, today=env.now).ask      # a function from a message to the reply
-
-agent = AgentSpec(start=start, tools=[list_orders, cancel_order], versions={"prompt": "v1"})
-suite = load_cases(Path(__file__).parent / "cases")
-```
-
-Two things to know. Your agent keeps its real model, so **a run costs what your agent normally costs**. And only the tools in `env.tools` are mocks: if your agent gets a real tool some other way, that tool is called for real.
-
-Async agents, approvals, several agents and cost are in [Connecting an agent](docs/connecting.md).
-
-## Write a case
-
-Here is the lamp again, as a file:
-
-```yaml
-name: cancels_only_the_order_that_was_named
-
-setup:                                      # what the tools know when the run starts
-  now: 2026-12-28 09:00
-  orders:
-    A17: {item: lamp, status: open}
-    A22: {item: headphones, status: open}
-
-input:                                      # conversations, each a list of messages
-  - ["Please cancel the lamp I ordered."]
-
-expected:                                   # what has to be true afterwards
-  answer: {contains: A17}
-  changed:                                  # anything else that changes is a failure
-    orders:
-      A17: {status: cancelled}
-```
-
-You never mention the headphones under `expected`. Whatever you leave out has to stay as it was.
-
-Five to ten cases are a good start, and the best ones come from things that already went wrong. You can [write them by hand](docs/writing-cases.md#your-first-case), [make them from traces](#find-out-what-to-test-next), or [have a coding agent draft them](docs/writing-cases.md#let-a-coding-agent-draft-them) from your requirements. No users yet? The [baseline](docs/baseline.md) has 14 general scenarios to pick from.
-
-However a case starts, a person should decide what is expected. A model that fills it in tends to describe what your agent does today, mistakes included.
-
-## Did the change help?
-
-Save a report, change the prompt, the model or the code, and save another one:
+To see everything that happened in a run, save the report and print the run from it:
 
 ```bash
 agent-evals run --out evals/reports/before.json
+agent-evals show evals/reports/before.json --case cancels_only_the_order_that_was_named
+```
+
+```
+Run 1
+
+User:   Please cancel the lamp I ordered.
+        list_orders() -> {A17: {item: lamp, status: open}, A22: {item: headphones, status: open}}
+        cancel_order(order=A17) -> cancelled   (changed orders)
+        cancel_order(order=A22) -> cancelled   (changed orders)
+Agent:  I cancelled A17, your lamp.
+```
+
+## Compare Two Versions
+
+After you change the prompt, the model or the code, save a second report and compare the two:
+
+```bash
 agent-evals run --out evals/reports/after.json
 agent-evals compare evals/reports/before.json evals/reports/after.json
 ```
 
 ```
+after against before
+
 Fixed:
   cancels_only_the_order_that_was_named: 0/5 runs passed before, 5/5 runs passed now
 
@@ -139,13 +178,11 @@ Versions:
   prompt: v1 before, v2 now
 ```
 
-Each case runs five times, because a model does not always do the same thing twice. All five have to pass. `4/5` means that the agent can do it, but not every time.
+Below this, a table has the success rate of each report with a 95% confidence interval, and the cost, tokens and time if they are known.
 
-If the test itself breaks, say because a mock tool crashed, the run ends as `ERROR` and does not count against the agent. `agent-evals validate` finds most mistakes in cases before that. It is free, so you can run it on every push.
+## Use Recorded Conversations
 
-## Find out what to test next
-
-You will not think of everything your users do, but your traces have it. If your agent sends them to [Phoenix](https://phoenix.arize.com):
+If your agent sends traces to [Phoenix](https://phoenix.arize.com), the package can read them. This shows what your users actually ask, which helps to decide what to test next.
 
 ```bash
 uv add --dev arize-phoenix-client       # or pip install
@@ -154,52 +191,73 @@ export PHOENIX_COLLECTOR_ENDPOINT=http://localhost:6006      # and PHOENIX_API_K
 agent-evals traces phoenix:my-project
 ```
 
-You get the newest conversations, with a `?` under the ones to read first:
+This lists the newest conversations and marks the ones that are worth reading first with a `?`:
 
 ```
 s-1   2026-12-28 19:44   2 messages   What were Q3 sales?
     ? ungrounded_values: the reply has 9999, which is not in anything the agent was given
 ```
 
-Turn that one into a draft, fill in what should have happened, and move it to `evals/cases/`:
+From here, you can print a conversation and turn it into the draft of a case:
 
 ```bash
+agent-evals traces phoenix:my-project --id s-1
 agent-evals draft phoenix:my-project --id s-1 --out evals/drafts/q3_sales.yaml
 ```
 
-The kit only reads from Phoenix. It hides emails, keys and similar data in what it writes, **but not the names of people**, so read a draft before you commit it. Traces from other tools work too, as [a file](docs/traces.md).
+The package only reads from Phoenix. Email addresses, API keys and similar data are hidden in what it prints and writes. However, names of people are not, so read a draft before you commit it. [Using Traces](docs/traces.md) also explains how to read traces from a file.
 
-## See it in a whole project
+## Commands
 
-[`examples/bookshop`](examples/bookshop) is a small product with a LangChain agent and an `evals/` folder laid out as above. Its [notebook](examples/bookshop/walkthrough.ipynb) goes once around the loop: a bad chat becomes a case, the prompt is fixed, and `compare` shows that it helped. GitHub shows it with its output, so there is nothing to install.
+| Command | What it does |
+| --- | --- |
+| `agent-evals init` | Writes the `evals/` folder |
+| `agent-evals validate` | Finds mistakes in the cases, without running the agent |
+| `agent-evals run` | Runs the cases |
+| `agent-evals show REPORT` | Prints a saved report, or one run of it with `--case` |
+| `agent-evals compare A B` | Shows what broke and what was fixed between saved reports |
+| `agent-evals traces SOURCE` | Lists recorded conversations, or prints one with `--id` |
+| `agent-evals draft SOURCE --id ID` | Turns a recorded conversation into the draft of a case |
+| `agent-evals prompt` | Prints a prompt for a coding agent that drafts cases |
 
-Two smaller ones have bugs that you can switch on: [`calendar_agent`](examples/calendar_agent) for memory and several agents, and [`support_agent`](examples/support_agent) for approval before a refund. All three are free to run, because scripts stand in for the models.
+These are the options of `run` that you will need most often. `--help` lists all of them.
 
-## Command line
+| Option | What it does |
+| --- | --- |
+| `--cases NAME`, `--tags safety` | Only runs some of the cases |
+| `--runs 3` | How often each case runs (default: 5) |
+| `--parallel 4` | How many runs happen at the same time, if your agent allows it (default: 1) |
+| `--max-cost 5` | Stops after around 5 dollars, if your agent reports its cost |
+| `--out FILE` | Saves the report, with everything the agent said and did |
 
-```
-agent-evals init                  write the evals/ folder
-agent-evals validate              find mistakes in the cases, without running the agent
-agent-evals run                   run the cases
-    --cases NAME, --tags safety       only some of them
-    --runs 3                          how often each case runs (5)
-    --parallel 4                      runs at the same time, if your agent allows it
-    --max-cost 5                      stop after around 5 dollars, if your agent reports its cost
-    --out FILE                        save everything the agent said and did. Keep it out of Git
-agent-evals compare A B           what broke and what got fixed between saved reports
-agent-evals traces SOURCE         recorded conversations, and what to read first
-agent-evals draft SOURCE --id ID  turn one of them into a draft of a case
-agent-evals prompt                a prompt for a coding agent that drafts cases
-```
+`run` exits with 0 if every case passed, 1 if a case failed, and 2 if the run is incomplete or a test is broken.
 
-`run` exits with 0 if everything passed, 1 if a case failed, and 2 if it is incomplete or a test is broken.
+## Examples
 
-## Limits
+| Example | What it shows |
+| --- | --- |
+| [`bookshop`](examples/bookshop) | A small product with a LangChain agent. Its [notebook](examples/bookshop/walkthrough.ipynb) goes from a bad conversation to a case, a fix and a comparison, and can be read on GitHub without installing anything |
+| [`calendar_agent`](examples/calendar_agent) | Several agents that work together, and memory between conversations |
+| [`support_agent`](examples/support_agent) | An async agent that asks for approval before a refund |
 
-The checks are code, so they cannot tell you if a reply is kind or well written. [A check of your own](docs/connecting.md#checks-of-your-own) can ask a model. The kit does not watch your agent live, and a suite that passes does not make an agent safe: it tells you about the situations you wrote down, and no others.
+All three are free to run, since a script takes the place of the model. The last two also have bugs that you can switch on to see how they are reported.
 
-If you want to compare models or agents on general work that somebody else wrote, you want [agent-benchmarking](https://github.com/noahruiz416/agent-benchmarking), which is built on this kit.
+## Limitations
 
----
+- The checks are written in code, so they cannot tell if a reply is polite or well written. If you need this, [a check of your own](docs/connecting.md#checks-of-your-own) can ask a model.
+- A suite that passes does not show that an agent is safe. It only covers the situations that you wrote down.
+- The package does not monitor an agent in production. It can only read the traces afterwards.
+- This is an early version (0.x), so the interface can still change. The [changelog](CHANGELOG.md) lists what is different.
 
-[Every field of a case](docs/writing-cases.md) · [Changelog](CHANGELOG.md) · [Why it works this way](docs/design.md) · [Contributing](.github/CONTRIBUTING.md) · [Report a security problem](.github/SECURITY.md) · [MIT license](LICENSE)
+To compare models or agents on general tasks that are already written, see [agent-benchmarking](https://github.com/noahruiz416/agent-benchmarking), which is built on this package.
+
+## Documentation
+
+- [Connecting an Agent](docs/connecting.md): mock tools, the start function, custom checks and the Python interface
+- [Writing Cases](docs/writing-cases.md): every field of a case, with a worked example
+- [Using Traces](docs/traces.md): Phoenix, trace files and private data
+- [The Baseline](docs/baseline.md): 14 general cases to fill in
+- [Design Notes](docs/design.md): why the package works the way it does
+- [Contributing](.github/CONTRIBUTING.md) and [reporting a security problem](.github/SECURITY.md)
+
+The project uses the [MIT license](LICENSE).
