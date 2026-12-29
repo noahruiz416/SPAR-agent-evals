@@ -71,7 +71,7 @@ agent-evals validate
 agent-evals run --tags memory
 ```
 
-The first command does not run the agent. It finds duplicate cases and the names of tools that do not exist. It also finds cases that an agent passes when it does nothing.
+The first command doesn't run the agent. It finds duplicate cases, tool names that don't exist, and cases that an agent would pass by doing nothing.
 
 The complete case is in [`move_meeting.yaml`](../examples/calendar_agent/cases/move_meeting.yaml). The repository also has a sample agent that makes this mistake. To run it, clone the repository and use `python -m examples.calendar_agent forgets_preferences`. It does not call a model:
 
@@ -247,7 +247,7 @@ changed:
 
 Also use this form to add a second item with the same name, such as a second message to the same person.
 
-Fields that the case does not mention must stay the same. A new item can have only the fields in the list, so use `any` for a value that is not important. `contains` and `contains_any` look for text in all the fields that you did not name. In `{to: sam@example.com, contains: 3pm}`, the text can be in the subject or in the body. If the subject does not have the text, add `subject: any`.
+Fields that the case does not mention must stay the same. A new item can have only the fields in the list, so use `any` for a value that is not important. `contains` and `contains_any` look for text in the fields you didn't name. With `{to: sam@example.com, contains: 3pm}`, the text can be in the subject or the body. If the message has a subject without that text, add `subject: any`.
 
 ### Turns
 

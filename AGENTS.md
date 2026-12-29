@@ -27,16 +27,16 @@ SPAR (Scenario-based Pass/fail Agent Runs) is a Python package for testing AI ag
 
 ## Writing
 
-These rules are for the docs, docstrings, error messages, commits and pull requests. The owner asked for the style of ASD-STE100 Simplified Technical English. These rules are a summary of that style, and not a full check against the standard.
+These rules are for the docs, docstrings, error messages, commits and pull requests. The style is a middle ground: the clarity of ASD-STE100 Simplified Technical English, in a natural voice. If a rule makes a sentence sound stiff, choose the natural sentence.
 
-- Write short sentences. Use a maximum of 20 words for an instruction, and a maximum of 25 words for a description.
-- Give one instruction in each sentence. Start it with the verb, such as "Run" or "Set".
+- Write short sentences. Aim for 20 words in an instruction and 25 in a description.
+- Give one main instruction in each sentence. Start it with the verb, such as "Run" or "Set".
 - Put a condition before the instruction: "If the case fails, read the report."
 - Use the active voice and simple tenses. Write "The command prints a table", and not "A table is printed".
-- Use plain words, and use the same word for the same thing. Use "must" for a rule, "can" for a possibility and "I recommend" for advice.
-- Use "because" for a reason and "but" for a contrast. Do not use "since", "however" or "therefore".
+- Use plain words, and use the same word for the same thing. Use "must" for a rule and "can" for a possibility.
+- Write the way you would explain it to a colleague: "so" and not "thus", "once" and not "one time", "you need" and not "you must have".
 - Do not write more than six sentences in a paragraph. Use a list for steps or for more than three items.
-- Do not use contractions, em dashes, emoji, slogans or words such as "seamless", "robust" and "powerful".
+- Common contractions such as "doesn't" are fine. Do not use em dashes, emoji, slogans or words such as "seamless", "robust" and "powerful".
 - Start with what something is and who it is for. Use plain headings that name the topic.
 - Give the exact number. Say directly what does not work and what was not tested.
 

@@ -93,7 +93,7 @@ agent = AgentSpec(start=start, tools=[read_calendar, move_event], forbidden=["de
 - `env.tools` contains the mock tools as normal functions. The keys are the names of the tools.
 - `env.now` is the date and time from the case. The agent must use it as the current time. If it does not, its answers change with the day of the test.
 - `forbidden` is optional. It lists the tools that the agent must never call.
-- `max_steps` is optional. It is the maximum number of tool calls and model calls in one run. If a run has more, it fails. The package checks this after the run, so it does not stop the agent at the limit.
+- `max_steps` is optional. A run fails if it has more tool calls and model calls than this. The package checks this after the run, so it doesn't stop the agent at the limit.
 - `versions` is optional, for example `versions={"model": "..."}`. The report saves it with every run, so that `compare` can show the differences between two reports.
 
 If your agent does not keep the history of the conversation, you can keep it in `start`:
