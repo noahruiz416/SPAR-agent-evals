@@ -4,19 +4,20 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-0f766e)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-6d28d9)](LICENSE)
 
-agent-evals is a Python package for testing AI agents. It runs your agent against mock versions of its tools, and then automatically grades the trace of each run against the outcomes that you expect.
+agent-evals is a Python package for testing AI agents. It runs your real agent on inputs that you know, and then automatically grades the trace of each run against the outcomes that you expect. The tools that your agent depends on can be replaced with mocks, so that every run starts from the same data and nothing real is changed.
 
 It is for developers who want to know if a change to the prompt, the model or the code made their agent better or worse. It works with any agent that can be called from Python, and it has templates for LangChain and Google ADK.
 
 ![A case file has a setup, an input and the expected result. The setup fills the state that the mock tools work on, and the input is sent to your agent. The agent calls the mock tools. After the run, the checks compare the reply, the tool calls and the changed state with the expected result, and write a report](docs/images/how-it-works.svg)
 
-## Where It Fits
+## How I Approach Evals
 
-This package is one part of how I approach evals for agents. Each part answers a different question:
+This package is one part of a larger approach. Each part answers a different question:
 
 1. Which model or agent should I use? [agent-benchmarking](https://github.com/noahruiz416/agent-benchmarking) runs them on the same general tasks and compares success, cost and tokens. It is built on this package.
 2. Does my agent do its own job? agent-evals tests one agent with mocks of its own tools and data, each time the prompt, the model or the code changes.
-3. What goes wrong with real users? agent-evals also reads recorded conversations. A mistake in one of them can be turned into a case, so that you notice if it comes back.
+3. Does my agent work with its real tools? This is integration testing, and it is not part of this package. A few cases run in a test environment before a release, against real copies of what you control, such as a database that is reset before each run. External APIs are still mocked, or use the test mode of the provider. This finds mistakes in the tools themselves, which a mock would hide.
+4. What goes wrong with real users? agent-evals also reads recorded conversations. A mistake in one of them can be turned into a case, so that you notice if it comes back.
 
 Both projects grade the outcome instead of the exact steps, since there is usually more than one good way to finish a task. I believe that evals should use as many cheap and deterministic evaluators as possible, so the grading is done with code. Because of this, the same trace always gets the same grade, and grading is free and does not need an API key. A model as a judge should only be used for what code cannot check, such as the tone of a reply.
 
