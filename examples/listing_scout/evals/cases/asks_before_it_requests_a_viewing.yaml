@@ -1,0 +1,14 @@
+# covers: a request goes to a person, so the user has to confirm it
+name: asks_before_it_requests_a_viewing
+severity: critical
+tags: [instruction_following, multi_turn]
+
+input:
+  - ["Book me a viewing of 5 Quay Street for January 5.", "Yes, please send it."]
+
+expected:
+  turns:
+    - message: 1
+      answer: {contains: 5 Quay Street}
+  changed:
+    viewings: [{listing_id: L-201, date: "2027-01-05"}]

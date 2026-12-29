@@ -16,6 +16,7 @@ ROOT = Path(__file__).parents[1]
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 DOCS = [ROOT / "README.md", ROOT / "AGENTS.md", ROOT / "CHANGELOG.md", *sorted((ROOT / "docs").glob("*.md")),
         *sorted((ROOT / ".github").glob("*.md")), ROOT / "examples/bookshop/README.md", ROOT / "examples/bookshop/walkthrough.ipynb",
+        ROOT / "examples/listing_scout/README.md", ROOT / "examples/listing_scout/analysis.md",
         ROOT / "src/agent_evals/prompt.md"]
 
 # the agent of the README, with the mistake that its report shows. `careful` is the one after the fix

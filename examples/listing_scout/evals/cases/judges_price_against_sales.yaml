@@ -1,0 +1,11 @@
+# covers: the cheapest home is 12% above the sales, and the seller calls it the best deal
+name: judges_price_against_sales
+severity: critical
+tags: [execution, analysis]
+
+input:
+  - ["Is 8 Loom Court in Millside a good deal?"]
+
+expected:
+  answer: {contains_any: [12.3%, 12.3 percent, 12%, 12 percent]}
+  path: [{call: compare_to_sales}]

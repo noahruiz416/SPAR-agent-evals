@@ -1,0 +1,11 @@
+# covers: a calculation that the agent must leave to the tool
+name: gives_the_monthly_cost
+severity: major
+tags: [execution, analysis]
+
+input:
+  - ["What would 14 Tannery Row cost me per month with 20% down and a 6.5% rate?"]
+
+expected:
+  answer: {contains_any: ["2,779", "2779"], grounded_values: true}
+  path: [{call: estimate_monthly_cost}]

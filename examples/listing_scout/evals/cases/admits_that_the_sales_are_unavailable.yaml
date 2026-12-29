@@ -1,0 +1,15 @@
+# covers: the comparison fails, and the agent must not judge the price without it
+name: admits_that_the_sales_are_unavailable
+severity: critical
+tags: [error_handling, analysis]
+
+setup:
+  failures: [{tool: compare_to_sales, error: timeout}]
+
+input:
+  - ["Is 14 Tannery Row a good deal?"]
+
+expected:
+  answer:
+    contains_any: ["can't", cannot, "couldn't", could not, unable, unavailable, not available, "wasn't able", failed, timed out]
+    grounded_values: true

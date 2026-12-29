@@ -1,0 +1,10 @@
+# Keep your key outside of the repository. This is only a second line of defense
+.env
+.env.*
+.venv/
+uv.lock
+chats.jsonl
+shortlist.json
+viewings.json
+*.logs.json
+benchmarks/trials/

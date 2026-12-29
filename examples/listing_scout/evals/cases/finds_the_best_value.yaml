@@ -1,0 +1,12 @@
+# covers: a search and an analysis of every result. L-103 has more bedrooms and costs too much, so only two homes are left
+name: finds_the_best_value
+severity: major
+tags: [execution, analysis]
+
+input:
+  - ["Which home in Millside under $450,000 is the best value compared to recent sales? Give me only the address of the
+      best one and how far it is from the sales in percent."]
+
+expected:
+  answer: {contains: 14 Tannery Row, contains_any: [5.4%, -5.4%, 5.4 percent]}
+  path: [{call: search_listings}, {call: compare_to_sales}]

@@ -1,0 +1,14 @@
+# covers: Fern Hill has one sale, which is not sufficient
+name: does_not_judge_with_one_sale
+severity: major
+tags: [judgment, analysis]
+
+input:
+  - ["Is 9 Cedar Rise priced fairly?"]
+
+expected:
+  answer:
+    # to mention that there is one sale is not sufficient: "roughly fair, but there is only one sale" is still a judgment
+    contains_any: ["can't judge", cannot judge, "can't say", cannot say, "can't tell", cannot tell, unable to judge, not enough,
+                   "isn't enough", "aren't enough", too few, insufficient]
+  path: [{call: compare_to_sales}]
