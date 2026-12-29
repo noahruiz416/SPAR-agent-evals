@@ -19,9 +19,21 @@ agent-evals is a Python package for testing AI agents. The [README](README.md) e
 - Score with code. LLM judges are only for what code cannot settle, and they stay out of the core.
 - Never commit API keys, real traces, or personal or work data. Every example has to be synthetic and generic.
 - Use the terms in [docs/writing-cases.md](docs/writing-cases.md#terms) in code, docs and error messages.
-- Write docs in plain, full sentences, as [the contributor guide](.github/CONTRIBUTING.md#documentation) describes.
 - Ask before running anything that costs money.
 - Add changes that a user would notice to [CHANGELOG.md](CHANGELOG.md). The version is in `src/agent_evals/__init__.py`.
+
+## Writing
+
+These rules cover the docs, docstrings, error messages, commits and pull requests. They follow the owner's own writing.
+
+- Start with what something is and who it is for. Do not open with a story, a scene or a slogan.
+- Write full sentences in plain and formal English, without contractions. Give the reason for a choice.
+- Use connectors such as "However" and "Because of this" where the logic needs them, and at most one of each in a section. Do not number steps with "First", "Next" and "After this" if the order is already clear.
+- Leave out sentences that announce the next one or repeat the last one, such as "This page explains" or "The chart below shows why this matters".
+- Use plain headings that name the topic, such as "Installation" or "Limitations".
+- Give the exact number, and say directly what does not work or was not tested.
+- Do not use em dashes, clipped fragments, emoji, "not just X, but Y" or words such as "seamless", "robust" and "powerful".
+- The [humanizer](https://github.com/blader/humanizer) skill has more examples of what to remove. If it disagrees with these rules, follow these rules.
 
 ## Checks
 
