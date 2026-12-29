@@ -34,8 +34,11 @@ def test_a_report_survives_saving(tmp_path):
     one.save(tmp_path / "new" / "a.json")
     again = Report.load(tmp_path / "new" / "a.json")
     assert again == one and str(again) == str(one)
-    with pytest.raises(ValueError, match="not a report"):
-        Report.from_json('{"a": 1}')
+    for text, reason in (('{"a": 1}', "it has no schema version"), ("name: a", "it is not JSON"), ("[]", "it has no schema version"),
+                         ('{"schema_version": "9"}', "schema version 9 is not supported")):
+        (tmp_path / "b.json").write_text(text)
+        with pytest.raises(ValueError, match=rf"b.json cannot be read as a saved report: {reason}"):
+            Report.load(tmp_path / "b.json")
 
 
 def test_the_numbers():
@@ -144,8 +147,8 @@ def test_runs_at_the_same_time_give_the_same_report():
 
 def test_a_report_where_every_run_broke_has_no_success_rate():
     broken = report(1, runs=1, cases=suite(1))
-    for case in broken.cases:
-        for run in case.runs:
+    for found in broken.cases:
+        for run in found.runs:
             run.checks = {"kit": Result("error", "the model was down")}
     table = compare([broken], ["broken"]).table()
     assert "| broken | unknown      | unknown | unknown |" in table and "below the minimum" not in table

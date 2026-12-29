@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from dataclasses import dataclass
 from typing import Any, Optional
 
@@ -102,7 +103,7 @@ def check_lists(part: str, expected: Any, old: list, new: list) -> list[Problem]
     """A plain list says what the new items are. An item that starts with the same field is replaced."""
     if isinstance(expected, dict) and set(expected) <= {"added", "removed"}:
         want_added, want_removed = expected.get("added", []), expected.get("removed", [])
-        replaced = [None] * len(want_added)
+        replaced: list[Optional[dict]] = [None] * len(want_added)
     elif isinstance(expected, list):
         want_added = expected
         replaced = [replaces(part, item, old) for item in expected]
@@ -180,22 +181,38 @@ def missing_text(rules: dict[str, Any], text: str) -> list[str]:
     every, some = (as_list(rules.get(k, [])) for k in ("contains", "contains_any"))
     missing = [p for p in every if not says(text, p)]
     if some and not any(says(text, p) for p in some):
-        missing.append(" or ".join(some))
+        missing.append(some[0] if len(some) == 1 else f"any of [{', '.join(some)}]")
     return missing
 
 
+# characters that models often write in place of the ones on a keyboard: curly apostrophes, special hyphens and dashes
+KEYBOARD = str.maketrans({"\u2018": "'", "\u2019": "'", "\u2010": "-", "\u2011": "-", "\u2013": "-", "\u200b": None})
+
+
 def says(text: str, phrase: str) -> bool:
-    text, phrase = (t.replace("\u2019", "'") for t in (text, phrase))      # models often write curly apostrophes
+    text, phrase = (unicodedata.normalize("NFC", t).translate(KEYBOARD) for t in (text, phrase))
+    if "**" not in phrase:      # January **3** says January 3
+        text = text.replace("**", "")
     words = r"\s+".join(re.escape(w) for w in phrase.split())
-    found = re.finditer(rf"(?<!\w){words}(?!\w)", text, re.IGNORECASE)
+    starts = r"(?<!\w)" if re.match(r"\w", words) else ""       # only a word can be cut off, and not the $ of $40
+    ends = r"(?!\w)" if re.search(r"\w$", words) else ""
+    found = re.finditer(f"{starts}{words}{ends}", text, re.IGNORECASE)
     return any(not cuts_a_number(text, m.start(), m.end()) for m in found)
 
 
 NUMBER = re.compile(r"\d{1,3}(,\d{3})+(\.\d+)?|\d+\.\d+")
+TIME = re.compile(r"(?<![\d:])\d{1,2}(?::\d\d){1,2}(?![\d:])")
 
 
 def cuts_a_number(text: str, start: int, end: int) -> bool:
-    """Whether a phrase begins or ends in the middle of a number, such as the 200 in 4,200 or in 200.75, but not in 200.00."""
+    """Whether a phrase begins or ends in the middle of a number or a time.
+
+    The 200 in 4,200 and in 200.75 does, and so does the 10 in 10:30. The 200 in 200.00 and the 10 in 10:00 do not.
+    """
+    for m in TIME.finditer(text):
+        first, last = m.span()
+        if (first < start < last or first < end < last) and not (start <= first and re.fullmatch("(:00)+", text[end:last])):
+            return True
     for m in re.finditer(r"\d[\d.,]*", text):
         number, first, last = m[0].rstrip(".,"), m.start(), m.start() + len(m[0].rstrip(".,"))
         if NUMBER.fullmatch(number) and (first < start < last or first < end < last) \

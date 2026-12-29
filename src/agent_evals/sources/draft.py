@@ -47,10 +47,10 @@ def draft(run: Run) -> str:
         if failed:
             setup["failures"] = failed
     else:
-        calls = [{"tool": s.name, "input": s.input or {}, **({"error": s.error} if s.error else {"output": s.output})}
+        recorded = [{"tool": s.name, "input": s.input or {}, **({"error": s.error} if s.error else {"output": s.output})}
                  for s in run.tool_calls()]
-        if calls:
-            setup["replay"] = calls
+        if recorded:
+            setup["replay"] = recorded
             notes += REPLAY
         if run.missing:
             notes += f"#\n# The trace has no {', '.join(run.missing)}, so fill in what the case needs.\n"

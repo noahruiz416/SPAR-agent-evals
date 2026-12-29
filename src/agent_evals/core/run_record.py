@@ -47,6 +47,7 @@ class Turn:
     status: Optional[ReplyStatus] = None    # None if there is no reply or it is unknown
     data: Any = None                    # structured output, if the agent returned any
     time: Optional[str] = None          # when the message was sent, in a trace that says so
+    state: Optional[dict[str, Any]] = None  # the data after this turn, only if the case has something to say about it
 
 
 @dataclass

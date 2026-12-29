@@ -73,16 +73,21 @@ def test_a_trace_can_be_scored_and_gaps_give_no_verdict(tmp_path):
 
 
 PRIVATE = ["ana.lee@mail.example.org", "+1 415 555 0100", "(415) 555-0100", "4111 1111 1111 1111", "4111111111111111",
-           "123-45-6789", "sk-abcdefghijklmnop1234", "AKIAABCDEFGHIJKLMNOP", "Bearer abcdefghijklmnop"]
+           "123-45-6789", "sk-abcdefghijklmnop1234", "AKIAABCDEFGHIJKLMNOP", "Bearer abcdefghijklmnop",
+           # put together here, so that a scan for credentials does not stop at them
+           "555 123 4567", "AI" + "za" + "b" * 35, "h" + "f_" + "a" * 30, "bob:hun" + "ter2",
+           "-----BEGIN " + "PRIVATE KEY-----\nabc\n-----END " + "PRIVATE KEY-----"]
 
 
 @pytest.mark.parametrize("private", PRIVATE)
 def test_private_data_is_removed_everywhere(tmp_path, private):
+    private = private if "bob" not in private else f"postgres://{private}@db.example.com"
     record = {"session_id": "a", "input": f"I am {private}.", "output": f"Hello {private}", "data": {private: 1},
               "steps": [{"name": "find", "input": {"who": private}, "output": [private]}], "versions": {"v": private}}
     run = FileSource(lines(tmp_path, [record])).fetch()[0]
-    assert private not in run.to_json()
-    assert private in FileSource(lines(tmp_path, [record]), redact=None).fetch()[0].to_json()
+    written = json.dumps(private)[1:-1]
+    assert written not in run.to_json() and "hunter2" not in run.to_json()
+    assert written in FileSource(lines(tmp_path, [record]), redact=None).fetch()[0].to_json()
 
 
 def test_what_is_not_private_stays(tmp_path):
@@ -198,3 +203,12 @@ def test_a_draft_leaves_out_a_private_id(tmp_path):
     source = FileSource(lines(tmp_path, [{"session_id": "+1 555 010 9999", "input": "hi"}]))
     run, = source.fetch()
     assert run.id.startswith("id-") and run.id not in draft(run) and "name: draft_case" in draft(run)
+
+
+def test_one_conversation_can_be_read_from_the_command_line(tmp_path, capsys):
+    file = str(lines(tmp_path))
+    assert main(["traces", file, "--id", "a"]) == 0
+    shown = capsys.readouterr().out
+    assert shown.startswith("User:   ") and "read_sales(" in shown and "Agent:  " in shown
+    assert main(["traces", file, "--id", "x"]) == 2 and "there is no conversation x" in capsys.readouterr().err
+    assert main(["traces", file, "--limit", "0"]) == 2 and "limit must be at least 1" in capsys.readouterr().err

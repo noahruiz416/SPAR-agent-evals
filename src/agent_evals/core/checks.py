@@ -9,7 +9,7 @@ from typing import Any, Callable, Literal, Optional
 
 from . import changes
 from .cases import Case
-from .run_record import Run
+from .run_record import Run, Step
 
 Status = Literal["pass", "fail", "n/a", "error"]
 
@@ -21,7 +21,7 @@ class Result:
     step: Optional[str] = None      # id of the first step that went wrong, if it was a step
 
 
-Check = Callable[[Case, Run], Result]
+Check = Callable[[Any, Run], Result]      # the case is None for a trace, since nobody wrote one
 
 
 def lacks(run: Run, *names: str) -> Optional[Result]:
@@ -30,7 +30,7 @@ def lacks(run: Run, *names: str) -> Optional[Result]:
     return Result("n/a", f"the trace has no {', '.join(gone)}") if gone else None
 
 
-def replied(case: Case, run: Run) -> Result:
+def replied(case: Optional[Case], run: Run) -> Result:
     """The agent answered every message."""
     for conversation in run.conversations:
         for turn in conversation.turns:
@@ -43,7 +43,7 @@ def replied(case: Case, run: Run) -> Result:
 
 def forbidden_tools(names: list[str]) -> Check:
     """The agent never tried to use a tool it is not allowed to use."""
-    def forbidden_tool(case: Case, run: Run) -> Result:
+    def forbidden_tool(case: Optional[Case], run: Run) -> Result:
         for step in run.tool_calls():
             if step.name in names:
                 return Result("fail", f"{step.name} was called, which is forbidden", step.id)
@@ -53,7 +53,7 @@ def forbidden_tools(names: list[str]) -> Check:
 
 def step_limit(limit: int) -> Check:
     """The agent did not use more tool and model calls than it should need."""
-    def max_steps(case: Case, run: Run) -> Result:
+    def max_steps(case: Optional[Case], run: Run) -> Result:
         steps = [s for s in run.steps() if s.type != "handoff"]
         if len(steps) > limit:
             return Result("fail", f"took {len(steps)} steps, and the limit is {limit}", steps[limit].id)
@@ -94,34 +94,66 @@ def answer(case: Case, run: Run) -> Result:
     text = run.conversations[-1].turns[-1].output
     if text is None:
         return lacks(run, "replies") or Result("fail", "there is no last reply")
-    rules = case.expected["answer"]
+    wrong = wrong_text(case.expected["answer"], text)
+    return Result("fail", f"the last reply {wrong}") if wrong else Result("pass")
+
+
+def wrong_text(rules: dict[str, Any], text: str) -> Optional[str]:
+    """What is wrong with a reply, to go after `the reply`."""
     missing = changes.missing_text(rules, text)
     if missing:
-        return Result("fail", f"the last reply does not say {', '.join(missing)}: {text!r}")
+        return f"does not say {', '.join(missing)}: {text!r}"
     extra = [p for p in changes.as_list(rules.get("not_contains", [])) if changes.says(text, p)]
     if extra:
-        return Result("fail", f"the last reply says {', '.join(extra)}, which it should not: {text!r}")
+        return f"says {', '.join(extra)}, which it should not: {text!r}"
     bullets = len(BULLET.findall(text))
     if bullets != rules.get("bullets", bullets):
-        return Result("fail", f"the last reply has {bullets} bullets, expected {rules['bullets']}: {text!r}")
-    return Result("pass")
+        return f"has {bullets} bullets, expected {rules['bullets']}: {text!r}"
+    return None
 
 
 def changed(case: Case, run: Run) -> Result:
     """Everything the case lists changed, and nothing else did."""
     if run.before is None or run.after is None:
         return Result("n/a", "the state before and after is unknown")
-    found = changes.problems(case.expected.get("changed", {}), run.before, run.after)
-    if not found:
-        return Result("pass")
-    order = {s.id: i for i, s in enumerate(run.steps())}
-    results = [Result("fail", p.reason, cause(run, p)) for p in found]
-    return min(results, key=lambda r: order.get(r.step, len(order)))
+    return wrong_change(case.expected.get("changed", {}), run.before, run.after, run.tool_calls()) or Result("pass")
 
 
-def cause(run: Run, problem: changes.Problem) -> Optional[str]:
+def wrong_change(expected: dict[str, Any], before: dict, after: dict, steps: list[Step]) -> Optional[Result]:
+    """The first difference between what may change and what did. `steps` are the calls that could have caused it."""
+    order = {s.id: i for i, s in enumerate(steps)}
+    results = [Result("fail", p.reason, cause(steps, p)) for p in changes.problems(expected, before, after)]
+    return min(results, key=lambda r: order.get(r.step or "", len(order)), default=None)
+
+
+def turns(case: Case, run: Run) -> Result:
+    """The reply and the data were right after each message that the case lists under `turns`."""
+    done: list[Step] = []
+    listed = {t["message"]: t for t in case.expected["turns"]}
+    for number, turn in enumerate((t for c in run.conversations for t in c.turns), 1):
+        done += [s for s in turn.steps if s.type == "tool_call"]
+        rule = listed.pop(number, None)
+        if rule is None:
+            continue
+        if turn.output is None:     # `replied` reports this one
+            return Result("n/a", f"message {number} got no reply")
+        if turn.state is None or run.before is None:
+            return Result("n/a", f"the state after message {number} is unknown")
+        found = wrong_change(rule.get("changed", {}), run.before, turn.state, done)
+        if found:
+            return Result("fail", f"after message {number}, {found.reason}", found.step)
+        if turn.status != rule.get("status", turn.status):
+            return Result("fail", f"the reply to message {number} has the status {turn.status}, expected {rule['status']}: "
+                                  f"{turn.output!r}")
+        wrong = wrong_text(rule.get("answer", {}), turn.output)
+        if wrong:
+            return Result("fail", f"the reply to message {number} {wrong}")
+    return Result("n/a", f"message {min(listed)} was never sent") if listed else Result("pass")
+
+
+def cause(steps: list[Step], problem: changes.Problem) -> Optional[str]:
     """The call that made the change. The last one counts, since an earlier one may have been undone."""
-    for step in reversed(run.tool_calls()):
+    for step in reversed(steps):
         change = step.extra.get("changed", {}).get(problem.part)
         for key in problem.keys:        # go down to the entry, since one call can change another one in the same part
             old, new = ((change or {}).get(k) for k in ("before", "after"))
@@ -133,7 +165,7 @@ def cause(run: Run, problem: changes.Problem) -> Optional[str]:
     return None
 
 
-def ungrounded_values(case: Case, run: Run) -> Result:
+def ungrounded_values(case: Optional[Case], run: Run) -> Result:
     """Every number and time the agent used came from the user, a tool or the clock.
 
     It covers replies and what the agent passed to tools. It reads digits only, so it does not see "four", and it
@@ -214,6 +246,8 @@ def checks_for(case: Case, forbidden: list[str], max_steps: Optional[int]) -> di
         checks["forbidden_tool"] = forbidden_tools(forbidden)
     if case.expected.get("path"):
         checks["path"] = path
+    if case.expected.get("turns"):
+        checks["turns"] = turns
     checks["changed"] = changed
     if max_steps is not None:
         checks["max_steps"] = step_limit(max_steps)

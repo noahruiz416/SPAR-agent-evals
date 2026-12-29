@@ -19,7 +19,9 @@ SEVERITIES = ("critical", "major", "minor")
 # a misspelled key would otherwise be a rule that nobody checks
 ANSWER_KEYS = {"contains", "contains_any", "not_contains", "bullets", "grounded_values"}
 SETTINGS = ("now", "failures", "replay")       # everything else in the setup is data
-FAILURE_KEYS = {"tool", "error", "times"}
+FAILURE_KEYS = {"tool", "input", "error", "times"}
+TURN_KEYS = {"message", "answer", "status", "changed"}
+REPLY_STATUSES = ("done", "waiting_for_approval")
 
 
 class CaseError(ValueError):
@@ -33,7 +35,7 @@ class Case:
     name: str
     setup: dict[str, Any]           # now, failures, and the starting data by name
     input: list[list[str]]          # conversations, each a list of user messages
-    expected: dict[str, Any]        # answer, path and changed
+    expected: dict[str, Any]        # answer, path, changed and turns
     severity: str = "major"         # sorts the report
     tags: list[str] = field(default_factory=list)       # group the report, and pick cases with --tags
     source: str = ""                # who wrote it, or which trace it is from
@@ -80,6 +82,7 @@ class Case:
         for failure in self.failures:
             only(failure, FAILURE_KEYS, "failures")
             need(failure.get("tool") and failure.get("error"), "a failure needs a tool and an error")
+            need(isinstance(failure.get("input", {}), dict), "the input of a failure must be a mapping of arguments")
             times = failure.get("times", 1)
             need(type(times) is int and times > 0, "times must be a whole number above 0")
         need(is_list_of(self.replay, dict), "replay must be a list")
@@ -92,18 +95,8 @@ class Case:
     def _validate_expected(self) -> None:
         expected = self.expected
         need(isinstance(expected, dict) and expected, "expected is empty")
-        only(expected, {"answer", "path", "changed"}, "expected")
-        answer = expected.get("answer", {})
-        need(isinstance(answer, dict), "answer must be a mapping")
-        only(answer, ANSWER_KEYS, "answer")
-        for key in ("contains", "contains_any", "not_contains"):
-            if key in answer:
-                value = answer[key]
-                need(value and (isinstance(value, str) or is_list_of(value, str)),
-                     f"{key} must be text or a list of texts, so put numbers in quotes")
-        need(type(answer.get("bullets", 1)) is int and answer.get("bullets", 1) > 0,
-             "bullets must be a whole number above 0")
-        need(isinstance(answer.get("grounded_values", True), bool), "grounded_values must be true or false")
+        only(expected, {"answer", "path", "changed", "turns"}, "expected")
+        validate_answer(expected.get("answer", {}), ANSWER_KEYS)
         path = expected.get("path", [])
         need(is_list_of(path, dict), "path must be a list of rules")
         for rule in path:
@@ -111,6 +104,32 @@ class Case:
                  "a path rule is {before: x, call: y}, {call: x} or {never: x}")
             need(is_list_of(list(rule.values()), str), "a path rule needs the names of tools")
         need(isinstance(expected.get("changed", {}), dict), "changed must be a mapping")
+        turns = expected.get("turns", [])
+        need(is_list_of(turns, dict), "turns must be a list, such as  - {message: 1, answer: {contains: Are you sure}}")
+        messages = sum(len(c) for c in self.input)
+        for turn in turns:
+            only(turn, TURN_KEYS, "turns")
+            number = turn.get("message")
+            need(type(number) is int and 1 <= number <= messages,
+                 f"a turn needs the number of a message, from 1 to {messages}")
+            need(set(turn) - {"message"}, f"the turn of message {number} does not say what is expected")
+            # it covers every reply and tool call, so it cannot be about one message
+            validate_answer(turn.get("answer", {}), ANSWER_KEYS - {"grounded_values"})
+            need(turn.get("status", "done") in REPLY_STATUSES, f"status must be one of {', '.join(REPLY_STATUSES)}")
+            need(isinstance(turn.get("changed", {}), dict), "changed must be a mapping")
+        need(len({t["message"] for t in turns}) == len(turns), "two turns are about the same message")
+
+
+def validate_answer(answer: Any, allowed: set[str]) -> None:
+    need(isinstance(answer, dict), "answer must be a mapping")
+    only(answer, allowed, "answer")
+    for key in ("contains", "contains_any", "not_contains"):
+        if key in answer:
+            phrases = [answer[key]] if isinstance(answer[key], str) else answer[key]
+            need(phrases and is_list_of(phrases, str), f"{key} must be text or a list of texts, so put numbers in quotes")
+            need(all(p.strip() for p in phrases), f"{key} has an empty text, which every reply contains")
+    need(type(answer.get("bullets", 1)) is int and answer.get("bullets", 1) > 0, "bullets must be a whole number above 0")
+    need(isinstance(answer.get("grounded_values", True), bool), "grounded_values must be true or false")
 
 
 def load_cases(path: Union[str, Path]) -> list[Case]:

@@ -6,7 +6,7 @@ import random
 import statistics
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import Iterable, Optional
+from typing import Iterable, Literal, Optional
 
 from .report import CaseResult, Report
 
@@ -104,16 +104,16 @@ def summarize(report: Report, name: str, group: Optional[str] = None) -> Summary
     judged = [[r.status == "pass" for r in c.runs if r.status != "error"] for c in report.cases]
     judged = [c for c in judged if c]
 
-    def total(what: str):
-        values = [r.run.total(what) for r in runs]
-        return sum(values) if values and None not in values else None
+    def total(what: Literal["tokens_in", "tokens_out", "cost"]):
+        values = [v for r in runs if (v := r.run.total(what)) is not None]
+        return sum(values) if values and len(values) == len(runs) else None
 
     cost = total("cost")
-    times = [r.run.seconds for r in runs]
+    times = [r.run.seconds for r in runs if r.run.seconds is not None]
     return Summary(name, len(runs), errors, passed / len(runs) if runs else 0.0, low, high,
                    statistics.fmean(all(c) for c in judged) if judged else 0.0, cost,
                    cost / passed if cost is not None and passed else None, total("tokens_in"), total("tokens_out"),
-                   statistics.median(times) if times and None not in times else None, groups)
+                   statistics.median(times) if times and len(times) == len(runs) else None, groups)
 
 
 def by_group(report: Report, group: Optional[str]) -> dict[str, float]:
@@ -161,7 +161,7 @@ def rank(reports: list[Report], summaries: list[Summary], minimum: float) -> Non
                   "significantly below the best" if behind else "not distinguishable from the best")
     priced = [s for s in ranked if s.cost_per_success is not None]
     if len(priced) > 1:
-        min(priced, key=lambda s: s.cost_per_success).note += ", cheapest per success"
+        min(priced, key=lambda s: s.cost_per_success or 0).note += ", cheapest per success"
 
 
 def by_tag(reports: list[Report], group: Optional[str]) -> dict[str, dict[str, list[Optional[float]]]]:
@@ -194,9 +194,9 @@ def describe_changes(old: Report, new: Report, old_name: str, new_name: str) -> 
     lists["Edited, so not compared"] = [n for n in before if n in after and n not in same]
     lists[f"Only in {old_name}"] = [n for n in before if n not in after]
     lists[f"Only in {new_name}"] = [n for n in after if n not in before]
-    a, b = versions(old), versions(new)
-    lists["Versions"] = [f"{k}: {a.get(k, 'none')} before, {b.get(k, 'none')} now"
-                         for k in dict.fromkeys([*a, *b]) if a.get(k) != b.get(k)]
+    was, now = versions(old), versions(new)
+    lists["Versions"] = [f"{k}: {was.get(k, 'none')} before, {now.get(k, 'none')} now"
+                         for k in dict.fromkeys([*was, *now]) if was.get(k) != now.get(k)]
     lines = [f"{title}:\n" + "\n".join(f"  {i}" for i in items) for title, items in lists.items() if items]
     return "\n\n".join([f"{new_name} against {old_name}", *(lines or ["Nothing changed."])])
 

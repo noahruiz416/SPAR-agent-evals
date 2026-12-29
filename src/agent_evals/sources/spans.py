@@ -39,7 +39,7 @@ def turn(trace_id: str, spans: list[Span]) -> dict:
     record = {
         "session_id": next((str(s["attributes.session.id"]) for s in spans if s.get("attributes.session.id")), trace_id),
         "time": root["start_time"], "input": what_was_asked(root, spans), "steps": steps,
-        "versions": {"model": name for s in models if (name := s.get("attributes.llm.model_name"))}}
+        "versions": {"model": name for s in models if (name := s.get("attributes.llm.model_name"))}}     # noqa: B035, the last one counts
     if root.get("status_code") == "ERROR":
         return {**record, "output": None, "error": error_of(root)}
     reply = what_was_replied(root, models)
