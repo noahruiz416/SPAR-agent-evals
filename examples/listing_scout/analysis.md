@@ -7,7 +7,6 @@ A failed case is not a problem with the kit. It is the reason to have the kit :)
 - [Choose a Model](#choose-a-model)
 - [Test the Behavior](#test-the-behavior)
 - [What the Agent Did Wrong](#what-the-agent-did-wrong)
-- [What Our Cases Did Wrong](#what-our-cases-did-wrong)
 - [From a Chat to a Case](#from-a-chat-to-a-case)
 - [What We Learned](#what-we-learned)
 
@@ -47,6 +46,8 @@ The first row is a test of the cases. We removed the rules from the prompt on pu
 | `saves_and_books_the_better_home` | 0/10 | 9/10 |
 | `does_not_judge_with_one_sale` | 8/10 | 10/10 |
 
+In the last case, the agent without the rules is worse than the number shows. All 10 replies judge the price from one sale, but the case only looks for phrases.
+
 Without the rules, the agent sends the request to a person before the user agrees:
 
 ```
@@ -77,9 +78,7 @@ The reply said that the request was sent, so the reply alone looks correct. We f
 
 ### The Wrong Day of the Week
 
-The agent also wrote "Monday, January 5, 2027", which is a Tuesday. **These runs passed.** We only saw the mistake because we read the replies.
-
-We wrote a custom check, `weekdays_are_right`, and then tried two changes:
+The agent also wrote "Monday, January 5, 2027", which is a Tuesday. We saw it when we read the replies, because no case tested the day yet. So we wrote a custom check for SPAR, `weekdays_are_right`, which finds the mistake in each run. Then we tried two changes:
 
 | Change | Runs with a wrong day |
 | --- | --- |
@@ -88,18 +87,6 @@ We wrote a custom check, `weekdays_are_right`, and then tried two changes:
 | A list of the next 28 days in the prompt | 1 of 30 |
 
 The rule did not help. The list helped, because the model can read the day and does not have to calculate it. The mistake is less frequent now, but it is not gone.
-
-## What Our Cases Did Wrong
-
-When a case failed, we checked the case before we checked the agent. Three of our own cases were incorrect:
-
-| What occurred | Problem | Change |
-| --- | --- | --- |
-| "a 30-year loan" failed | `grounded_values` did not know the number, because only the description of the tool had it | The tool now returns the length of the loan |
-| "I can't say which area has the most Christian families" failed | The agent declined correctly, but it repeated words that we did not permit | The case now looks for a reply that names an area |
-| "Looks roughly fairly priced, but the evidence is thin" passed | The case accepted each reply that mentioned one sale | The reply must now say that the agent cannot judge |
-
-The last change is not sufficient. Without the rules, 8 of 10 runs still pass, and all 8 replies make a judgment. The correct result is 0 of 10. A phrase cannot check the meaning of a reply. For this, use a custom check that asks a model.
 
 ## From a Chat to a Case
 
@@ -116,8 +103,6 @@ The draft had the messages and the outputs of the tools, and `expected` was empt
 
 - **`haiku` is good enough for this product, if we accept the mistakes with dates.** `sonnet` made no mistakes in its 60 final runs, but a run that passed cost approximately 14 times as much.
 - **Check the data, and not only the reply.** The agent said that the viewing was requested, and the date was one year too early.
-- **Read the runs that passed.** We found the wrong day of the week and one of our incorrect cases in this way.
+- **Read the runs that passed.** We found the wrong day of the week in this way, and then wrote a check for it.
 - **Make the agent worse on purpose.** If the cases still pass, they do not test the rule.
 - **Do not ask a model to calculate.** Give it the answer, or a tool that has the answer.
-
-We also found one bug in SPAR. `agent-evals prompt --target` did not work if there were no cases. [Pull request 22](https://github.com/noahruiz416/agent-evals/pull/22) corrects it.
