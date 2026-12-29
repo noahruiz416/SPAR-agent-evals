@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 import statistics
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Iterable, Literal, Optional
 
 from .report import CaseResult, Report
@@ -36,6 +36,7 @@ class Comparison:
     summaries: list[Summary]
     tables: dict[str, dict[str, list[Optional[float]]]]     # kind of tag, tag, success for each report
     changes: list[str]                  # every other report against the first one
+    broke: list[str] = field(default_factory=list)      # the cases that passed in the first report and fail in another
 
     def table(self) -> str:
         """The numbers as markdown. Costs, tokens or times that no report has are left out."""
@@ -77,7 +78,8 @@ def compare(reports: Iterable[Report], names: Optional[list[str]] = None, minimu
     summaries = [summarize(r, n, group) for r, n in zip(reports, names)]
     rank(reports, summaries, minimum)
     return Comparison(summaries, by_tag(reports, group),
-                      [describe_changes(reports[0], r, names[0], n) for r, n in zip(reports[1:], names[1:])])
+                      [describe_changes(reports[0], r, names[0], n) for r, n in zip(reports[1:], names[1:])],
+                      list(dict.fromkeys(name for r in reports[1:] for name in find_changes(reports[0], r)["Broke"])))
 
 
 def refuse_mixed(reports: list[Report]) -> None:
@@ -179,19 +181,28 @@ def by_tag(reports: list[Report], group: Optional[str]) -> dict[str, dict[str, l
     return kinds
 
 
-def describe_changes(old: Report, new: Report, old_name: str, new_name: str) -> str:
-    """What is different in the second report. Only cases that are the same in both can break or get fixed."""
+def find_changes(old: Report, new: Report) -> dict[str, list[str]]:
+    """The names of the cases with another result, by kind. Only cases that are the same in both can break or get fixed."""
     before, after = ({c.case.name: c for c in r.cases} for r in (old, new))
-    same = [n for n in before if n in after and before[n].case.to_dict() == after[n].case.to_dict()]
     lists: dict[str, list[str]] = {"Broke": [], "Fixed": [], "Also changed": [], "The test broke, so not compared": []}
-    for name in same:
+    for name in before:
+        if name not in after or before[name].case.to_dict() != after[name].case.to_dict():
+            continue
         a, b = before[name], after[name]
         if share(a) == share(b) and a.status == b.status:
             continue
         kind = "The test broke, so not compared" if "error" in (a.status, b.status) else \
             "Broke" if a.status == "pass" else "Fixed" if b.status == "pass" else "Also changed"
-        lists[kind].append(f"{name}: {count(a)} before, {count(b)} now")
-    lists["Edited, so not compared"] = [n for n in before if n in after and n not in same]
+        lists[kind].append(name)
+    return lists
+
+
+def describe_changes(old: Report, new: Report, old_name: str, new_name: str) -> str:
+    """What is different in the second report."""
+    before, after = ({c.case.name: c for c in r.cases} for r in (old, new))
+    lists = {kind: [f"{n}: {count(before[n])} before, {count(after[n])} now" for n in names]
+             for kind, names in find_changes(old, new).items()}
+    lists["Edited, so not compared"] = [n for n in before if n in after and before[n].case.to_dict() != after[n].case.to_dict()]
     lists[f"Only in {old_name}"] = [n for n in before if n not in after]
     lists[f"Only in {new_name}"] = [n for n in after if n not in before]
     was, now = versions(old), versions(new)

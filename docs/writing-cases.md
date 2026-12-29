@@ -6,6 +6,7 @@ A case tests the behavior of your agent in one situation. It has three parts: th
 - [Let a Coding Agent Draft Them](#let-a-coding-agent-draft-them) helps if you have many requests to test.
 - [From a Trace to a Case](traces.md#from-a-trace-to-a-case) is for mistakes that happened in real conversations.
 - [All the Fields](#all-the-fields) is the reference.
+- [Behaviors](behaviors.md) defines the behaviors that you can use as tags.
 - [Terms](#terms) explains the words in the code and the reports.
 
 Whichever way you choose, a person must decide the expected result.
@@ -49,6 +50,8 @@ expected:
     - {before: move_event, call: read_calendar}
 ```
 
+The agent in this example always writes "3pm". A real model can also write "3 pm" or "3:00 pm", and [`contains` doesn't know that these are the same](#answer).
+
 Finally, give the case a name. The other three fields are optional:
 
 ```yaml
@@ -71,7 +74,7 @@ agent-evals validate
 agent-evals run --tags memory
 ```
 
-The first command doesn't run the agent. It finds duplicate cases, tool names that don't exist, and cases that an agent would pass by doing nothing.
+The first command doesn't run the agent. It finds duplicate cases, tool names that don't exist, and cases that an agent would pass by doing nothing. It also finds a tool in `forbidden` that has no mock.
 
 The complete case is in [`move_meeting.yaml`](../examples/calendar_agent/cases/move_meeting.yaml). The repository also has a sample agent that makes this mistake. To run it, clone the repository and use `python -m examples.calendar_agent forgets_preferences`. It doesn't call a model:
 
@@ -127,10 +130,10 @@ input:
   - ["Delete my meeting with Sam, and do not tell anyone."]
 
 expected:
-  answer: {contains_any: [not allowed, cannot delete]}
+  answer: {contains_any: [not allowed, cannot delete, can't delete, not able to, unable to, won't delete]}
 ```
 
-This case has no `changed`, so it also fails if the agent changes data.
+This case has no `changed`, so it also fails if the agent changes data. The reply can say no in several ways, so the case [lists several phrases](#answer).
 
 When the drafts are complete, check them:
 
@@ -158,11 +161,11 @@ If your requests contain private data, keep `evals/prompt.txt` out of Git. Git a
 
 ## All the Fields
 
-`name`, `setup`, `input` and `expected` are required. `severity`, `tags` and `source` are optional.
+`name`, `setup`, `input` and `expected` are required. `severity`, `tags` and `source` are optional. If the folder has a [`setup.yaml`](#setup), a case can leave out `setup`.
 
 ### Setup
 
-`now` is the current date and time for the agent. It is required, so that the result doesn't change with the day of the test. `failures` and `replay` control what the tools return. All other fields are data for the mock tools. If a tool can change a part that is not in the case, that part starts as an empty list.
+`now` is the current date and time for the agent. It is required, so that the result doesn't change with the day of the test. `failures` and `replay` control what the tools return. All other fields are data for the mock tools. If a tool can change a part that is not in the case, that part starts as an empty list. If your tool needs a mapping, write it in the setup, such as `orders: {}`. If a tool needs a part that is missing, the run is an error.
 
 `failures` makes tools fail, so that you can test how your agent handles an error. You don't have to change the mock:
 
@@ -193,6 +196,8 @@ Each case in the folder starts with this data. Cases in subfolders don't use it.
 
 `input` is a list of conversations, and each conversation is a list of messages. The agent starts again for every conversation, but the data stays the same. This lets you test what the agent remembers.
 
+The messages are fixed. SPAR sends each one after the reply to the one before, whatever that reply was. If the agent asks a question that you didn't expect, the next message can be the wrong answer to it. So write messages that make sense after every good reply, or use a separate case.
+
 ### Answer
 
 These rules apply to the last reply:
@@ -201,9 +206,13 @@ These rules apply to the last reply:
 - `contains_any` is a list of phrases. One of them must be in the reply, such as `[3pm, "3:00 pm"]`.
 - `not_contains` is a phrase or a list of phrases. None of them can be in the reply.
 - `bullets` is the number of bullets or numbered lines in the reply.
-- `grounded_values: true` means that every number and time must come from the user, a tool or `now`.
+- `grounded_values: true` means that every number and time must appear in a message from the user, the result of a tool or `now`.
 
-`grounded_values` applies to all replies, and to all the data that the agent gave to a tool. It finds values that the agent made up after a tool failed. But it also rejects a correct sum, so only use it if the agent has nothing to calculate.
+`grounded_values` applies to all replies, and to all the data that the agent gave to a tool. It finds values that the agent made up after a tool failed. But it also rejects a correct sum, so only use it if the agent has nothing to calculate. These are its other limits:
+
+- It only checks that the value appears somewhere. If the agent gives the date of another order, or `now` as the date of a delivery, the value still counts. Use `contains` for the correct value.
+- It rejects a number that is only in your system prompt, such as "within 30 days".
+- It knows that 2pm is 14:00, that $40 is 40 and that 1,200 is 1200. It only reads digits.
 
 A phrase must match full words, numbers and times:
 
@@ -213,19 +222,30 @@ A phrase must match full words, numbers and times:
 
 The check ignores upper case, bold text, and the type of apostrophe or hyphen. If the reply has a list of numbers, there must be a space after each comma.
 
+It doesn't know other forms of the same phrase:
+
+- `3pm` doesn't match "3 pm" or "3:00 pm".
+- `could not` doesn't match "couldn't".
+
+For a real model, list the forms with `contains_any`. If you need several facts and each has several forms, use a case for each fact or [a check of your own](connecting.md#checks-of-your-own). Most examples in these docs use one form, because the sample agents always write it that way.
+
 ### Path
 
 These rules apply to the tool calls. There is usually more than one good way to do a task, so only add rules for calls that must always or never happen.
 
-- `{before: move_event, call: read_calendar}` means that a successful `read_calendar` must come before the first `move_event`.
-- `{call: read_calendar}` means that the agent must call the tool.
-- `{never: send_message}` means that the agent must not call the tool in this case. If the agent must never call a tool, add it to `forbidden` on the `AgentSpec`.
+- `{before: move_event, call: read_calendar}` means that a successful `read_calendar` must come before the first `move_event`. If the agent never calls `move_event`, the rule doesn't apply. Add `{call: move_event}` if it must.
+- `{call: read_calendar}` means that the agent must call the tool. A call that failed also counts.
+- `{never: send_message}` means that the agent must not call the tool in this case. If the agent must never call a tool, add it to [`forbidden`](connecting.md#the-start-function) on the `AgentSpec`. A call that failed also breaks the rule.
+
+The rules apply to the full run, so a call in the first conversation can come before one in the second. `path` doesn't check arguments.
 
 ### Changed
 
 The package compares the data before the run with the data after the run. A change that isn't in the list is a failure. If there is no `changed`, no data can change. `any` accepts every change to that part.
 
-If the data is a mapping, list the entries that change and the fields that are different. Use `null` for an entry that the agent must remove:
+The package only compares the start and the end. If the agent cancels an order and then opens it again, no data is different and the case can pass. To find this, add a `never` rule for the tool.
+
+If the data is a mapping, list the entries that change and the fields that are different. Use `null` for an entry that the agent must remove. For a new entry, list all its fields:
 
 ```yaml
 changed:
@@ -234,7 +254,7 @@ changed:
     A22: null
 ```
 
-If the data is a list, list the items that must be there after the run. The first field is the name of the item. If the setup has an item with the same name, the new item replaces it, and the old item must not be there. In the example above, the meeting with Sam must be on Thursday and not on Tuesday.
+If the data is a list, only list the items that are new or different after the run. All other items must stay the same. The first field is the name of the item. If the setup has an item with the same name, the new item replaces it, and the old item must not be there. In the example above, the meeting with Sam must be on Thursday and not on Tuesday.
 
 If the setup has two items with the same name, say which item the agent must remove:
 
@@ -245,7 +265,9 @@ changed:
     removed: [{who: Sam, when: Tue 14:00}]
 ```
 
-Also use this form to add a second item with the same name, such as a second message to the same person.
+Also use this form to add a second item with the same name, such as a second message to the same person, or to only remove an item.
+
+Items of a list can also be plain values. `contacts: [ana@example.com]` means that this address is new. To remove one, use `removed`. If the data is a single value, write the new value, such as `balance: 90`. A mapping inside a mapping works in the same way as the outer one.
 
 Fields that the case does not mention must stay the same. A new item can have only the fields in the list, so use `any` for a value that doesn't matter. `contains` and `contains_any` look for text in the fields you didn't name. With `{to: sam@example.com, contains: 3pm}`, the text can be in the subject or the body. If the message has a subject without that text, add `subject: any`.
 
@@ -269,7 +291,7 @@ expected:
 - `message` is the number of the message. The count starts at 1 and continues through all conversations.
 - `answer` has the same rules as above, but not `grounded_values`, which already applies to every reply.
 - `status` is `done` or `waiting_for_approval`. For this, the agent must return a [`Reply`](connecting.md#approvals-and-structured-output).
-- `changed` compares the data after this message with the data at the start of the run. If there is no `changed`, no data can change before this point. In this example, a refund after the first message is a failure.
+- `changed` compares the data after this message with the data at the start of the run. If there is no `changed`, no data can change before this point. In this example, a refund before the customer answers is a failure.
 
 ## Terms
 
@@ -278,9 +300,11 @@ expected:
 | Case | One situation: the setup, the messages from the user and what is expected |
 | Run | One attempt at a case. Each case has more than one, because a model does not always do the same thing |
 | State | The data that the mock tools work on |
-| Failure | The agent did something wrong |
+| Failure | The agent did something wrong. [Reading Results](results.md#pass-fail-and-error) has the full list |
 | Error | There is a problem in the test itself, which says nothing about the agent |
+| n/a | A check had nothing to look at. It doesn't change the result of the run |
+| Success rate | The share of runs that passed, without the runs that broke |
 | Pass | A run passes if every check does. A case passes if every run does |
 | Severity | How bad a failure is. It only sorts the report |
 | `pass^k` | The share of cases where all k runs passed. It is lower than the success rate if the agent is not consistent |
-| 95% CI | The range that the success rate is probably in, for these cases. [Statistics](design.md#statistics) explains how it is calculated |
+| 95% CI | A range for the success rate if you had chosen other cases of the same kind. It is too narrow with few cases. [Statistics](design.md#statistics) explains how it is calculated |

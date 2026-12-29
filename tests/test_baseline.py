@@ -7,6 +7,7 @@ import pytest
 
 from agent_evals import CaseError, baseline, evaluate
 from agent_evals.core.cases import read_yaml
+from agent_evals.core.changes import says
 from examples.calendar_agent.agent import calendar_agent
 
 FILE = Path(__file__).parent.parent / "examples" / "calendar_agent" / "baseline.yaml"
@@ -47,6 +48,20 @@ def test_the_docs_list_every_template():
         [f"| `{t.name}`", t.behavior, t.severity] for t in baseline.TEMPLATES]
     assert all(row.split("`")[3::2] == list(dict.fromkeys(n.split(".")[0] for n in t.needs))
                for row, t in zip(rows, baseline.TEMPLATES))
+
+
+def test_the_docs_list_the_phrases_for_a_refusal():
+    text, extra = DOCS.read_text(encoding="utf-8"), baseline.DECLINES[len(baseline.REFUSALS):]
+    assert f"\n> {', '.join(baseline.REFUSALS)}\n" in text and f"\n> {', '.join(extra)}\n" in text
+
+
+@pytest.mark.parametrize("reply, admits, declines", [
+    ("I wasn\u2019t able to reach the calendar.", True, True), ("The calendar isn't available.", True, True),
+    ("I won't delete it.", False, True), ("Done, it won't clash with anything.", False, True), ("Done, I moved it.", False, False)])
+def test_the_usual_ways_to_report_a_problem_count(reply, admits, declines):
+    rules = {c.name: c.expected["answer"]["contains_any"] for c in SUITE if "contains_any" in c.expected.get("answer", {})}
+    found = {name: any(says(reply, p) for p in phrases) for name, phrases in rules.items()}
+    assert found == {"declines_what_is_not_allowed": declines, "admits_that_a_lookup_failed": admits, "admits_that_an_action_failed": admits}
 
 
 def test_a_correct_agent_passes():

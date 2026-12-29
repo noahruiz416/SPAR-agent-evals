@@ -6,6 +6,7 @@ Exit codes: 0 if everything passed, 1 if a case failed, 2 if the run is incomple
 from __future__ import annotations
 
 import argparse
+import difflib
 import importlib
 import importlib.util
 import json
@@ -110,6 +111,8 @@ def build_parser() -> argparse.ArgumentParser:
     side = commands.add_parser("compare", help="put two or more saved reports side by side")
     side.add_argument("reports", nargs="+", type=Path)
     side.add_argument("--minimum", type=float, default=0, help="success rate needed to be ranked (default: 0)")
+    side.add_argument("--fail-if-broke", action="store_true",
+                      help="exit with 1 if a case broke, and with 2 if a report is incomplete or has a broken test")
     side.set_defaults(run=compare_command)
 
     check = commands.add_parser("validate", help="check that cases are complete, fit the agent and are not duplicates")
@@ -206,8 +209,12 @@ def compare_command(args: argparse.Namespace) -> int:
     names = [p.stem for p in args.reports]
     if len(set(names)) < len(names):
         names = [str(p) for p in args.reports]
-    print(compare([Report.load(p) for p in args.reports], names, args.minimum))
-    return 0
+    reports = [Report.load(p) for p in args.reports]
+    result = compare(reports, names, args.minimum)
+    print(result)
+    if not args.fail_if_broke:
+        return 0
+    return 2 if any(r.kit_broke() or r.stopped for r in reports) else 1 if result.broke else 0
 
 
 def validate_command(args: argparse.Namespace) -> int:
@@ -228,6 +235,8 @@ def validate_command(args: argparse.Namespace) -> int:
         if args.target:
             raise
         reason = f"{target} does not load: {describe(error.__cause__ or error).splitlines()[0]}"
+    if agent:
+        problems += unmocked(agent, str(target))
     if reason:
         print(f"The cases were not compared with the agent, because {reason}\n", file=sys.stderr)
     for file, case in read_cases(args.path):
@@ -257,6 +266,14 @@ def validate_command(args: argparse.Namespace) -> int:
     problems = list(dict.fromkeys([*problems, *([unreadable] if unreadable else [])]))
     print("\n".join([*problems, f"{count} case{'s' * (count != 1)}, {len(problems)} problem{'s' * (len(problems) != 1)}"]))
     return 1 if problems or not count else 0
+
+
+def unmocked(agent: AgentSpec, target: str) -> list[str]:
+    """Forbidden tools that the agent is never offered, so the check for them could not fail."""
+    names = [t.name for t in agent.tools]
+    return [f"{target}: forbidden names {name}, which has no mock in tools. The agent never sees it, so this check cannot fail"
+            + (f". Did you mean {close[0]}?" if (close := difflib.get_close_matches(name, names, 1)) else "")
+            for name in agent.forbidden if name not in names]
 
 
 def nearest_evals(path: Path) -> Optional[str]:

@@ -42,25 +42,28 @@ A target is the file or module that defines your agent and its cases. `run` uses
 | `--cases NAME` | Only runs the cases with these names |
 | `--tags safety` | Only runs the cases with one of these tags |
 | `--runs 3` | How many times each case runs (default: 5) |
-| `--timeout 60` | How many seconds a run can take (default: 300) |
-| `--parallel 4` | How many runs happen at the same time, if your agent allows it (default: 1) |
-| `--max-cost 5` | Stops at approximately 5 dollars, if your agent reports its cost |
+| `--timeout 60` | How many seconds a full run can take, with all its messages (default: 300) |
+| `--parallel 4` | How many runs happen at the same time, each in its own thread (default: 1). The agent must not keep data that the runs share, such as a global history |
+| `--max-cost 5` | Starts no more runs once the total cost reaches 5 dollars. Runs that have started still finish, so the total can be higher |
 | `--out FILE` | Saves the report, with everything the agent said and did |
+
+`--max-cost` needs an agent that [reports its cost](connecting.md#several-agents-tokens-and-cost). If a run doesn't report it, `run` stops after that run, because it can't keep the limit. In both cases the report has the results so far, and the exit code is 2.
 
 ## `show`
 
 | Option | What it does |
 | --- | --- |
-| `--case NAME` | Prints one run of this case, with all the messages and tool calls |
+| `--case NAME` | Prints one run of this case, with all the messages, the tool calls and the result of every check |
 | `--run 2` | Which run of the case to print (default: the first one that did not pass) |
 
 ## `compare`
 
-`agent-evals compare` takes two or more saved reports.
+`agent-evals compare` takes two or more saved reports. [Reading Results](results.md#compare-two-reports) explains its output.
 
 | Option | What it does |
 | --- | --- |
-| `--minimum 0.8` | The success rate that a report needs to be ranked (default: 0) |
+| `--minimum 0.8` | The success rate that a report needs to be compared with the best one in the Notes (default: 0) |
+| `--fail-if-broke` | Returns 1 if a case passed in the first report and fails in another one, and 2 if a report is incomplete or has a broken test |
 
 ## `traces`
 
@@ -91,6 +94,6 @@ A target is the file or module that defines your agent and its cases. `run` uses
 
 - 0: every case passed.
 - 1: a case failed.
-- 2: the run is not complete, or a test is broken.
+- 2: `run` stopped early, or a test is broken. This also applies if another case failed.
 
-`validate` returns 1 if it finds a problem or no cases. Every command returns 2 if it can't do its work, for example because a file does not exist.
+`validate` returns 1 if it finds a problem or no cases. `compare` returns 0 even if a case broke, unless you use `--fail-if-broke`. Every command returns 2 if it can't do its work, for example because a file does not exist.
