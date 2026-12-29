@@ -13,13 +13,14 @@ from agent_evals.cli import build_parser, main
 from agent_evals.core.cases import Loader
 
 ROOT = Path(__file__).parents[1]
-README = (ROOT / "README.md").read_text(encoding="utf-8")
+README, GUIDE, COMMANDS = ((ROOT / name).read_text(encoding="utf-8")
+                           for name in ("README.md", "docs/getting-started.md", "docs/commands.md"))
 DOCS = [ROOT / "README.md", ROOT / "AGENTS.md", ROOT / "CHANGELOG.md", *sorted((ROOT / "docs").glob("*.md")),
         *sorted((ROOT / ".github").glob("*.md")), ROOT / "examples/bookshop/README.md", ROOT / "examples/bookshop/walkthrough.ipynb",
         ROOT / "examples/listing_scout/README.md", ROOT / "examples/listing_scout/analysis.md",
         ROOT / "src/agent_evals/prompt.md"]
 
-# the agent of the README, with the mistake that its report shows. `careful` is the one after the fix
+# the agent of the guide, with the mistake that its report shows. `careful` is the one after the fix
 PRODUCT = """
 class MyAgent:
     careful = False
@@ -87,17 +88,19 @@ def test_the_quick_start_shows_what_happens(tmp_path, monkeypatch, capsys):
     assert capsys.readouterr().out in blocks(README, "")
 
 
-def test_the_example_in_the_readme_shows_what_happens(tmp_path, monkeypatch, capsys):
+def test_the_example_in_the_guide_shows_what_happens(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     monkeypatch.syspath_prepend(str(tmp_path))
     monkeypatch.setattr(sys, "dont_write_bytecode", True)       # evals.py changes within a second, which its cache would miss
     (tmp_path / "your_product.py").write_text(PRODUCT)
     cases = tmp_path / "evals" / "cases"
     cases.mkdir(parents=True)
-    [code], [case] = blocks(README, "python"), blocks(README, "yaml")
+    [code], [case] = blocks(GUIDE, "python"), blocks(GUIDE, "yaml")
     (tmp_path / "evals" / "evals.py").write_text(code)
     (cases / "a.yaml").write_text(case)
-    shown = blocks(README, "")
+    shown = blocks(GUIDE, "")
+    assert blocks(README, "yaml") == [case]         # the README shows the same case and the same report
+    assert [b for b in blocks(README, "") if "FAIL" in b] == [b for b in shown if "FAIL" in b]
     before, after = "evals/reports/before.json", "evals/reports/after.json"
     try:
         assert main(["validate"]) == 0
@@ -121,15 +124,16 @@ def test_the_example_in_the_readme_shows_what_happens(tmp_path, monkeypatch, cap
         sys.modules.pop("your_product", None)
 
 
-def test_the_readme_lists_every_command_and_only_real_options():
+def test_the_docs_list_every_command_and_option():
     parser = build_parser()
     commands = next(a.choices for a in parser._actions if isinstance(a.choices, dict))
-    table = README.split("## Commands")[1].split("\n## ")[0]
-    assert list(dict.fromkeys(re.findall(r"`agent-evals (\w+)", table))) == [
+    table, *sections = COMMANDS.split("\n## ")
+    assert re.findall(r"^\| `agent-evals (\w+)", table, flags=re.MULTILINE) == [
         "init", "validate", "run", "show", "compare", "traces", "draft", "prompt"]
-    assert set(re.findall(r"`agent-evals (\w+)", table)) == set(commands)
-    options = {o for command in commands.values() for a in command._actions for o in a.option_strings}
-    assert set(re.findall(r"--[a-z][a-z-]+", table)) <= options
+    assert set(re.findall(r"^\| `agent-evals (\w+)", table, flags=re.MULTILINE)) == set(commands)
+    listed = {s.split("`")[1]: set(re.findall(r"^\| `(--[a-z-]+)", s, flags=re.MULTILINE)) for s in sections if s.startswith("`")}
+    assert listed == {name: {o for a in command._actions for o in a.option_strings} - {"-h", "--help"}
+                      for name, command in commands.items()}
 
 
 @pytest.mark.parametrize("changed, passes", [({"A17": {"status": "cancelled"}, "A22": None}, True), ({"A17": {"status": "cancelled"}}, False)])

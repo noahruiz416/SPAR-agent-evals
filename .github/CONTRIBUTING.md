@@ -21,7 +21,7 @@ A test and a trace both make the same record, which has the name `Run`. The chec
 
 Write short, plain sentences in a natural voice, with ASD-STE100 Simplified Technical English as a guide. The [instructions for coding agents](../AGENTS.md#writing) list the rules.
 
-`tests/test_docs.py` checks the links. It also runs the main example of the README and compares the output with the text in the README. If you change the output of a command, update the docs in the same pull request.
+`tests/test_docs.py` checks the links. It also runs the quick start of the README and the example in [Getting Started](../docs/getting-started.md), and compares the output with the text in the docs. If you change the output of a command, update the docs in the same pull request.
 
 ## Pull Requests
 

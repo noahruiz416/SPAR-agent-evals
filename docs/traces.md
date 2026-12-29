@@ -21,6 +21,13 @@ agent-evals traces phoenix:my-project --id s-1
 
 Replace `my-project` with the name of your project in Phoenix. The first `traces` command lists the conversations, with the newest at the end. The second prints a full conversation. Use `--since 2026-12-01` and `--limit 50` to select the conversations in the list.
 
+A `?` marks the conversations to [read first](#what-the-checks-look-for):
+
+```
+s-1   2026-12-28 19:44   2 messages   What were Q3 sales?
+    ? ungrounded_values: the reply has 9999, which is not in anything the agent was given
+```
+
 The package only reads from Phoenix. You need version 14.9 or later of the Phoenix server.
 
 This works for every framework that has an [OpenInference](https://github.com/Arize-ai/openinference) instrumentation. We tested it with LangChain and Google ADK. If your agent doesn't send traces yet, this is how to set it up for LangChain:
@@ -144,6 +151,8 @@ FileSource("traces/", redact=redactor({"customer": r"CUST-\d+"}))
 The rules don't find everything. For example, they don't find people's names. Always read a case from a trace before you commit it.
 
 If a session ID contains private data, the package shows it as `id-` and a code. You can use this code with `--id`. The draft doesn't include it. The package never sends traces or reports anywhere.
+
+This only applies to traces. A report from `agent-evals run` contains everything the agent said and did, with nothing hidden.
 
 ## What an Agent Should Log
 
