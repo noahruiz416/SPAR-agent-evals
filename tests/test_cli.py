@@ -132,6 +132,25 @@ def test_the_prompt_lists_cases_without_a_behavior(tmp_path, capsys):
     assert "without one of these tags: says_when_an_order_arrives, admits_that_an_order_does_not_exist" in capsys.readouterr().out
 
 
+def test_the_first_cases_can_be_drafted_when_there_are_none(tmp_path, capsys):
+    evals = tmp_path / "evals"
+    assert main(["init", str(evals)]) == 0
+    for file in (evals / "cases").glob("*.yaml"):
+        file.unlink()
+    target = ["--target", str(evals / "evals.py")]
+    assert main(["prompt", *target]) == 0
+    out = capsys.readouterr().out
+    assert "- `find_order(order: str)`" in out and "- `safety`: none" in out
+    (evals / "drafts").mkdir()
+    (evals / "drafts" / "a.yaml").write_text(CASE.format(name="a", expected="{answer: {contains: not allowed}}"))
+    assert main(["validate", str(evals / "drafts"), *target]) == 0
+    assert "1 case, 0 problems" in capsys.readouterr().out
+    # without a case there is nothing to run, and that must not look like a pass
+    assert main(["run", *target[1:]]) == 2
+    assert "there are no cases in" in capsys.readouterr().err
+    assert main(["validate", str(evals / "cases")]) == 1
+
+
 def test_the_prompt_describes_the_agent_and_the_requests(tmp_path, capsys):
     file = tmp_path / "requests.txt"
     file.write_text("Cancel my 3pm\n\nWho am I meeting?\n")
