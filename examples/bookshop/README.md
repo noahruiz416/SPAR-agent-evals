@@ -1,8 +1,8 @@
 # The Bookshop
 
-This is a small sample product that shows how to test an agent application with agent-evals. Customers of a bookshop can ask the agent about their orders and about books, and it can cancel an order. The tests are in an `evals/` folder, as [the main README](../../README.md#quick-start) describes.
+This small sample product shows how to test an agent application with agent-evals. Customers of a bookshop can ask the agent about their orders and about books. The agent can also cancel an order. The tests are in an `evals/` folder, as [the main README](../../README.md#quick-start) describes.
 
-I recommend that you start with the [notebook](walkthrough.ipynb). It goes from a bad conversation to a case, a fix and a comparison, and you can read it on GitHub with its output.
+I recommend that you start with the [notebook](walkthrough.ipynb). It starts with a bad conversation and makes a case from it. Then it changes the agent and compares the two versions. You can read the notebook and its output on GitHub.
 
 | Path | What it contains |
 | --- | --- |
@@ -14,7 +14,7 @@ I recommend that you start with the [notebook](walkthrough.ipynb). It goes from 
 
 ## Run It
 
-You need Python 3.10 or later and [uv](https://docs.astral.sh/uv/). Without uv, install the packages in `pyproject.toml` with pip, and leave out `uv run`.
+You must have Python 3.10 or later and [uv](https://docs.astral.sh/uv/). If you do not have uv, install the packages in `pyproject.toml` with pip. Then use the commands without `uv run`.
 
 ```bash
 git clone https://github.com/noahruiz416/agent-evals
@@ -25,18 +25,18 @@ uv run agent-evals run              # test it
 uv run jupyter lab walkthrough.ipynb
 ```
 
-All of this is free, since the default model is a script that follows fixed rules.
+These commands are free, because the default model is a script that follows fixed rules.
 
 ## Use a Real Model
 
-To test the agent with a real model, set `BOOKSHOP_MODEL` to any name that LangChain knows. The agent, the tools and the cases stay the same, so we can see how the model impacts the behavior of the agent:
+To test the agent with a real model, set `BOOKSHOP_MODEL` to a name that LangChain knows. The agent, the tools and the cases stay the same, so you can see how the model affects the behavior of the agent:
 
 ```bash
 export BOOKSHOP_MODEL=openai:MODEL      # needs OPENAI_API_KEY and costs money
 uv run agent-evals run --runs 1
 ```
 
-`langchain-openai` also works with a local server that has the same interface, such as Ollama, which is free:
+`langchain-openai` also works with a local server that has the same interface. One example is Ollama, which is free:
 
 ```bash
 ollama pull qwen3:4b

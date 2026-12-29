@@ -1,12 +1,12 @@
 # Using Traces
 
-A trace is a record of what your agent did in a real conversation. Since traces show which mistakes happen in practice, they are the best source for new cases. I recommend the following steps:
+A trace is a record of what your agent did in a real conversation. Traces show the mistakes that occur in practice, so they are the best source for new cases. I recommend these steps:
 
 1. List recent conversations with `agent-evals traces`.
-2. Read them with `--id`, and write down what went wrong in your own words.
-3. Group your notes, and start with the mistake that happens most often or does the most harm.
-4. Turn one example of it into a case with `agent-evals draft`.
-5. Fix the agent until the case passes, and keep the case so that you notice if the mistake comes back.
+2. Read them with `--id`. Write down each mistake in your own words.
+3. Put your notes into groups. Start with the mistake that occurs most frequently or causes the most harm.
+4. Use `agent-evals draft` to make a case from one example.
+5. Change the agent until the case passes. Keep the case, so that you see if the mistake occurs again.
 
 ## Phoenix
 
@@ -19,9 +19,11 @@ agent-evals traces phoenix:my-project
 agent-evals traces phoenix:my-project --id s-1
 ```
 
-Replace `my-project` with the name of your project in Phoenix. The first command lists the conversations with the newest at the end, and the second one prints a whole conversation. You can use `--since 2026-12-01` and `--limit 50` to choose which ones are listed. The package only reads from Phoenix, and it needs server version 14.9 or later.
+Replace `my-project` with the name of your project in Phoenix. The first `traces` command lists the conversations, with the newest at the end. The second command prints a full conversation. Use `--since 2026-12-01` and `--limit 50` to select the conversations in the list.
 
-This works for every framework that has an [OpenInference](https://github.com/Arize-ai/openinference) instrumentation. It is tested with the ones for LangChain and Google ADK. If your agent does not send traces yet, this is what LangChain needs:
+The package only reads from Phoenix. The Phoenix server must be version 14.9 or later.
+
+This works for every framework that has an [OpenInference](https://github.com/Arize-ai/openinference) instrumentation. We tested it with LangChain and Google ADK. If your agent does not send traces yet, do these steps for LangChain:
 
 ```bash
 pip install arize-phoenix-otel openinference-instrumentation-langchain
@@ -38,25 +40,31 @@ with using_session("the ID of the conversation"):
     graph.invoke(...)
 ```
 
-Each trace contains one message and what the agent did to answer it. Traces with the same session ID are joined into one conversation. Without session IDs, every message counts as its own conversation.
+Each trace contains one message and the steps that the agent did to answer it. The package joins traces with the same session ID into one conversation. If there are no session IDs, each message is a separate conversation.
 
 ## Trace Files
 
-If you use another tracing tool, export the traces to a `.json` or `.jsonl` file and use the path of the file or its folder:
+If you use a different tracing tool, export the traces to a `.json` or `.jsonl` file. Then give the path of the file or its folder:
 
 ```bash
 agent-evals traces traces/export.jsonl
 ```
 
-The file can contain OpenInference spans, as `client.spans.get_spans(...)` returns them. It can also have one line for each message, which is simple to write from any log:
+The file can contain OpenInference spans in the format that `client.spans.get_spans(...)` returns. As an alternative, it can have one line for each message. You can write this format from any log:
 
 ```json
 {"session_id": "42", "time": "2026-12-02T10:00:00Z", "input": "What were the Q3 sales?", "output": "They were 4200.", "versions": {"model": "example-model"}, "steps": [{"type": "tool_call", "name": "read_sales", "input": {"quarter": "Q3"}, "output": 4200}]}
 ```
 
-Only `session_id` and `input` are required. A step can also have an `agent`, an `error`, a `started_at` and an `ended_at`. Its `type` is `tool_call`, `model_call` or `handoff`, and a model call can have `tokens_in`, `tokens_out` and `cost`. Anything that is not in the log is listed as missing, and a check that needs it gives no result.
+Only `session_id` and `input` are mandatory.
 
-If your records have a different format, a function can convert them. It returns `None` for records that should be left out:
+- The `type` of a step is `tool_call`, `model_call` or `handoff`.
+- A step can also have an `agent`, an `error`, a `started_at` and an `ended_at`.
+- A model call can have `tokens_in`, `tokens_out` and `cost`.
+
+The package lists the data that is missing from the log. If a check uses missing data, it gives no result.
+
+If your records have a different format, write a function to convert them. Return `None` for each record that you do not want:
 
 ```python
 from agent_evals.sources import FileSource
@@ -64,22 +72,22 @@ from agent_evals.sources import FileSource
 runs = FileSource("logs/", convert=lambda r: {"session_id": r["chat"], "input": r["question"], "output": r["answer"]}).fetch()
 ```
 
-To read from another service directly, write a subclass of `Source` with a `_runs` method. [`phoenix.py`](../src/agent_evals/sources/phoenix.py) is an example of this.
+To read directly from another service, write a subclass of `Source` with a `_runs` method. For an example, see [`phoenix.py`](../src/agent_evals/sources/phoenix.py).
 
 ## What the Checks Look For
 
-`agent-evals traces` marks a conversation with a `?` if one of these checks finds something:
+`agent-evals traces` puts a `?` on a conversation if one of these checks finds something:
 
 | Check | What it finds |
 | --- | --- |
 | `replied` | A message without a reply, for example because the agent crashed |
 | `tools_worked` | A tool call that failed. Read how the agent continued after it |
-| `ungrounded_values` | A number or time that no tool and no user mentioned. The agent could have made it up, or calculated it |
+| `ungrounded_values` | A number or time that no tool and no user mentioned. It is possible that the agent made it up or calculated it |
 | `forbidden_tool`, `max_steps` | A call that breaks the limits in your `AgentSpec`. This needs `--target evals/evals.py` |
 
-A real conversation does not have an expected result to compare with, so these marks only show where to look first. A marked conversation can be fine, and one without a mark can still be wrong. For example, an agent that says "done" without doing anything is not marked. Because of this, you should also read some of the conversations without a mark.
+A real conversation has no expected result, so these marks only show where to look first. A conversation with a mark can be correct, and a conversation without a mark can be incorrect. For example, an agent that says "done" but does nothing gets no mark. For this reason, also read some conversations that have no mark.
 
-In Python, you can run your own checks on traces. The case is `None` here, since a trace does not have one:
+In Python, you can run your own checks on traces. Here the case is `None`, because a trace does not have a case:
 
 ```python
 from agent_evals import Result, score
@@ -102,22 +110,30 @@ for result in score(PhoenixSource("my-project").fetch(since="2026-12-01"), [refu
 agent-evals draft phoenix:my-project --id 42 --out evals/drafts/q3_sales.yaml
 ```
 
-The draft contains the setup and the input, and a comment with what the agent replied. `expected` is empty, since a person has to decide what the agent should have done. To finish the case:
+The draft contains the setup and the input. It also has a comment with the reply of the agent. `expected` is empty, because a person must decide the correct result. To complete the case:
 
-1. Fill in [`expected`](writing-cases.md#answer), and remove anything private.
-2. Check it with `agent-evals validate evals/drafts`.
-3. Move it to `evals/cases/`, since `agent-evals run` does not read `evals/drafts/`.
+1. Fill in [`expected`](writing-cases.md#answer).
+2. Remove all private data.
+3. Check the case with `agent-evals validate evals/drafts`.
+4. Move the case to `evals/cases/`. `agent-evals run` does not read `evals/drafts/`.
 
-The setup has a `replay`, which makes each tool return what it returned in the trace. In this way the agent starts from the same data as in the real conversation. However, a replay has two limits:
+The setup has a `replay`. It makes each tool return the same output as in the trace, so the agent gets the same data as in the real conversation. A replay has two limits:
 
-- If the agent makes a call that is not in the trace, there is nothing to replay, so the mock tool with that name runs instead. If there is none, the run is an error.
-- A mock tool with `changes` always runs instead of the replay, because the change has to happen. Add the data that it needs to the setup. `validate` tells you if some of it is missing.
+- If the agent makes a call that is not in the trace, there is no output to replay. The mock tool with that name then runs. If there is no such mock tool, the run is an error.
+- A mock tool with `changes` always runs, and does not use the replay, because the change must occur. Add the data for this tool to the setup. `validate` tells you if data is missing.
 
-If you want to keep a case for a long time, I recommend that you replace the `replay` with data for your mock tools. The case is then easier to read, and it still works if the agent solves the task with different calls.
+To keep a case for a long time, I recommend that you replace the `replay` with data for your mock tools. The case is then easier to read. It also continues to work if the agent does the task with different calls.
 
 ## Private Data
 
-Private data is removed from traces when they are read, before anything is shown or saved. The rules replace email addresses, phone numbers, card numbers, social security numbers, API keys, private keys, passwords in addresses, and values under names such as `password`. Within a conversation, the same value always gets the same placeholder, so the text still makes sense. You can add rules of your own:
+The package removes private data when it reads a trace, before it shows or saves anything. The rules replace these types of data:
+
+- Email addresses and phone numbers
+- Card numbers and social security numbers
+- API keys, private keys and passwords in addresses
+- Values with names such as `password`
+
+In one conversation, the same value always gets the same placeholder, so you can still understand the text. You can add your own rules:
 
 ```python
 from agent_evals.sources import FileSource, redactor
@@ -125,15 +141,17 @@ from agent_evals.sources import FileSource, redactor
 FileSource("traces/", redact=redactor({"customer": r"CUST-\d+"}))
 ```
 
-However, the rules miss some things, such as the names of people, so always read a case that was made from a trace before you commit it. If a session ID contains private data, it is shown as `id-` followed by a code, which `--id` also accepts, and the draft leaves it out. The package never sends traces or reports anywhere.
+The rules do not find everything. For example, they do not find the names of people. Always read a case from a trace before you commit it.
+
+If a session ID contains private data, the package shows it as `id-` and a code. You can use this code with `--id`. The draft does not include it. The package never sends traces or reports to another place.
 
 ## What an Agent Should Log
 
-The checks can only grade what is in the trace, so I recommend that your agent logs the following:
+The checks can only grade the data that is in the trace. I recommend that your agent logs this data:
 
 - The session ID and the time of each message
-- What the user said and what the agent replied
-- The input and output of every tool call, and errors as the agent saw them
+- The message from the user and the reply of the agent
+- The input and output of every tool call, and each error as the agent saw it
 - The versions of the model, the prompt and the tools
 - The tokens and cost of each model call
 - Feedback from the user, if there is any

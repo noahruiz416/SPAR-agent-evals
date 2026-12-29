@@ -4,9 +4,9 @@
 
 ## Verification
 
-List the commands and results, including checks you skipped. Does each case use fictional input, tool calls and responses?
+List the commands and the results. Include the checks that you skipped. Does each case use fictional input, tool calls and responses?
 
 ## Files included
 
 - [ ] I reviewed the diff for credentials, personal state, restricted data and live deployment settings.
-- [ ] I ran `sh .github/scripts/check-files.sh` and said above where any generated files came from.
+- [ ] I ran `sh .github/scripts/check-files.sh` and gave the source of all generated files above.

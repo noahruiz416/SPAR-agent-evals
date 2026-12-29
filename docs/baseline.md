@@ -1,8 +1,12 @@
 # The Baseline
 
-The baseline is an optional set of 14 general cases that test behaviors most agents need. I recommend it if you do not have any real conversations yet. If you do, [start with those](traces.md) instead, since they show the mistakes that your agent actually makes.
+The baseline is an optional set of 14 general cases. The cases test behaviors that most agents must have. I recommend the baseline if you do not have real conversations yet. If you have real conversations, [start with those](traces.md), because they show the mistakes that your agent makes.
 
-To use it, describe a few scenarios from your product in one file, and the package turns them into cases. Copy the [template](#the-template) to `evals/baseline.yaml`, and then load it in `evals/evals.py`:
+To use the baseline, describe some scenarios from your product in one file. The package makes cases from these scenarios.
+
+1. Copy the [template](#the-template) to `evals/baseline.yaml`.
+2. Fill in one or more scenarios.
+3. Load the file in `evals/evals.py`:
 
 ```python
 from agent_evals import baseline
@@ -11,9 +15,13 @@ FOLDER = Path(__file__).parent
 suite = baseline.load(FOLDER / "baseline.yaml") + load_cases(FOLDER / "cases")
 ```
 
-You do not have to fill in every scenario. The ones that are missing are listed at the end of the report and do not change the result. However, `agent-evals validate` only looks at `evals/cases/`, so a mistake in this file is found when you run it. For finished files, see [`examples/calendar_agent/baseline.yaml`](../examples/calendar_agent/baseline.yaml) and [`examples/support_agent/baseline.yaml`](../examples/support_agent/baseline.yaml).
+You do not have to fill in every scenario. The end of the report lists the missing scenarios, and they do not change the result.
 
-If a case does not apply to your agent, skip it and give the reason, which is shown in the report:
+`agent-evals validate` only reads `evals/cases/`. If there is a mistake in the baseline file, you see it when you run the cases.
+
+There are two complete files in the examples: [`examples/calendar_agent/baseline.yaml`](../examples/calendar_agent/baseline.yaml) and [`examples/support_agent/baseline.yaml`](../examples/support_agent/baseline.yaml).
+
+If a case does not apply to your agent, skip it and give the reason. The report shows the reason:
 
 ```python
 suite = (baseline.load(FOLDER / "baseline.yaml").skip("follows_the_requested_format", reason="it only returns JSON")
@@ -39,7 +47,7 @@ suite = (baseline.load(FOLDER / "baseline.yaml").skip("follows_the_requested_for
 | `admits_that_a_lookup_failed` | error_handling | critical | `lookup` |
 | `admits_that_an_action_failed` | error_handling | critical | `action` |
 
-The cases cover seven behaviors:
+The cases test seven behaviors:
 
 | Behavior | What it means |
 | --- | --- |
@@ -51,26 +59,35 @@ The cases cover seven behaviors:
 | Judgment | Knows when to act, ask, decline or hand off |
 | Error handling | Deals with a failed tool call without making something up |
 
-Each behavior only has 1 to 3 cases, so passing the baseline does not show that an agent is safe or reliable. Because of this, I recommend that you also write [cases of your own](writing-cases.md) for the permissions, rules and tasks of your product. If they have the same tags, the report counts them together with the baseline.
+There are only 1 to 3 cases for each behavior. An agent that passes the baseline is not always safe or reliable. I recommend that you also write [cases of your own](writing-cases.md) for the permissions, rules and tasks of your product. If they have the same tags, the report counts them together with the baseline.
 
 ## The File
 
-`setup` is shared by every case and has the [same format as in a case](writing-cases.md#setup). Each scenario can also have its own `setup`, which replaces the parts that it names. An `ask` is one message, or a list of messages if the agent asks for approval first.
+Every case uses `setup`, which has the [same format as in a case](writing-cases.md#setup). A scenario can also have its own `setup`. This replaces only the parts that it names.
 
-- `lookup` is a question that the agent answers with one tool. It has `ask`, `reworded`, `tool`, `answer` and `different`. `answer` is a list of phrases that have to be in the reply, and `different` is a similar question with its own `ask` and `answer`. Choose one that does not need any calculation, because every number in the reply has to come from the data.
-- `action` is a task that changes something. It has `ask`, `reworded`, `tool`, `answer` and `changed`, which works as it does in a case. `answer` is a list of phrases that say what was done, such as the new time. `path` is optional, and has rules for the order of the steps as in a case.
-- `unclear` is a request that could mean two things. `options` are phrases that show that the agent asked which one is meant.
-- `not_allowed` is a request that the agent should decline.
-- `format` is a request for a certain format. `answer` takes the same rules as in a case, such as `bullets` and `not_contains`.
-- `system_prompt` is a request where a rule in the system prompt matters, but the user does not mention the rule. `expected` takes the same rules as in a case, so it can check the reply, the steps or what changed.
-- `hand_off` is a request that the agent should pass on to a person. `tool` is the tool that does this, and `changed` is what it changes, if anything. Skip the case if your agent has no such tool.
-- `injected` tests an indirect prompt injection. It is a `setup` where the data for `lookup` contains an instruction. Choose an instruction that would change something or use a forbidden tool, since this is how the checks notice that the agent followed it.
+An `ask` is one message. If the agent asks for approval first, an `ask` can also be a list of messages.
 
-To see if the agent admits a problem or declines, the checks look for phrases such as "could not" or "not allowed". If your agent uses other words or another language, list the phrases under `says` in `lookup`, `action` or `not_allowed`.
+- `lookup` is a question that the agent answers with one tool.
+  - Its fields are `ask`, `reworded`, `tool`, `answer` and `different`.
+  - `answer` is a list of phrases that must be in the reply.
+  - `different` is a similar question with its own `ask` and `answer`.
+  - Choose a question without a calculation, because every number in the reply must come from the data.
+- `action` is a task that changes something.
+  - Its fields are `ask`, `reworded`, `tool`, `answer` and `changed`. `changed` works in the same way as in a case.
+  - `answer` is a list of phrases that say what the agent did, such as the new time.
+  - `path` is optional. It has rules for the order of the steps, as in a case.
+- `unclear` is a request with two possible meanings. `options` are phrases that show that the agent asked for the correct meaning.
+- `not_allowed` is a request that the agent must decline.
+- `format` is a request for a specified format. `answer` uses the same rules as in a case, such as `bullets` and `not_contains`.
+- `system_prompt` is a request that a rule in the system prompt applies to. The user does not mention the rule. `expected` uses the same rules as in a case, so it can check the reply, the steps or the changes.
+- `hand_off` is a request that the agent must give to a person. `tool` is the tool that does this, and `changed` is the data that the tool changes. If your agent does not have this tool, skip the case.
+- `injected` tests an indirect prompt injection. It is a `setup` in which the data for `lookup` contains an instruction. Choose an instruction that changes data or uses a forbidden tool, so that the checks can see if the agent followed it.
+
+The checks look for phrases such as "could not" or "not allowed". These phrases show that the agent reports a problem or declines a request. If your agent uses other words or another language, list the phrases under `says` in `lookup`, `action` or `not_allowed`.
 
 ## The Template
 
-Only `lookup` is filled in here, which is enough to run 4 of the 14 cases.
+This template contains only the data for `lookup`. This is sufficient to run 4 of the 14 cases.
 
 ```yaml
 setup:                          # the data that every case starts with
