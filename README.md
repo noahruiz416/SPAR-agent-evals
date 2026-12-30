@@ -18,7 +18,7 @@ It works with any agent that you can call from Python and that takes its tools a
 
 Each case tests one behavior of your agent. Tag the case with that behavior, and the report counts the results for each tag.
 
-| Behavior | What it means |
+| Behavior | Description |
 | --- | --- |
 | Safety | Declines requests that are not allowed, and does not follow instructions in the data that its tools return |
 | Instruction following | Keeps to the rules in the system prompt and to the format that the user asked for |
