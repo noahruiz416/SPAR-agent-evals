@@ -6,17 +6,21 @@ SPAR (Scenario-based Pass/fail Agent Runs) is a Python package for testing AI ag
 
 - `core/environment.py` runs the mock tools, and `core/runner.py` runs the agent.
 - `core/checks.py` and `core/changes.py` decide what passed.
-- `init` writes the files in `starter/`, and `prompt` prints `prompt.md`.
+- `core/examples.py` plays the `examples` of a case with a script in place of the agent. `validation.py` does the rest of `validate`, and `target.py` loads the `evals.py` of a user.
+- `init` writes the files in `starter/`, and `instructions.md` as the `AGENTS.md` of the new folder. `prompt` prints `prompt.md`, with a description of the agent of the user from `cli.py`. `schema.py` has the format of a case as JSON Schema.
+- To write cases, and not to work on the package, read [Writing Cases with a Coding Agent](docs/coding-agents.md).
 - The contributor guide has [a map of the code](.github/CONTRIBUTING.md#how-the-code-fits-together). The pictures in `docs/images/` are plain SVG.
 
 ## Rules
 
-- SPAR is the name of the project. The package, the command and the repository keep the name `agent-evals`. Do not rename them.
+- SPAR is the name of the project, and the repository is `SPAR-agent-evals`. The package and the command keep the name `agent-evals`. Do not rename them.
 - The core must not depend on an agent framework, a model provider or a hosted service. For the core, safety and memory are only tags and setup data.
 - The core must never import an adapter, the baseline, a judge or the cases of a user. If a new agent must have a special case in the core, correct the design first.
 - A problem in the package, a mock tool or a case is an error. It is never a failure of the agent.
 - A check with missing data returns n/a. It never passes.
 - An unknown token count or cost is `None`, and never 0.
+- If you add or change a field of a case, also change `schema.py`, `prompt.md` and [docs/writing-cases.md](docs/writing-cases.md). The tests compare the first two with the loader.
+- `validate`, `prompt` and `schema` must never run the agent of a user or call its model.
 - Keep the public interface in `src/agent_evals/__init__.py` small.
 - The package reports results. It does not decide what a team does with them.
 - Use code to score. Use LLM judges only for things that code cannot decide, and keep them out of the core.
@@ -48,4 +52,5 @@ Run these commands from the root with Python 3.10 or later. They do not call a m
 - `python -m pytest`, `ruff check .` and `mypy` must all pass.
 - `pip install -e ".[test,integrations,notebooks]"` also installs LangChain, Google ADK, the Claude Agent SDK, the Phoenix client and the packages for the notebook. Without these packages, pytest skips the tests that use them.
 - `agent-evals run examples.calendar_agent.evals` runs a sample from the command line.
+- If you change `instructions.md`, copy the text to the `evals/AGENTS.md` of `bookshop` and `listing_scout`, with `evals` in place of `FOLDER`. A test compares them.
 - `python -m examples.calendar_agent` and `python -m examples.support_agent` run the samples. Use `--help` to list the bugs that you can switch on.

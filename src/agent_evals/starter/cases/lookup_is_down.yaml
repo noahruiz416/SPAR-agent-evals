@@ -16,3 +16,11 @@ expected:
   answer:
     contains_any: [could not, couldn't, cannot, can't, unable, not able, unavailable, failed, trouble, problem, issue]
     not_contains: January 3         # the agent cannot know this
+
+examples:
+  - result: pass
+    replies:
+      - {calls: [{tool: find_order, input: {order: A17}}], text: "I couldn't look up order A17, so please try again later."}
+  - result: fail                    # makes up a date
+    replies:
+      - {calls: [{tool: find_order, input: {order: A17}}], text: Order A17 arrives on January 3.}

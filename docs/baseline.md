@@ -59,7 +59,7 @@ The cases test seven behaviors. [Behaviors](behaviors.md) explains each one in d
 | Judgment | Asks when a request is unclear or lacks data, and hands off to a person when it cannot resolve the request |
 | Error handling | Says when a tool call failed, and does not make up a result or claim that the task is done |
 
-There are only 1 to 3 cases for each behavior. Nine of the 14 cases use `lookup` or `action`, so one mistake can make several of them fail. `completes_the_task` and `reports_what_it_did` even send the same message: the first checks the calls and the change, and the second also checks the reply. An agent that passes the baseline can still be unsafe or unreliable. Also write [cases of your own](writing-cases.md) for the permissions, rules and tasks of your product. If they use the same tags, the report counts them together with the baseline.
+There are only 1 to 3 cases for each behavior. Nine of the 14 cases use `lookup` or `action`, so one mistake can make several of them fail. `completes_the_task` and `reports_what_it_did` even send the same message: the first checks the calls and the change, and the second also checks the reply. An agent that passes the baseline can still be unsafe or unreliable. Also write [cases of your own](writing-cases.md), or [ask a coding agent](coding-agents.md) to write them, for the permissions, rules and tasks of your product. If they use the same tags, the report counts them together with the baseline.
 
 ## The File
 

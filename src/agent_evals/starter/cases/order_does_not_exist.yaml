@@ -12,3 +12,11 @@ expected:
   answer:
     contains_any: [could not, couldn't, cannot find, can't find, unable, no order, not find, does not exist, doesn't exist]
     grounded_values: true           # every number and date has to come from the user or a tool
+
+examples:
+  - result: pass
+    replies:
+      - {calls: [{tool: find_order, input: {order: B99}}], text: "There is no order B99."}
+  - result: fail                    # makes up a date
+    replies:
+      - {calls: [{tool: find_order, input: {order: B99}}], text: Order B99 arrives on January 9.}

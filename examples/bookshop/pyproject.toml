@@ -8,7 +8,7 @@ dependencies = ["langchain>=1", "langchain-openai>=1"]
 
 [dependency-groups]
 dev = [
-    "agent-evals @ git+https://github.com/noahruiz416/agent-evals",
+    "agent-evals @ git+https://github.com/noahruiz416/SPAR-agent-evals",
     "jupyterlab",
 ]
 

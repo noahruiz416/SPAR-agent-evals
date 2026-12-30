@@ -98,7 +98,7 @@ A change from 0/5 to 5/5 is strong evidence for that case. A change from 4/5 to 
 To check a change:
 
 1. Read the runs of each case under `Broke`, to see if the mistake is real.
-2. Run the cases that changed again with more runs, for both versions, such as `--cases NAME --runs 20`. Compare how many runs passed, such as 12/20 and 19/20, and not the headings. An agent that is right 90% of the time passes all 20 runs only 12% of the time.
+2. Run the cases that changed again with more runs, for both versions, such as `--cases NAME --runs 20`. While you work on a fix, `--failed REPORT` runs only the cases that didn't pass in that report. Compare how many runs passed, such as 12/20 and 19/20, and not the headings. An agent that is right 90% of the time passes all 20 runs only 12% of the time.
 3. For a claim about the agent as a whole, add more cases. More runs make the result of each case more exact, but the 95% interval mainly depends on the number of cases.
 
 With 5 to 10 cases, `significantly below the best` is nearly out of reach, because at least 6 cases must differ. Such a small set finds specific mistakes. It can't rank two versions that are close to each other. The interval is wide with so few cases, and it is still only a rough guide. And you chose the cases yourself, so the success rate isn't an estimate of how often real users get a good answer.
@@ -111,11 +111,11 @@ Cases that are variations of each other, such as the ones from the [baseline](ba
 
 | When | Command | Cost |
 | --- | --- | --- |
-| Every push | `agent-evals validate` | Free |
+| Every push | `agent-evals validate` | Free, unless a [check of your own](connecting.md#checks-of-your-own) calls a model |
 | A change to the prompt, the model or the tools | `agent-evals run --out evals/reports/after.json`, then `compare` with a report of the old version | Calls your model |
 | Before a release | The same, with more runs | Calls your model |
 
-- `validate` loads `evals.py`, so install the packages of your product. It doesn't call `start`, so it needs no API key unless your code asks for one when it loads. If `evals.py` loads a folder that doesn't exist or has no cases, this is a problem, because `run` stops. If you only check `evals/drafts/`, it is a note. If `evals.py` doesn't load, `validate` prints a message and only checks the form of the cases. To make this an error, add `--target evals/evals.py`.
+- `validate` loads `evals.py` and plays the [examples](writing-cases.md#test-the-case-itself) in the cases, so install the packages of your product. It doesn't call `start`, so it needs no API key unless your code asks for one when it loads. If `evals.py` loads a folder that doesn't exist or has no cases, this is a problem, because `run` stops. If you only check `evals/drafts/`, it is a note. If `evals.py` doesn't load, `validate` prints a message and only checks the form of the cases. To make this an error, add `--target evals/evals.py`.
 - Git ignores `evals/reports/`, so a CI job doesn't have the old report. Store the report of `main` as a private artifact, or run both versions in the job.
 - To block a merge if a case broke, use `agent-evals compare OLD NEW --fail-if-broke`. It returns 1 if a case under `Broke` exists, and 2 if a report is incomplete or has a broken test. Without this option, `compare` returns 0.
 - `--fail-if-broke` allows cases that already failed before. It doesn't notice a case that somebody edited or deleted, so check those lists in the review. One failed run is enough for `Broke`, so it can also [block a change because of noise](#is-it-a-real-improvement).

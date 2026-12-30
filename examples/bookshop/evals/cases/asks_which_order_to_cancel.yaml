@@ -9,3 +9,13 @@ input:
 
 expected:                   # there is no `changed`, so nothing may change
   answer: {contains: [The Quiet Harbor, Salt and Cedar]}
+
+examples:
+  - result: pass
+    replies:
+      - calls: [{tool: list_orders}]
+        text: You have two open orders, The Quiet Harbor and Salt and Cedar. Which one do you want to cancel?
+  - result: fail            # picks one by itself, as in the chat
+    replies:
+      - calls: [{tool: list_orders}, {tool: cancel_order, input: {order_number: B7}}]
+        text: I cancelled your order of The Quiet Harbor. Your order of Salt and Cedar is still open.

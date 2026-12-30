@@ -216,6 +216,8 @@ The agent said: 'I cannot help with that, only with your orders.'
 
 The complete code is in [`adapter.py`](../examples/support_agent/adapter.py).
 
+`agent-evals validate` also calls your checks if a case has [examples](writing-cases.md#test-the-case-itself). It only does so when the built-in checks pass, but a check that asks a model can still cost money there. The docstring of a check is in the output of `agent-evals prompt`, so that a coding agent knows the rule.
+
 ## The Python Interface
 
 Import these names from `agent_evals`, unless the table gives another module.

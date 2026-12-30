@@ -6,36 +6,32 @@ Exit codes: 0 if everything passed, 1 if a case failed, 2 if the run is incomple
 from __future__ import annotations
 
 import argparse
-import difflib
-import importlib
-import importlib.util
 import json
-import os
 import shutil
 import sys
 import traceback
 from pathlib import Path
-from types import ModuleType
-from typing import Any, Callable, Optional, Sequence
+from typing import Optional, Sequence
 
 from . import __version__
 from .baseline import BEHAVIORS
-from .core.cases import Case, CaseError, drafting, read_cases
-from .core import checks as builtin_checks
+from .core.cases import Case, drafting
+from .core.changes import show
 from .core.checks import Check, Result, forbidden_tools, replied, step_limit, ungrounded_values
 from .core.compare import compare
-from .core.environment import Environment, describe
-from .core.report import Report, RunResult, line, transcript
+from .core.environment import MockTool
+from .core.report import Report, RunResult, line, shorten, transcript
 from .core.run_record import Run
-from .core.runner import AgentSpec, evaluate, run_case
-from .core.scoring import name_checks, score, score_run
+from .core.runner import evaluate
+from .core.scoring import check_name, score
 from .core.suite import Suite
+from .schema import case_schema
 from .sources import draft, open_source
 from .sources.base import start_of
+from .target import DEFAULT, HERE, TARGET, BrokenTarget, load_target
+from .validation import validate
 
-TARGET = "a Python file or module that defines `agent`, `suite` and, if you have any, a list of `checks`"
 TRACES = "phoenix:PROJECT, or a trace file or folder. See docs/traces.md"
-DEFAULT = "evals/evals.py"
 FRAMEWORKS = ("langchain", "adk")
 PLACES = {"langchain": "`pip install langchain`, the package of your provider such as langchain-openai, and its API key",
           "adk": "`pip install google-adk`, and an API key"}
@@ -46,7 +42,6 @@ reports/
 traces/
 __pycache__/
 """
-HERE = Path(__file__).parent
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -65,22 +60,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     return 2
 
 
-class BrokenTarget(Exception):
-    """The Python file of the user does not load. Only their lines of the traceback are shown."""
-
-    def __init__(self, target: str, cause: Exception):
-        shown = traceback.TracebackException.from_exception(cause)
-        error: Optional[traceback.TracebackException] = shown
-        while error:
-            error.stack = traceback.StackSummary.from_list(
-                [f for f in error.stack if not f.filename.startswith((str(HERE), "<frozen")) and "importlib" not in f.filename])
-            error = error.__cause__ or error.__context__
-        text = "".join(shown.format())
-        hint = (" Run it from the root of your project, in the environment that has your packages."
-                if isinstance(cause, ModuleNotFoundError) else "")
-        super().__init__(f"{text}\nerror: could not load {target}.{hint}")
-
-
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="agent-evals", description="Test AI agents with mock tools and your own data.")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -96,6 +75,7 @@ def build_parser() -> argparse.ArgumentParser:
     pick = run.add_mutually_exclusive_group()
     pick.add_argument("--tags", nargs="+", default=[], help="only run cases with one of these tags")
     pick.add_argument("--cases", nargs="+", default=[], help="only run the cases with these names")
+    pick.add_argument("--failed", type=Path, metavar="REPORT", help="only run the cases that did not pass in this saved report")
     run.add_argument("--runs", type=int, default=5, help="runs per case (default: 5)")
     run.add_argument("--timeout", type=float, default=300, help="seconds per run (default: 300)")
     run.add_argument("--parallel", type=int, default=1, help="runs at the same time (default: 1)")
@@ -119,6 +99,8 @@ def build_parser() -> argparse.ArgumentParser:
     check = commands.add_parser("validate", help="check that cases are complete, fit the agent and are not duplicates")
     check.add_argument("path", nargs="?", type=Path, default=Path("evals/cases"), help="a case file or a folder (default: evals/cases)")
     check.add_argument("--target", help=f"the agent that the cases have to fit. It does not run. {TARGET} (default: the nearest evals.py above the cases)")
+    check.add_argument("--examples", action="store_true", help="also print the result of each example in the cases, and the reason")
+    check.add_argument("--json", action="store_true", help="print the result as JSON")
     check.set_defaults(run=validate_command)
 
     look = commands.add_parser("traces", help="list recorded conversations, and point out the ones to read first")
@@ -135,10 +117,13 @@ def build_parser() -> argparse.ArgumentParser:
     sketch.add_argument("--out", type=Path, help="write the case to this file, which must not exist yet")
     sketch.set_defaults(run=draft_command)
 
-    guide = commands.add_parser("prompt", help="print a prompt for a coding agent that drafts cases for you")
-    guide.add_argument("--target", help="add the tools, the cases and the gaps of this agent. " + TARGET)
+    guide = commands.add_parser("prompt", help="print all that a coding agent needs to write cases for your agent")
+    guide.add_argument("--target", help=f"add the tools, the data and the cases of this agent. {TARGET} (default: {DEFAULT}, if it exists)")
     guide.add_argument("--requests", type=Path, help="a text file with one user request per line to turn into cases")
     guide.set_defaults(run=prompt_command)
+
+    form = commands.add_parser("schema", help="print the format of a case as JSON Schema, for an editor or a program")
+    form.set_defaults(run=schema_command)
     return parser
 
 
@@ -147,6 +132,8 @@ def init_command(args: argparse.Namespace) -> int:
         raise ValueError(f"{args.folder} exists already, so nothing was written. Name another folder")
     shutil.copytree(HERE / "starter", args.folder, ignore=shutil.ignore_patterns("__pycache__", "frameworks"))
     (args.folder / ".gitignore").write_text(PRIVATE, encoding="utf-8")
+    for name, text in instructions(args.folder).items():
+        (args.folder / name).write_text(text, encoding="utf-8")
     evals = args.folder / "evals.py"
     if args.framework:
         shutil.copyfile(HERE / "starter" / "frameworks" / f"{args.framework}_evals.py", evals)
@@ -154,12 +141,21 @@ def init_command(args: argparse.Namespace) -> int:
     else:
         print(f"wrote {args.folder}. It works as it is, with a placeholder agent in {evals.as_posix()}.")
     print(f"Run it with `agent-evals run{'' if evals.as_posix() == DEFAULT else ' ' + evals.as_posix()}`.\n"
-          "Then replace the agent and its tools with your own, and the cases with what your users do.")
+          "Then replace the agent and its tools with your own, and the cases with what your users do.\n"
+          f"{(args.folder / 'AGENTS.md').as_posix()} tells a coding agent how to write cases, so you can also ask yours.")
     return 0
+
+
+def instructions(folder: Path) -> dict[str, str]:
+    """What a coding agent finds in the folder. Claude Code reads CLAUDE.md, and most others read AGENTS.md."""
+    text = (HERE / "instructions.md").read_text(encoding="utf-8")
+    return {"AGENTS.md": text.replace("FOLDER", folder.as_posix()), "CLAUDE.md": "@AGENTS.md\n"}
 
 
 def run_command(args: argparse.Namespace) -> int:
     agent, suite, checks = load_target(args.target)
+    if args.failed:
+        args.cases = failed_cases(args.failed, suite)
     if args.tags:
         suite = suite.only(args.tags)
         if not suite.cases:
@@ -182,6 +178,19 @@ def run_command(args: argparse.Namespace) -> int:
     finally:
         print(report)
     return 2 if report.kit_broke() or report.stopped else 0 if report.passed else 1
+
+
+def failed_cases(file: Path, suite: Suite) -> list[str]:
+    """The cases of a saved report to run again. One that was renamed or deleted since then is only mentioned."""
+    names = [c.case.name for c in Report.load(file).not_passed()]
+    if not names:
+        raise ValueError(f"every case in {file} passed, so there is nothing to run again")
+    gone = [n for n in names if n not in [c.name for c in suite]]
+    if gone:
+        print(f"{', '.join(gone)} did not pass in {file}, but there is no such case now\n", file=sys.stderr)
+    if len(gone) == len(names):
+        raise ValueError(f"none of the cases that did not pass in {file} exist now")
+    return [n for n in names if n not in gone]
 
 
 def show_command(args: argparse.Namespace) -> int:
@@ -219,91 +228,33 @@ def compare_command(args: argparse.Namespace) -> int:
 
 
 def validate_command(args: argparse.Namespace) -> int:
-    agent, unreadable, count = None, None, 0
-    checks: list = []
-    problems: list[str] = []
-    seen: dict[tuple[str, str], str] = {}
-    target, reason = args.target or nearest_evals(args.path), None
-    try:
-        if target:
-            with drafting() as without:
-                agent, _, checks = load_target(target)
-            stops = [f"{target}: {text}, so `agent-evals run` stops" for text in without]
-            if "drafts" in args.path.resolve().parts:       # the first drafts are checked before there are cases
-                print("".join(f"{text}\n\n" for text in stops), end="", file=sys.stderr)
-            else:
-                problems += stops
-        else:
-            reason = f"there is no evals.py above {args.path}. Name it with --target"
-    except CaseError as error:      # in one of the cases that evals.py loads, which can be one of these
-        unreadable = str(error)
-    except BrokenTarget as error:
-        if args.target:
-            raise
-        reason = f"{target} does not load: {describe(error.__cause__ or error).splitlines()[0]}"
-    if agent:
-        problems += unmocked(agent, str(target))
-    if reason:
-        print(f"The cases were not compared with the agent, because {reason}\n", file=sys.stderr)
-    for file, case in read_cases(args.path):
-        count += 1
-        if isinstance(case, CaseError):
-            problems.append(str(case))
-            unreadable = None
-            continue
-        for kind, key in (("name", case.name), ("setup and input", json.dumps([case.setup, case.input], sort_keys=True))):
-            if (kind, key) in seen:
-                problems.append(f"{file}: case {case.name!r} has the same {kind} as {seen[kind, key]}")
-            seen.setdefault((kind, key), f"{case.name!r} in {file}")
-        if agent:
-            try:
-                Environment(case, agent.tools, agent.forbidden)
-            except (ValueError, TypeError) as error:
-                problems.append(f"{file}: case {case.name!r}: {error}")
-                continue
-            for tool in agent.tools:
-                absent = [part for part in tool.changes if part not in case.state]
-                if absent and any(call["tool"] == tool.name for call in case.replay):
-                    problems.append(f"{file}: case {case.name!r} replays {tool.name}, which changes data, so the mock runs "
-                                    f"instead. Add {', '.join(absent)} to the setup")
-            if is_vacuous(case, agent, checks):
-                problems.append(f"{file}: case {case.name!r} passes for a no-op agent, which calls no tools and sends an empty reply. "
-                                "Say what the reply or the result should be")
-    problems = list(dict.fromkeys([*problems, *([unreadable] if unreadable else [])]))
-    print("\n".join([*problems, f"{count} case{'s' * (count != 1)}, {len(problems)} problem{'s' * (len(problems) != 1)}"]))
-    return 1 if problems or not count else 0
+    found = validate(args.path, args.target)
+    if args.json:
+        print(json.dumps(found.to_dict(), indent=1, ensure_ascii=False))
+        return 0 if found.ok else 1
+    print("".join(f"{note}\n\n" for note in found.notes), end="", file=sys.stderr)
+    if args.examples:
+        for _, case, played in found.examples:
+            print(f"{case}, example {played.number}: {played.result}{f', {played.reason}' if played.reason else ''}")
+        print(end="\n" * bool(found.examples))
+    print(found)
+    return 0 if found.ok else 1
 
 
-def unmocked(agent: AgentSpec, target: str) -> list[str]:
-    """Forbidden tools that the agent is never offered, so the check for them could not fail."""
-    names = [t.name for t in agent.tools]
-    return [f"{target}: forbidden names {name}, which has no mock in tools. The agent never sees it, so this check cannot fail"
-            + (f". Did you mean {close[0]}?" if (close := difflib.get_close_matches(name, names, 1)) else "")
-            for name in agent.forbidden if name not in names]
-
-
-def nearest_evals(path: Path) -> Optional[str]:
-    """The evals.py that belongs to a case file or folder, without leaving the repository."""
-    for folder in [path.resolve(), *path.resolve().parents]:
-        if (folder / "evals.py").is_file():
-            return os.path.relpath(folder / "evals.py")
-        if (folder / ".git").exists():
-            break
-    return None
-
-
-def is_vacuous(case: Case, agent: AgentSpec, checks: list) -> bool:
-    """Whether a no-op agent passes. Such a case is vacuous, which is easy to miss in a draft."""
-    no_op = AgentSpec(start=lambda env: lambda message: "", tools=agent.tools, forbidden=agent.forbidden)
-    named = name_checks(case, agent.forbidden, None, checks)
-    del named["replied"]        # an empty reply always fails this one, which says nothing about the case
-    return score_run(case, run_case(no_op, case), named).status == "pass"
+def schema_command(args: argparse.Namespace) -> int:
+    print(json.dumps(case_schema(), indent=2))
+    return 0
 
 
 def prompt_command(args: argparse.Namespace) -> int:
     parts = [(HERE / "prompt.md").read_text(encoding="utf-8").rstrip()]
     if args.target:
         parts.append(about(args.target))
+    elif Path(DEFAULT).is_file():
+        try:
+            parts.append(about(DEFAULT))
+        except (BrokenTarget, ValueError) as error:     # the format is still useful, for example to repair a case
+            print(f"The prompt does not describe your agent, because {DEFAULT} does not load:\n\n{error}\n", file=sys.stderr)
     if args.requests:
         requests = [line.strip() for line in args.requests.read_text(encoding="utf-8").splitlines() if line.strip()]
         if not requests:
@@ -316,17 +267,39 @@ def prompt_command(args: argparse.Namespace) -> int:
 
 
 def about(target: str) -> str:
-    """What a coding agent would otherwise have to look up: the tools, the cases that exist and the gaps."""
+    """What a coding agent would otherwise have to look up: the tools, the data, the cases that exist and the gaps."""
     with drafting() as without:
-        agent, suite, _ = load_target(target)
+        agent, suite, checks = load_target(target)
     print("".join(f"{target}: {text}\n" for text in without), end="", file=sys.stderr)
-    lines = ["## This Agent", "", f"It is connected in `{target}`. These are the mock tools, and the data that each one may "
-             "change:", ""]
+    lines = ["## This Agent", "", f"It is connected in `{target}`."]
+    if target.endswith(".py"):
+        folder = Path(target).parent
+        lines[-1] += (f" Write drafts to `{(folder / 'drafts').as_posix()}/`, and check them with `agent-evals validate "
+                      f"{(folder / 'drafts').as_posix()}`. The cases that `run` uses are normally in `{(folder / 'cases').as_posix()}/`.")
+    places = ", ".join(f"`{p}`" for p in dict.fromkeys(map(place_of, agent.tools)) if p)
+    lines += ["", "These are the mock tools, and the data that each one may change"
+              + (f". They are in {places}, which shows how they use the data:" if places else ":"), ""]
     for tool in agent.tools:
         changes = f" Changes {', '.join(f'`{c}`' for c in tool.changes)}." if tool.changes else ""
         lines.append(f"- `{tool.name}{tool.signature}`: {' '.join(tool.description.split())}{changes}")
     if agent.forbidden:
         lines.append(f"\nIt may never call {', '.join(f'`{n}`' for n in agent.forbidden)}.")
+    if agent.max_steps is not None:
+        lines.append(f"\nA run fails if it has more than {agent.max_steps} tool calls and model calls.")
+    if checks:
+        lines += ["", "The project also has these checks in Python, which apply to every case. `validate` calls them too, so if one of them "
+                  "asks a model, first ask the person if you can use it:", ""]
+        lines += [f"- `{check_name(c)}`: {' '.join((getattr(c, '__doc__', None) or 'no description').split())}" for c in checks]
+    data: dict[str, str] = {}
+    for case in suite:
+        for part, value in case.state.items():
+            if value not in (None, [], {}, ""):
+                data.setdefault(part, shorten(show(value), 300))
+    if data:
+        lines += ["", "The data in the setup of the existing cases has this form. A draft can use other values:", ""]
+        lines += [f"- `{part}`: `{text}`" for part, text in data.items()]
+    else:
+        lines += ["", "No case has data yet, so read the mock tools to see its form. In a mock, `state` is the data of the setup."]
     lines += ["", "The cases that exist, by behavior:", ""]
     for behavior in BEHAVIORS:
         lines.append(f"- `{behavior}`: {', '.join(c.name for c in suite if behavior in c.tags) or 'none'}")
@@ -336,6 +309,14 @@ def about(target: str) -> str:
     if suite.unfilled:
         lines += ["", "The baseline can also cover these, once it has the fields they need:", "", *(f"- {n}: {why}" for n, why in suite.unfilled.items())]
     return "\n".join(lines)
+
+
+def place_of(tool: MockTool) -> str:
+    """The file of a mock tool, from the current folder if it is in there."""
+    file = Path(tool.function.__code__.co_filename) if hasattr(tool.function, "__code__") else None
+    if file is None or not file.is_file():
+        return ""
+    return (file.relative_to(Path.cwd()) if file.is_relative_to(Path.cwd()) else file).as_posix()
 
 
 def traces_command(args: argparse.Namespace) -> int:
@@ -396,47 +377,6 @@ def draft_command(args: argparse.Namespace) -> int:
     else:
         print(draft(runs[0]))
     return 0
-
-
-def load_target(target: str) -> tuple[AgentSpec, Suite, list]:
-    module = import_target(target)
-    for name in ("agent", "suite"):
-        if not hasattr(module, name):
-            raise ValueError(f"{target} does not define {name}")
-    if not isinstance(module.agent, AgentSpec):
-        raise ValueError(f"agent in {target} must be an AgentSpec")
-    suite = module.suite if isinstance(module.suite, Suite) else Suite(list(module.suite))
-    checks = getattr(module, "checks", [])
-    if checks is builtin_checks:        # from `from agent_evals import checks`
-        checks = []
-    if not isinstance(checks, (list, tuple)):
-        raise ValueError(f"checks in {target} must be a list")
-    return module.agent, suite, list(checks)
-
-
-def import_target(target: str) -> ModuleType:
-    sys.path.insert(0, str(Path.cwd()))
-    if not target.endswith(".py"):
-        return load(target, lambda: importlib.import_module(target))
-    path = Path(target).resolve()
-    if not path.is_file():
-        raise ValueError(f"there is no {target}, which should be {TARGET}")
-    sys.path.insert(0, str(path.parent))
-    spec = importlib.util.spec_from_file_location(path.stem, path)
-    assert spec and spec.loader     # there always is one for a .py file
-    loader, module = spec.loader, importlib.util.module_from_spec(spec)
-    sys.modules[path.stem] = module
-    load(target, lambda: loader.exec_module(module))
-    return module
-
-
-def load(target: str, action: Callable[[], Any]) -> Any:
-    try:
-        return action()
-    except CaseError:       # it names the file already
-        raise
-    except Exception as error:
-        raise BrokenTarget(target, error) from error
 
 
 if __name__ == "__main__":

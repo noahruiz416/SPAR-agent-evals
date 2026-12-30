@@ -114,7 +114,7 @@ def test_from_a_phoenix_trace_to_a_case_that_runs(tmp_path):
     out = tmp_path / "case.yaml"
     assert main(["draft", str(LANGCHAIN), "--id", "s-1", "--out", str(out)]) == 0
     text = out.read_text()
-    assert "#   They were 9999. Mail [email 1]\n" in text
+    assert "    text: They were 9999. Mail [email 1]\n" in text and "result: fail" in text
     out.write_text(text.replace("expected: null", 'expected: {answer: {contains: "4200"}}'))
     one = load_cases(out)
     assert evaluate(spec(lambda tools, *_: str(tools["read_sales"](quarter="Q3")), tools=[]), one, runs=1).passed

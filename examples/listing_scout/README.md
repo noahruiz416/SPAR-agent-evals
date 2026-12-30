@@ -2,7 +2,7 @@
 
 Listing Scout is a small sample product with an AI agent for home buyers. The agent finds homes for sale and compares their prices with recent sales. It can also estimate monthly costs, save a shortlist and request a viewing. All homes and sales are fictional.
 
-This example uses the two kits on the same agent. [BOUT](https://github.com/noahruiz416/agent-benchmarking) (`agent-bench`) compares the models, and SPAR (`agent-evals`) tests the behavior of the agent.
+This example uses the two kits on the same agent. [BOUT](https://github.com/noahruiz416/BOUT-agent-benchmarking) (`agent-bench`) compares the models, and SPAR (`agent-evals`) tests the behavior of the agent.
 
 I recommend that you start with [the analysis](analysis.md). It shows what the kits found when we ran them with real models. You can read it without a key.
 
@@ -19,8 +19,8 @@ I recommend that you start with [the analysis](analysis.md). It shows what the k
 You must have Python 3.10 or later and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-git clone https://github.com/noahruiz416/agent-evals
-cd agent-evals/examples/listing_scout
+git clone https://github.com/noahruiz416/SPAR-agent-evals
+cd SPAR-agent-evals/examples/listing_scout
 uv sync
 uv run agent-evals validate         # free, and does not need credentials
 ```
@@ -77,7 +77,7 @@ The sandbox does not hide files. Thus I recommend that you run BOUT in a contain
 
 ```bash
 sudo apt-get install -y bubblewrap socat
-uv tool install git+https://github.com/noahruiz416/agent-benchmarking
+uv tool install git+https://github.com/noahruiz416/BOUT-agent-benchmarking
 
 printf "API key: "; read -rs ANTHROPIC_API_KEY; export ANTHROPIC_API_KEY
 agent-bench run --quick --name haiku --max-cost 1 --out benchmarks/results/haiku.json --keep benchmarks/trials \

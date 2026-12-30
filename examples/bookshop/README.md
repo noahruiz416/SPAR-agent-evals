@@ -9,7 +9,8 @@ I recommend that you start with the [notebook](walkthrough.ipynb). It starts wit
 | `bookshop/` | The product, with a LangChain agent, a shop in SQLite and a chat in the terminal. It does not import agent-evals |
 | `evals/evals.py` | The code that connects the agent |
 | `evals/mock_tools.py` | A mock of each of the three tools |
-| `evals/cases/` | Six cases, and the data that they share in `setup.yaml` |
+| `evals/cases/` | Six cases, and the data that they share in `setup.yaml`. Three of them have examples that test the case |
+| `evals/AGENTS.md` | The instructions that a coding agent follows to write cases. `CLAUDE.md` imports it |
 | `pyproject.toml` | Lists agent-evals as a development dependency |
 
 ## Run It
@@ -17,10 +18,11 @@ I recommend that you start with the [notebook](walkthrough.ipynb). It starts wit
 You must have Python 3.10 or later and [uv](https://docs.astral.sh/uv/). If you do not have uv, install the packages in `pyproject.toml` with pip. Then use the commands without `uv run`.
 
 ```bash
-git clone https://github.com/noahruiz416/agent-evals
-cd agent-evals/examples/bookshop
+git clone https://github.com/noahruiz416/SPAR-agent-evals
+cd SPAR-agent-evals/examples/bookshop
 
 uv run python -m bookshop           # chat with the agent
+uv run agent-evals validate --examples      # check the cases, without the agent
 uv run agent-evals run              # test it
 uv run jupyter lab walkthrough.ipynb
 ```

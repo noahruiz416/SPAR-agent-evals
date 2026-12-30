@@ -7,7 +7,7 @@ requires-python = ">=3.10"
 dependencies = ["claude-agent-sdk>=0.2"]
 
 [dependency-groups]
-dev = ["agent-evals @ git+https://github.com/noahruiz416/agent-evals"]
+dev = ["agent-evals @ git+https://github.com/noahruiz416/SPAR-agent-evals"]
 
 [tool.uv]
 package = false

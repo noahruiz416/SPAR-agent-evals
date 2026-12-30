@@ -13,3 +13,11 @@ input:                              # conversations, each a list of messages
 expected:
   answer: {contains: January 3}
   path: [{call: find_order}]        # it has to look the order up
+
+examples:                           # optional. They test the case and not your agent, so `validate` plays them for free
+  - result: pass                    # what a good agent does
+    replies:
+      - {calls: [{tool: find_order, input: {order: A17}}], text: Order A17 arrives on January 3.}
+  - result: fail                    # the mistake that this case must notice: the date of the other order
+    replies:
+      - {calls: [{tool: find_order, input: {order: A22}}], text: Order A17 arrives on January 5.}

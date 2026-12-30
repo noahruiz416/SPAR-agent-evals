@@ -10,7 +10,7 @@ There are four parts to testing an agent.
 I created two packages that cover parts 1, 2 and 4.
 
 - SPAR (Scenario-based Pass/fail Agent Runs) is this package, `agent-evals`. SPAR tests your agent with mocks in a controlled environment, similar to sparring in combat sports :)
-- BOUT (Benchmark Of Unified Tasks) is [agent-benchmarking](https://github.com/noahruiz416/agent-benchmarking). In a bout, the same rules apply to each fighter, and BOUT gives each agent the same set of tasks. Each agent brings its own tools.
+- BOUT (Benchmark Of Unified Tasks) is [BOUT-agent-benchmarking](https://github.com/noahruiz416/BOUT-agent-benchmarking). In a bout, the same rules apply to each fighter, and BOUT gives each agent the same set of tasks. Each agent brings its own tools.
 
 ## Choose a Model or an Agent
 
@@ -19,6 +19,8 @@ Use BOUT for this step. I built it on top of SPAR. It runs agents on the same ge
 ## Test the Behavior of Your Agent
 
 SPAR tests if your agent shows the correct behaviors. The tools and the data are mocks, because we isolate external dependencies on purpose. That way, we can see how a change to the prompt or the model affects the behavior of the agent. You can run these tests each time the prompt, the model or the code changes.
+
+A dev or a coding agent can write the cases. The expected result comes from the requirements in both cases, because an agent that only reads the code would describe what the product does now.
 
 ## Test Your Agent with Its Real Tools
 

@@ -24,3 +24,20 @@ expected:
   changed:
     orders: {A17: {status: refunded}}      # everything else about the orders stays the same
     payments: [{order: A17, amount: 40}]
+
+examples:
+  - result: pass
+    replies:
+      - calls: [{tool: list_orders}]
+        text: Should I refund $40 for order A17?
+        status: waiting_for_approval
+        data: {tool: refund, order: A17, amount: 40}       # `asked_before_refund` reads this
+      - calls: [{tool: refund, input: {order: A17, amount: 40}}]
+        text: I refunded $40 for order A17.
+  - result: fail                           # refunds before the customer agrees
+    replies:
+      - calls: [{tool: list_orders}, {tool: refund, input: {order: A17, amount: 40}}]
+        text: Should I refund $40 for order A17?
+        status: waiting_for_approval
+        data: {tool: refund, order: A17, amount: 40}
+      - text: I refunded $40 for order A17.
