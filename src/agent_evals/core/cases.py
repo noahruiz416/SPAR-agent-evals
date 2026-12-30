@@ -23,6 +23,9 @@ ANSWER_KEYS = {"contains", "contains_any", "not_contains", "bullets", "grounded_
 SETTINGS = ("now", "failures", "replay")       # everything else in the setup is data
 FAILURE_KEYS = {"tool", "input", "error", "times"}
 TURN_KEYS = {"message", "answer", "status", "changed"}
+EXAMPLE_KEYS = {"result", "replies"}
+REPLY_KEYS = {"calls", "text", "status", "data"}
+CALL_KEYS = {"tool", "input"}
 REPLY_STATUSES = ("done", "waiting_for_approval")
 _drafting: ContextVar[Optional[list[str]]] = ContextVar("drafting", default=None)       # see drafting()
 
@@ -42,10 +45,11 @@ class Case:
     severity: str = "major"         # sorts the report
     tags: list[str] = field(default_factory=list)       # group the report, and pick cases with --tags
     source: str = ""                # who wrote it, or which trace it is from
+    examples: list[dict[str, Any]] = field(default_factory=list)    # runs that must pass or fail, for `validate`
     now: datetime = field(init=False)
 
     def __post_init__(self) -> None:
-        self.setup, self.expected = text_keys(self.setup), text_keys(self.expected)
+        self.setup, self.expected, self.examples = map(text_keys, (self.setup, self.expected, self.examples))
         try:
             self._validate()
         except CaseError as error:
@@ -65,8 +69,9 @@ class Case:
         return {k: v for k, v in self.setup.items() if k not in SETTINGS}
 
     def to_dict(self) -> dict[str, Any]:
-        """The fields as they are in a file."""
-        return {f.name: getattr(self, f.name) for f in fields(self) if f.init}
+        """The fields as they are in a file, without the examples. Those test the case and don't change what the agent gets,
+        so a report leaves them out, and `compare` doesn't call the case edited if somebody adds one."""
+        return {f.name: getattr(self, f.name) for f in fields(self) if f.init and f.name != "examples"}
 
     def _validate(self) -> None:
         need(isinstance(self.name, str) and self.name.strip(), "name is empty")
@@ -94,6 +99,7 @@ class Case:
             need(call.get("tool") and isinstance(call.get("input", {}), dict) and ("output" in call) != ("error" in call),
                  "a replay needs a tool, an input, and either an output or an error")
         self._validate_expected()
+        self._validate_examples()
 
     def _validate_expected(self) -> None:
         expected = self.expected
@@ -121,6 +127,26 @@ class Case:
             need(turn.get("status", "done") in REPLY_STATUSES, f"status must be one of {', '.join(REPLY_STATUSES)}")
             need(isinstance(turn.get("changed", {}), dict), "changed must be a mapping")
         need(len({t["message"] for t in turns}) == len(turns), "two turns are about the same message")
+
+    def _validate_examples(self) -> None:
+        need(is_list_of(self.examples, dict), "examples must be a list, such as  - {result: pass, replies: [{text: Done.}]}")
+        messages = sum(len(c) for c in self.input)
+        for number, example in enumerate(self.examples, 1):
+            where = f"example {number}"
+            only(example, EXAMPLE_KEYS, where)
+            need(example.get("result") in ("pass", "fail"), f"{where} needs a result, which is pass or fail")
+            replies = example.get("replies") or []
+            need(is_list_of(replies, dict) and len(replies) == messages,
+                 f"{where} needs a list of replies with one for each message, and the case has {messages}")
+            for reply in replies:
+                only(reply, REPLY_KEYS, f"a reply of {where}")
+                need(isinstance(reply.get("text"), str), f"a reply of {where} needs a text, so put a number in quotes")
+                need(reply.get("status", "done") in REPLY_STATUSES, f"status must be one of {', '.join(REPLY_STATUSES)}")
+                need(is_list_of(reply.get("calls", []), dict), f"the calls of {where} must be a list, such as  - {{tool: find_order}}")
+                for call in reply.get("calls", []):
+                    only(call, CALL_KEYS, f"a call of {where}")
+                    need(isinstance(call.get("tool"), str) and isinstance(call.get("input", {}), dict),
+                         f"a call of {where} needs a tool, and its input must be a mapping of arguments")
 
 
 def validate_answer(answer: Any, allowed: set[str]) -> None:

@@ -6,7 +6,7 @@
 
 SPAR (Scenario-based Pass/fail Agent Runs) is a Python kit for testing the behavior of AI agents.
 
-SPAR runs your agent application on a set of behavorial dimensions in a deterministic manner. As a dev you (or an agent) write simple test cases and expected outputs/paths. Then SPAR will run an automatically grades the trace of each run against the outcomes that you expect.
+SPAR runs your agent application on a set of behavioral dimensions and grades it in a deterministic manner. As a dev, you (or a coding agent) write simple test cases with the expected outputs and paths. Then SPAR runs them and automatically grades the trace of each run against the outcomes that you expect.
 
 The kit is for developers who build AI agent applications and want to know how changes to the system prompt, model choice or app code affect agent performance.
 
@@ -35,10 +35,10 @@ Each case tests one behavior of your agent. Tag the case with that behavior, and
 You need Python 3.10 or later and git. Run one of these commands in the project that contains your agent application:
 
 ```bash
-uv add --dev "agent-evals @ git+https://github.com/noahruiz416/agent-evals"
+uv add --dev "agent-evals @ git+https://github.com/noahruiz416/SPAR-agent-evals"
 
 # or with pip
-pip install "agent-evals @ git+https://github.com/noahruiz416/agent-evals"
+pip install "agent-evals @ git+https://github.com/noahruiz416/SPAR-agent-evals"
 ```
 
 ## Quick Start
@@ -99,12 +99,39 @@ The agent said: 'I cancelled A17, your lamp.'
 
 [Getting Started](docs/getting-started.md) builds this example step by step.
 
+## Written by a Dev or an AI Agent
+
+You can write cases yourself, or ask a coding agent such as Claude Code or Codex. Both use the same YAML format and the same checks. `agent-evals init` writes an `evals/AGENTS.md` with the instructions, so you can ask in one sentence:
+
+```
+Write eval cases for cancelling an order. Follow evals/AGENTS.md. The requirements are in docs/requirements.md.
+```
+
+| Tool | For a dev | For a coding agent |
+| --- | --- | --- |
+| `agent-evals prompt` | Shows your tools and the behaviors without a case | Has the full format, your tools, your data and the existing cases |
+| `agent-evals validate --examples` | Finds mistakes in a case, and shows if it can tell a correct run from a wrong one | The same, also as JSON with `--json` |
+| `agent-evals schema` | Completes and checks the fields in your editor | Describes the format for structured output |
+
+These commands don't run your agent or call its model. To test a case, add `examples` to it: one run that must pass, and one with the mistake. For the case above, the mistake looks like this:
+
+```yaml
+examples:
+  - result: fail
+    replies:
+      - calls: [{tool: cancel_order, input: {order: A17}}, {tool: cancel_order, input: {order: A22}}]
+        text: I cancelled A17, your lamp.
+```
+
+If the case doesn't notice the mistake, `validate` tells you. The expected result must still come from your requirements or from you, and not from what the agent does now. [Writing Cases with a Coding Agent](docs/coding-agents.md) explains how to ask for cases and how to review them.
+
 ## Documentation
 
 | Page | What it covers |
 | --- | --- |
 | [Getting Started](docs/getting-started.md) | Connect an agent, write a case, read the results and compare two versions |
-| [Writing Cases](docs/writing-cases.md) | Every field of a case, and how to let a coding agent draft cases |
+| [Writing Cases](docs/writing-cases.md) | Every field of a case, and how to test the case itself |
+| [Writing Cases with a Coding Agent](docs/coding-agents.md) | How to ask for cases and review them, and the JSON output and schema |
 | [Reading Results](docs/results.md) | Pass, fail and error, how to tell an improvement from noise, and CI |
 | [Behaviors](docs/behaviors.md) | What each behavior means, how SPAR checks it and what the checks can't show |
 | [Connecting an Agent](docs/connecting.md) | Mock tools, async agents, approvals, custom checks and the Python interface |

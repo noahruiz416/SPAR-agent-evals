@@ -7,6 +7,7 @@ import pytest
 from agent_evals import AgentSpec, ToolError, checks, evaluate, load_cases, mock_tool, score
 from agent_evals.cli import main
 from agent_evals.sources import FileSource, draft, redactor
+from agent_evals.core.examples import play
 from examples.calendar_agent.agent import calendar_agent
 from examples.calendar_agent.suite import suite
 from tests.helpers import TOOLS, case, spec
@@ -107,8 +108,14 @@ def test_the_same_value_keeps_the_same_placeholder_and_rules_can_be_added(tmp_pa
     assert turn.steps[0].input == {"api_key": "[secret 1]"}
 
 
+def evals_file(tmp_path):
+    file = tmp_path / "evals.py"
+    file.write_text("from agent_evals import AgentSpec\nagent = AgentSpec(start=None)\nsuite = []")
+    return str(file)
+
+
 def finish(text, expected):
-    assert text.rstrip().endswith("expected: null")
+    assert "\nexpected: null\n" in text
     return text.replace("expected: null", f"expected: {expected}")
 
 
@@ -120,6 +127,9 @@ def test_a_production_trace_becomes_a_case_that_runs(tmp_path):
     assert main(["validate", str(out)]) == 1                                     # a person has to finish it
     out.write_text(finish(out.read_text(), '{answer: {contains_any: ["not know"]}}'))
     assert main(["validate", str(out)]) == 0
+    for result, code in (("fail", 1), ("pass", 0)):        # what the agent did in this trace was right, so the case accepts it
+        out.write_text(out.read_text().replace("result: pass", f"result: {result}").replace("result: fail", f"result: {result}"))
+        assert main(["validate", str(out), "--target", evals_file(tmp_path)]) == code
     one = load_cases(out)
     assert str(one[0].now) == "2026-12-02 10:00:00" and one[0].input == [["Q3 sales?", "And Q4?"]]
 
@@ -151,6 +161,8 @@ def test_a_failed_test_run_becomes_a_case_with_its_data(tmp_path):
     assert one[0].state == cases[0].state | {"inbox": [], "requests": []}
     assert evaluate(calendar_agent(), one, runs=1).passed
     assert evaluate(calendar_agent("forgets_preferences"), one, runs=1).not_passed()
+    [played] = play(one[0], calendar_agent())       # the draft has the mistake, and the finished case notices it
+    assert played.result == "fail" and "Thu 09:00" in played.reason and not played.problem()
 
 
 def test_validate_lists_every_problem(tmp_path, capsys):

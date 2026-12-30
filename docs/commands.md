@@ -11,7 +11,8 @@ This page lists every command of `agent-evals`, with its options and exit codes.
 | `agent-evals compare A B` | Shows what broke and what was fixed between saved reports |
 | `agent-evals traces SOURCE` | Lists recorded conversations, or prints one with `--id` |
 | `agent-evals draft SOURCE --id ID` | Turns a recorded conversation into the draft of a case |
-| `agent-evals prompt` | Prints a prompt for a coding agent that drafts cases |
+| `agent-evals prompt` | Prints everything that a coding agent needs to write cases |
+| `agent-evals schema` | Prints the format of a case as JSON Schema |
 
 A `SOURCE` is `phoenix:PROJECT`, or the path of a trace file or folder. [Using Traces](traces.md) explains both.
 
@@ -19,7 +20,7 @@ A target is the file or module that defines your agent and its cases. `run` uses
 
 ## `init`
 
-`agent-evals init [FOLDER]` writes to `evals/` by default. The folder must not exist yet.
+`agent-evals init [FOLDER]` writes to `evals/` by default. The folder must not exist yet. It also gets an `AGENTS.md` and a `CLAUDE.md`, which tell a coding agent [how to write cases](coding-agents.md).
 
 | Option | What it does |
 | --- | --- |
@@ -32,15 +33,20 @@ A target is the file or module that defines your agent and its cases. `run` uses
 | Option | What it does |
 | --- | --- |
 | `--target FILE` | The agent to compare the cases with (default: the nearest `evals.py` above the cases) |
+| `--examples` | Also prints the result of each [example](writing-cases.md#test-the-case-itself) in the cases, and the reason |
+| `--json` | Prints the problems and the examples [as JSON](coding-agents.md#use-it-from-a-program) |
+
+`validate` doesn't run your agent. It loads `evals.py`, and it plays the examples on your mock tools. If you have [checks of your own](connecting.md#checks-of-your-own), it also calls them when the other checks of an example pass. So if one of your checks asks a model, `validate` can cost money.
 
 ## `run`
 
-`agent-evals run [TARGET]` runs every case. You can use `--cases` or `--tags`, but not both.
+`agent-evals run [TARGET]` runs every case. You can use one of `--cases`, `--tags` and `--failed`.
 
 | Option | What it does |
 | --- | --- |
 | `--cases NAME` | Only runs the cases with these names |
 | `--tags safety` | Only runs the cases with one of these tags |
+| `--failed REPORT` | Only runs the cases that did not pass in this saved report |
 | `--runs 3` | How many times each case runs (default: 5) |
 | `--timeout 60` | How many seconds a full run can take, with all its messages (default: 300) |
 | `--parallel 4` | How many runs happen at the same time, each in its own thread (default: 1). The agent must not keep data that the runs share, such as a global history |
@@ -85,8 +91,12 @@ A target is the file or module that defines your agent and its cases. `run` uses
 
 | Option | What it does |
 | --- | --- |
-| `--target FILE` | Adds the tools and the cases of this agent to the prompt |
+| `--target FILE` | Adds the tools, the form of the data and the cases of this agent (default: `evals/evals.py`, if it exists) |
 | `--requests FILE` | A text file with one user request on each line, to turn into cases |
+
+## `schema`
+
+This command has no options. It prints a JSON Schema (draft 7) for [an editor or a program](coding-agents.md#use-it-from-a-program) that writes cases. The schema only describes the form of a case, so also use `validate`.
 
 ## Exit Codes
 

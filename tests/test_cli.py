@@ -105,12 +105,14 @@ def test_validate_finds_a_forbidden_tool_that_the_agent_never_sees(tmp_path, mon
     assert main(["init"]) == 0
     evals = tmp_path / "evals" / "evals.py"
     code = evals.read_text()
-    for forbidden, status, message in (("find_order", 0, "0 problems"), ("delete_order", 1, "forbidden names delete_order, which has no mock"),
+    for forbidden, status, message in (("find_order", 1, "example 1 should pass, and it fails. forbidden_tool"),
+                                       ("delete_order", 1, "forbidden names delete_order, which has no mock"),
                                        ("find_ordr", 1, "Did you mean find_order?")):
         evals.write_text(code.replace("tools=[find_order]", f"tools=[find_order], forbidden=['{forbidden}']"))
         capsys.readouterr()
         assert main(["validate", "--target", "evals/evals.py"]) == status
-        assert message in capsys.readouterr().out
+        out = capsys.readouterr().out
+        assert message in out and ("has no mock" in out) == (forbidden != "find_order")
 
 
 def test_init_writes_a_setup_that_runs(tmp_path, monkeypatch, capsys):
@@ -200,7 +202,7 @@ def test_a_mistake_in_evals_shows_the_line_and_not_the_kit(tmp_path, capsys):
 def test_validate_finds_the_folder_by_itself(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     assert main(["init"]) == 0 and main(["validate"]) == 0
-    assert "3 cases, 0 problems" in capsys.readouterr().out
+    assert "3 cases, 6 examples, 0 problems" in capsys.readouterr().out
     case_file = next((tmp_path / "evals" / "cases").glob("*.yaml"))
     case_file.write_text(case_file.read_text().replace("contains", "contain", 1))
     assert main(["validate"]) == 1 and "Did you mean contains" in capsys.readouterr().out
@@ -310,7 +312,7 @@ def test_validate_notices_that_run_would_find_no_cases(tmp_path, capsys):
         capsys.readouterr()
         assert main(["validate", str(evals / "cases")]) == 1
         out = capsys.readouterr().out
-        assert f"{reason} {evals / folder}, so `agent-evals run` stops" in out and "3 cases, 1 problem" in out
+        assert f"{reason} {evals / folder}, so `agent-evals run` stops" in out and "3 cases, 6 examples, 1 problem" in out
         assert main(["validate", str(evals / "drafts")]) == 0       # a note is enough here
         assert reason in capsys.readouterr().err
         assert main(["prompt", "--target", str(evals / "evals.py")]) == 0 and reason in capsys.readouterr().err

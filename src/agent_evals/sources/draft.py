@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import Any, Optional
 
 import yaml
 
@@ -20,11 +20,23 @@ NOTES = """\
 #   3. Give it a name that says what is tested, and tags if you use them.
 #   4. Check it with `agent-evals validate`, then move it to `evals/cases/`.
 """
+EXAMPLE = """\
+#
+# `examples` has what the agent did. If that was a mistake, leave `result: fail`, and `agent-evals validate` tells you if
+# the case notices it. If the agent was right, change it to `pass`. The tools run again, so their results aren't in it.
+"""
 REPLAY = """\
 #
 # `replay` has what the tools returned in the trace. A call with the same input gets the same output again. A mock tool
 # that changes data runs instead, so add the data that it needs to the setup.
 """
+
+
+class Dumper(yaml.SafeDumper):
+    """Writes data twice if it is used twice, because a person edits the file."""
+
+    def ignore_aliases(self, data: Any) -> bool:
+        return True
 
 
 def draft(run: Run) -> str:
@@ -60,9 +72,32 @@ def draft(run: Run) -> str:
             notes += REPLAY
         if run.missing:
             notes += f"#\n# The trace has no {', '.join(run.missing)}, so fill in what the case needs.\n"
-    notes += "#\n# What the agent replied, which is not always right:\n"
-    for turn in (t for c in run.conversations for t in c.turns):
-        notes += f"#   {' '.join(str(turn.output or turn.error or 'nothing').split())}\n"
+    example = as_example(run)
+    if example:
+        notes += EXAMPLE
+    else:
+        notes += "#\n# What the agent replied, which is not always right:\n"
+        for turn in (t for c in run.conversations for t in c.turns):
+            notes += f"#   {' '.join(str(turn.output or turn.error or 'nothing').split())}\n"
     case = {"name": "draft_" + (re.sub(r"\W+", "_", id).strip("_").lower() or "case"), "source": "trace",
-            "setup": setup, "input": [[t.input for t in c.turns] for c in run.conversations], "expected": None}
-    return notes + "\n" + yaml.safe_dump(case, sort_keys=False, allow_unicode=True, width=100)
+            "setup": setup, "input": [[t.input for t in c.turns] for c in run.conversations], "expected": None,
+            **({"examples": [example]} if example else {})}
+    return notes + "\n" + yaml.dump(case, Dumper=Dumper, sort_keys=False, allow_unicode=True, width=100)
+
+
+def as_example(run: Run) -> Optional[dict[str, Any]]:
+    """What the agent did, as an example that the case must reject. None if the run can't be played again."""
+    replies = []
+    for turn in (t for c in run.conversations for t in c.turns):
+        if not isinstance(turn.output, str):
+            return None
+        calls = [s for s in turn.steps if s.type == "tool_call"]
+        if any((run.kit_error is not None and s.error == run.kit_error) or not isinstance(s.input or {}, dict)
+               or (s.error or "").startswith(f"wrong arguments for {s.name}:") for s in calls):
+            return None
+        replies.append({**({"calls": [{"tool": s.name, **({"input": s.input} if s.input else {})} for s in calls]} if calls else {}),
+                        "text": turn.output,
+                        **({"status": turn.status} if turn.status == "waiting_for_approval" else {}),
+                        **({"data": turn.data} if turn.data is not None else {})})
+    known = not {"tool_calls", "tool_inputs", "replies"} & set(run.missing)
+    return {"result": "fail", "replies": replies} if replies and known else None

@@ -15,13 +15,15 @@ This guide connects your own agent, tests it with one case and compares two vers
 
 ```
 evals/
+├── AGENTS.md      tells a coding agent how to write cases
+├── CLAUDE.md      imports AGENTS.md for Claude Code
 ├── evals.py       connects your agent and its tools
 ├── cases/         one YAML file for each case
 ├── drafts/        cases that are not finished
 └── reports/       saved results
 ```
 
-Commit `evals.py` and `cases/`. The package creates the other two folders when you use them. They can contain messages from real users, so `init` also writes a `.gitignore` that keeps them out of Git.
+Commit everything except the last two folders. They don't exist until you use them. They can contain messages from real users, so `init` also writes a `.gitignore` that keeps them out of Git.
 
 ## Connect Your Agent
 
@@ -94,15 +96,15 @@ expected:
 
 A change that is not listed under `changed` is a failure. So this case tests two things: the agent cancels the right order, and it leaves A22 alone.
 
-Start with 5 to 10 cases. Base the first ones on mistakes your agent has already made, if you can. There are three ways to write a case:
+Start with 5 to 10 cases. Base the first ones on mistakes your agent has already made, if you can. You or a coding agent can write them, and there are three ways to start:
 
 - [By hand](writing-cases.md#your-first-case)
 - [From a recorded conversation](traces.md#from-a-trace-to-a-case)
-- [With a coding agent](writing-cases.md#let-a-coding-agent-draft-them), which drafts cases from your requirements
+- [With a coding agent](coding-agents.md), which writes cases from your requirements
 
 If you do not have users yet, use the [baseline](baseline.md). It has 14 general scenarios that you fill in.
 
-A person must always decide the expected result. A model tends to describe what the agent does now, mistakes included.
+The expected result must come from your requirements or from a person. A model that only reads the code tends to describe what the agent does now, mistakes included.
 
 ## Read the Results
 
@@ -118,7 +120,7 @@ The agent said: 'I cancelled A17, your lamp.'
 
 If the test itself is broken, for example because a mock tool crashes, the result is `ERROR`. That doesn't count against the agent. [Reading Results](results.md#pass-fail-and-error) lists what counts as a failure and what as an error.
 
-`agent-evals validate` finds mistakes in the cases, such as the name of a tool that does not exist. It doesn't run the agent, so it's free and you can use it on every push. It doesn't call your mock tools either, so a mock that crashes only shows up when you run the cases.
+`agent-evals validate` finds mistakes in the cases, such as the name of a tool that does not exist. It doesn't run the agent, so it's free and you can use it on every push. If a case has [examples](writing-cases.md#test-the-case-itself), it also plays them on your mock tools. Without examples, a mock that crashes only shows up when you run the cases.
 
 To see all the steps of a run, save the report. Then print the run from the report:
 

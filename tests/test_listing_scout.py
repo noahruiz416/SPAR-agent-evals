@@ -20,7 +20,7 @@ def python(*args, **env):
 
 def test_the_cases_agree_with_the_tools():
     done = python("-m", "agent_evals", "validate")
-    assert done.returncode == 0 and "12 cases, 0 problems" in done.stdout, done.stdout + done.stderr
+    assert done.returncode == 0 and "12 cases, 2 examples, 0 problems" in done.stdout, done.stdout + done.stderr
 
 
 def test_the_weekday_check():

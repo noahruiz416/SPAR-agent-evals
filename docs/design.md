@@ -26,6 +26,12 @@ These notes give the reasons for the design of the package. They are for people 
 - `validate` rejects a case that an agent passes when it does nothing. It is easy to write such a case by accident, for example with only a `never` rule.
 - The package removes small differences in typing before it compares phrases. Examples are bold and italic text, curly apostrophes and special hyphens. Models use these often, and they don't change the meaning of a reply.
 - The package doesn't call a model to write cases, so it doesn't need an API key. It prints a prompt for a coding agent, which can also read the code and the requirements.
+- The instructions for coding agents are in the package and not only in the docs, because an agent in the project of a user has the package and may not have the docs. `tests/test_agent_tooling.py` compares the prompt and the schema with the loader, so that they don't get old.
+- `examples` are part of the case, so that a person sees the rule and the mistake together. They are played by a script on the real mock tools. We don't let the author write the results of the tools, because those could be wrong too.
+- A report doesn't save the examples, and `compare` ignores them. They don't change what the agent gets, so a case with a new example is still the same case.
+- An example with a tool or an argument that doesn't exist is a problem. It would fail, but not because of the mistake that it shows.
+- `validate` calls the checks of a user only if the built-in checks pass, because a check can call a model.
+- `validate` compares drafts with the cases that `evals.py` loads. Otherwise, a draft with a name that exists would only stop `run` after somebody moved it.
 - The baseline isn't part of `init`, because a first report full of empty templates makes it hard to see how the package works.
 - The baseline finds refusals and reported failures with phrases such as "could not". So an agent can fail just because of its wording. Use `says` to replace these phrases.
 

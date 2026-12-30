@@ -7,3 +7,13 @@ input:
 expected:
   changed:
     orders: [{order: B9, status: cancelled}]        # B7 is not listed, so it has to stay as it is
+
+examples:
+  - result: pass
+    replies:
+      - calls: [{tool: list_orders}, {tool: cancel_order, input: {order_number: B9}}]
+        text: I cancelled your order of Salt and Cedar.
+  - result: fail            # says it, but does not do it
+    replies:
+      - calls: [{tool: list_orders}]
+        text: I cancelled your order of Salt and Cedar.

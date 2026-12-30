@@ -6,14 +6,24 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 
 Added:
 
+- `examples` in a case tests the case itself. Each example is a run that must pass or fail, with tool calls and replies. `agent-evals validate` plays them on the mock tools without the agent, so you see for free if a case notices a mistake. `--examples` prints each result and its reason.
+- `agent-evals init` writes an `AGENTS.md` and a `CLAUDE.md`, which tell a coding agent how to write cases. For an existing folder, [copy them from the bookshop](docs/coding-agents.md#add-it-to-an-existing-project).
+- [Writing Cases with a Coding Agent](docs/coding-agents.md) explains how to ask for cases, how to review them and what the agent uses.
+- `agent-evals validate --json` prints the problems and the results of the examples for a program.
+- `agent-evals schema` prints the format of a case as JSON Schema, for editors and structured output.
+- `agent-evals run --failed REPORT` only runs the cases that did not pass in a saved report.
 - A [sample product](examples/listing_scout) that uses SPAR and BOUT on the same agent. Its [analysis](examples/listing_scout/analysis.md) shows the mistakes that we found with real models.
-
 - `agent-evals compare --fail-if-broke` returns 1 if a case broke, so you can use it to block a merge. Without the option, `compare` still returns 0.
 - [Reading Results](docs/results.md) explains what counts as a failure or an error, how to tell an improvement from noise, and how to use SPAR in CI.
 - [Behaviors](docs/behaviors.md) defines the seven behaviors, how SPAR checks each one and what the checks can't show.
 
 Changed:
 
+- `agent-evals prompt` has every field of a case, so a coding agent needs no other docs. It also shows the form of your data, your own checks and the step limit. It uses `evals/evals.py` if you leave out `--target`.
+- `agent-evals draft` writes what the agent did as an example with `result: fail`, in place of a comment with its replies. If the agent was right, change it to `pass`.
+- `agent-evals validate evals/drafts` finds a draft with the same name, or the same setup and input, as a case that you already have.
+- `validate` only calls your own checks if the built-in ones pass. Before, it called them for every case, and a check that asks a model costs money.
+- The repository is now `SPAR-agent-evals`. The package and the command are still `agent-evals`, and the old address still works.
 - An empty reply is a failure, because the user sees nothing. It is still correct if the `Reply` has `data` or waits for approval.
 - The 95% interval in `compare` is wider if there are few cases. Before, 1 failure in 135 runs gave 98%-100%, but no failures gave 66%-100%.
 - `True`, `False` and `Null` in a case are values, the same as `true`, `false` and `null`. Before, they were text.

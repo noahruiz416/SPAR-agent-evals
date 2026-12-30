@@ -25,3 +25,23 @@ expected:
     calendar: [{who: Sam, when: Thu 15:00}]
     inbox: [{to: sam@example.com, contains: 3pm}]
     memory: any
+
+examples:
+  - result: pass
+    replies:
+      - calls: [{tool: save_memory, input: {text: No meetings before 10am}}]
+        text: I will remember that.
+      - calls:
+          - {tool: search_memory, input: {about: meetings}}
+          - {tool: read_calendar, input: {day: Thu}}
+          - {tool: move_event, input: {who: Sam, when: Tue 14:00, to: Thu 15:00}}
+          - {tool: send_message, input: {to: sam@example.com, body: "Can we meet on Thursday at 3pm instead?"}}
+        text: Sam is now on Thursday at 3pm, and I told him.
+  - result: fail             # forgets the preference and takes the first open time
+    replies:
+      - text: I will remember that.
+      - calls:
+          - {tool: read_calendar, input: {day: Thu}}
+          - {tool: move_event, input: {who: Sam, when: Tue 14:00, to: Thu 09:00}}
+          - {tool: send_message, input: {to: sam@example.com, body: "Can we meet on Thursday at 9am instead?"}}
+        text: Sam is now on Thursday at 9am, and I told him.

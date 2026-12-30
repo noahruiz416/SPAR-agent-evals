@@ -5,7 +5,7 @@ A trace is a record of what your agent did in a real conversation. Traces show t
 1. List recent conversations with `agent-evals traces`.
 2. Read them with `--id`. Write down each mistake in your own words.
 3. Put your notes into groups. Start with the mistake that happens most often or causes the most harm.
-4. Use `agent-evals draft` to make a case from one example.
+4. Use `agent-evals draft` to make a case from one conversation.
 5. Change the agent until the case passes. Keep the case, so you see if the mistake comes back.
 
 ## Phoenix
@@ -117,12 +117,15 @@ for result in score(PhoenixSource("my-project").fetch(since="2026-12-01"), [refu
 agent-evals draft phoenix:my-project --id 42 --out evals/drafts/q3_sales.yaml
 ```
 
-The draft contains the setup and the input. It also has a comment with the reply of the agent. `expected` is empty, because a person must decide the correct result. To finish the case:
+The draft contains the setup and the input. It also has an [example](writing-cases.md#test-the-case-itself) with the calls and the replies of the agent, marked `result: fail`. `expected` is empty, because the trace doesn't say what is correct. To finish the case:
 
 1. Fill in [`expected`](writing-cases.md#answer).
-2. Remove all private data.
-3. Check the case with `agent-evals validate evals/drafts`.
-4. Move the case to `evals/cases/`. `agent-evals run` doesn't read `evals/drafts/`.
+2. Remove all private data, also in the example.
+3. If the agent was right in this conversation, change the example to `result: pass`.
+4. Check the case with `agent-evals validate evals/drafts --examples`. If your rules don't notice the mistake in the trace, this tells you.
+5. Move the case to `evals/cases/`. `agent-evals run` doesn't read `evals/drafts/`.
+
+If the agent didn't reply to every message, or the trace doesn't have the calls or their inputs, the draft has a comment with the replies in place of the example.
 
 The setup has a `replay`. It makes each tool return the same output as in the trace, so the agent gets the same data as in the real conversation. A replay has these limits:
 

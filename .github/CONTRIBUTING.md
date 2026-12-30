@@ -1,4 +1,4 @@
-# Contributing to agent-evals
+# Contributing to SPAR
 
 If you found a bug, describe how to reproduce it. Add a test that fails without the fix. You must have Python 3.10 or later. The tests do not call a model, so they are free to run.
 
@@ -17,11 +17,15 @@ A new check must have one case that passes and one case that fails. If there is 
 
 A test and a trace both make the same record, which has the name `Run`. The checks, reports and comparisons use only this record. To add a different tracing tool, you only write a new file in `sources/` that makes `Run` objects.
 
+`agent-evals validate` also makes a `Run` for each example in a case. `core/examples.py` puts a script in place of the agent, and the rest is the same code as in a test.
+
 ## Documentation
 
 Write short, plain sentences in a natural voice, with ASD-STE100 Simplified Technical English as a guide. The [instructions for coding agents](../AGENTS.md#writing) list the rules.
 
-`tests/test_docs.py` checks the links. It also runs the quick start of the README and the example in [Getting Started](../docs/getting-started.md), and compares the output with the text in the docs. If you change the output of a command, update the docs in the same pull request.
+`tests/test_docs.py` checks the links. It also runs the quick start of the README and the examples in [Getting Started](../docs/getting-started.md) and [Writing Cases with a Coding Agent](../docs/coding-agents.md), and compares the output with the text in the docs. If you change the output of a command, update the docs in the same pull request.
+
+`tests/test_agent_tooling.py` checks what a coding agent gets. The prompt and the schema must have every field that the loader accepts, and the case in the prompt must work.
 
 ## Pull Requests
 
