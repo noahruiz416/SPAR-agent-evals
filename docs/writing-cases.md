@@ -235,16 +235,17 @@ changed:
 
 Also use this form to add a second item with the same name, such as a second message to the same person, or to only remove an item.
 
-SPAR rejects a rule under `changed` that no agent can pass:
+SPAR rejects a rule under `changed` that no agent can pass, or that is not clear:
 
 - An item that is the same in the setup. List only what is new or different.
 - Two items that replace the same item of the setup. Use `added` and `removed`.
 - A `removed` item that isn't in the setup with exactly these fields.
 - `contains` for an entry that has fields of its own. Name the field, such as `A17: {note: {contains: broken}}`.
+- `contains` for an item that replaces one with several other text fields. Name the field, such as `{who: Sam, when: {contains: "15:00"}}`. Without this, the agent could write the text over the wrong field and pass.
 
 Items of a list can also be plain values. `contacts: [ana@example.com]` means that this address is new. To remove one, use `removed`. If the data is a single value, write the new value, such as `balance: 90`. A mapping inside a mapping works in the same way as the outer one.
 
-Fields that the case does not mention must stay the same. A new item can have only the fields in the list, so use `any` for a value that doesn't matter. `contains` and `contains_any` look for text in the fields you didn't name. With `{to: sam@example.com, contains: 3pm}`, the text can be in the subject or the body. If the message has a subject without that text, add `subject: any`.
+Fields that the case does not mention must stay the same. A new item can have only the fields in the list, so use `any` for a value that doesn't matter. `contains` and `contains_any` look for text in the fields you didn't name. With `{to: sam@example.com, contains: 3pm}`, the text can be in the subject or the body. If the message has a subject without that text, add `subject: any`. If the new item replaces one from the setup, the text can only be in one field that is new or different. The fields that the item had before must all still be there.
 
 ### Turns
 

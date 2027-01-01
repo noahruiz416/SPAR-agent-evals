@@ -6,9 +6,9 @@ import hashlib
 import json
 import re
 from datetime import datetime, timezone
-from typing import Any, Callable, Iterable, Iterator, Optional, Union
+from typing import Any, Callable, Iterable, Iterator, Optional, Union, get_args
 
-from ..core.run_record import Conversation, Run, Step, Turn
+from ..core.run_record import Conversation, Run, Step, StepType, Turn
 from .redaction import redact as basic_redact
 
 STEP_FIELDS = {"tool_inputs": "input", "tool_outputs": "output"}
@@ -104,6 +104,7 @@ def join(session: str, records: list[dict]) -> Run:
     versions: dict[str, str] = {}
     for record in records:
         versions.update(record.get("versions") or {})
+        missing.update(record.get("missing") or [])
         if "output" not in record:
             missing.add("replies")
         if "steps" not in record:
@@ -118,6 +119,8 @@ def join(session: str, records: list[dict]) -> Run:
                 step["parent_id"] = ids.get(step["parent_id"])      # a parent that was not logged is unknown
             step.setdefault("agent", "agent")
             step.setdefault("type", "tool_call")
+            if step["type"] not in get_args(StepType):      # no check would look at it
+                raise ValueError(f"{step['type']!r} is not a type of step. Use one of {', '.join(get_args(StepType))}")
             if step["type"] == "tool_call":
                 missing |= {name for name, field in STEP_FIELDS.items()
                             if field not in step and not (field == "output" and step.get("error"))}

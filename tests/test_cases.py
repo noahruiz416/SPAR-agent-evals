@@ -120,3 +120,13 @@ def test_a_merge_key_does_not_become_a_field(tmp_path):
         load(tmp_path, GOOD.strip().replace("name: a", "name: {<<: {b: 1}}"))
     quoted = load(tmp_path, GOOD.replace("09:00}", "09:00, a: {'<<': 1}}"))
     assert quoted[0].state == {"a": {"<<": 1}}
+
+
+def test_aliases_that_grow_or_never_end_are_a_mistake(tmp_path):
+    bomb = "a0: &a0 [x, x, x, x, x, x, x, x, x, x]\n" + "".join(
+        f"a{i}: &a{i} [{', '.join([f'*a{i - 1}'] * 10)}]\n" for i in range(1, 10))
+    for text, reason in ((bomb, "aliases"), ("a: &a [*a]", "contains itself"), ("[" * 5_000, "nested too deep")):
+        with pytest.raises(CaseError, match=reason):
+            load(tmp_path, text)
+    shared = GOOD.replace("09:00}", "09:00, one: &one {a: 1}, two: *one}")
+    assert load(tmp_path, shared)[0].state["two"] == {"a": 1}

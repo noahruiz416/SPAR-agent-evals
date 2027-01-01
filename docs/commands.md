@@ -32,7 +32,7 @@ A target is the file or module that defines your agent and its cases. `run` uses
 
 | Option | What it does |
 | --- | --- |
-| `--target FILE` | The agent to compare the cases with (default: the nearest `evals.py` above the cases) |
+| `--target FILE` | The agent to compare the cases with (default: the nearest `evals.py` above the cases, if it is in the project you are in). This runs the code in the file, so don't name a file you don't trust |
 | `--examples` | Also prints the result of each [example](writing-cases.md#test-the-case-itself) in the cases, and the reason |
 | `--json` | Prints the problems and the examples [as JSON](coding-agents.md#use-it-from-a-program) |
 

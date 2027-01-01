@@ -17,6 +17,7 @@ from pathlib import Path
 from claude_agent_sdk import AssistantMessage, ClaudeAgentOptions, ResultMessage, TextBlock, ToolUseBlock, query
 
 TOOLS = ["Bash", "Edit", "Read", "Write"]
+DID_NOT_RUN = 127       # agent-bench then reports an error and not a failure, and --resume runs the task again
 
 
 async def work(model: str, hide_key: bool) -> int:
@@ -36,6 +37,10 @@ async def work(model: str, hide_key: bool) -> int:
             Path(os.environ["BENCH_USAGE"]).write_text(json.dumps({
                 "tokens_in": sum(used.get(k) or 0 for k in read), "tokens_out": used.get("output_tokens"),
                 "cost": message.total_cost_usd}))
+            if message.is_error and message.api_error_status:       # a bad key, a limit or an outage. Not the model's fault
+                print(f"the API refused the request: {message.result}", file=sys.stderr)
+                Path("answer.json").unlink(missing_ok=True)
+                return DID_NOT_RUN
             return 1 if message.is_error else 0
     return 1
 
@@ -48,5 +53,5 @@ args = parser.parse_args()
 if not args.shell_can_read_key and not (shutil.which("bwrap") and shutil.which("socat")):
     print("The sandbox that hides your API key from the model needs Linux with bubblewrap and socat. See the README.",
           file=sys.stderr)
-    raise SystemExit(127)       # agent-bench then reports that the agent did not start, and not that it failed
+    raise SystemExit(DID_NOT_RUN)
 raise SystemExit(asyncio.run(work(args.model, not args.shell_can_read_key)))

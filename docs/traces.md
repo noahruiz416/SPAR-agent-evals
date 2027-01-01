@@ -65,11 +65,11 @@ The file can contain OpenInference spans in the format that `client.spans.get_sp
 
 Only `session_id` and `input` are required. If an `input` or `output` is data and not text, the package reads it as JSON text.
 
-- The `type` of a step is `tool_call`, `model_call` or `handoff`.
+- The `type` of a step is `tool_call`, `model_call` or `handoff`. Any other type is an error, because no check would look at it.
 - A step can also have an `agent`, an `error`, a `started_at` and an `ended_at`.
 - A model call can have `tokens_in`, `tokens_out` and `cost`.
 
-The package lists the data that is missing from the log. If a check uses missing data, it gives no result.
+The package lists the data that is missing from the log. This includes `tool_calls` if the model asked for a tool in a span and the tool has no span of its own. If a check uses missing data, it gives no result.
 
 If your records have a different format, write a function to convert them. Return `None` for each record you don't want:
 
@@ -146,7 +146,8 @@ The package removes private data when it reads a trace, before it shows or saves
 - Email addresses and phone numbers
 - Card numbers and social security numbers
 - API keys, private keys and passwords in addresses
-- Values with names that end in a word such as `password`, `secret`, `token` or `api_key`. This includes `accessToken`, `X-Api-Key` and names in a JSON text. Counts such as `tokens_in` and `max_tokens` stay
+- Passwords and keys with their name in a text, such as `API_KEY=...` or `password: ...`. After a colon, the value needs at least 8 characters and a digit
+- Values with names that end in a word such as `password`, `credentials`, `secret`, `token` or `api_key`. This includes `accessToken`, `X-Api-Key` and names in a JSON text. Counts such as `tokens_in` and `max_tokens` stay
 
 In one conversation, the same value always gets the same placeholder, so you can still understand the text. You can add your own rules:
 

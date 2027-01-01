@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
+from bisect import bisect_left
 from dataclasses import dataclass
 from typing import Any, Optional
 
@@ -33,14 +34,24 @@ def diff(before: Any, after: Any) -> dict[str, Any]:
     return {"before": before, "after": after}
 
 
+def same(a: Any, b: Any) -> bool:
+    """Equal, and false is not 0. In Python it is."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(same(v, b[k]) for k, v in a.items())
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(map(same, a, b))
+    return a == b and isinstance(a, bool) == isinstance(b, bool)
+
+
 def subtract(items: list, other: list) -> list:
     left = list(other)
     result = []
     for item in items:
-        if item in left:
-            left.remove(item)
-        else:
+        found = next((i for i, o in enumerate(left) if same(item, o)), None)
+        if found is None:
             result.append(item)
+        else:
+            del left[found]
     return result
 
 
@@ -50,7 +61,9 @@ def problems(expected: dict[str, Any], before: dict[str, Any], after: dict[str, 
     for part in {**before, **after, **expected}:
         old, new = before.get(part), after.get(part)
         if part not in expected:
-            if old != new:
+            if (part in before) != (part in after) and old is new is None:
+                found.append(Problem(f"{part} was {'added' if part in after else 'removed'} without a value, which the case does not list", part))
+            elif not same(old, new):
                 found += unlisted(part, old, new)
         elif expected[part] != ANY:
             found += check_part(part, expected[part], old, new)
@@ -150,7 +163,7 @@ def replaces(part: str, item: Any, old: list) -> Optional[dict]:
 
 
 def check_replaced(part: str, expected: list, replaced: list[Optional[dict]]) -> None:
-    """Two mistakes that no agent could pass. Without this, they would look like a failure of the agent."""
+    """Mistakes in the case. Without this, they would look like a failure of the agent, or let one pass."""
     seen: list[dict] = []
     for item, old in zip(expected, replaced):
         if old is None:
@@ -159,6 +172,11 @@ def check_replaced(part: str, expected: list, replaced: list[Optional[dict]]) ->
             raise ValueError(f"changed: {part} has two items that replace {show(old)}, so list what is added and removed instead")
         if {**old, **item} == old and ANY not in item.values():
             raise ValueError(f"changed: {part} lists {show(item)}, which is the same in the setup. List only what is new or different")
+        rules = {k: v for k, v in item.items() if k in TEXT_RULES}
+        texts = [k for k, v in old.items() if k not in item and (v is None or isinstance(v, str))]
+        if rules and len(texts) > 1:        # the agent could write the text over the wrong one
+            raise ValueError(f"changed: {part} has a text rule for {show(old)}, and the text could be in {' or '.join(texts)}. "
+                             f"Put the rule under the field, such as {texts[0]}: {show(rules)}")
         seen.append(old)
 
 
@@ -170,7 +188,7 @@ def same_name(want: Any, item: Any) -> bool:
 
 
 def item_matches(want: Any, item: Any, was: Optional[dict] = None) -> bool:
-    """A field that the case does not mention has to be the same as before, or not be there at all."""
+    """A field that the case does not mention has to be the same as before. A new item can't have such a field."""
     if not isinstance(want, dict) or not isinstance(item, dict):
         return matches(want, item)
     rules = {k: v for k, v in want.items() if k in TEXT_RULES}
@@ -182,9 +200,11 @@ def item_matches(want: Any, item: Any, was: Optional[dict] = None) -> bool:
         covered = [k for k, v in rest.items() if isinstance(v, str) and matches(rules, v)]
         if not covered:
             return False
+        if was is not None and sum(k not in was or not same(was[k], rest[k]) for k in covered) > 1:
+            return False        # the rule is for one field, so a second one cannot change with it
         rest = {k: v for k, v in rest.items() if k not in covered}
     was = {k: v for k, v in (was or {}).items() if k not in fields}
-    return all(k in was and was[k] == v for k, v in rest.items()) and (bool(rules) or set(was) <= set(rest))
+    return all(k in was and same(was[k], v) for k, v in rest.items()) and set(was) <= set(item)
 
 
 def matches(want: Any, value: Any) -> bool:
@@ -194,7 +214,7 @@ def matches(want: Any, value: Any) -> bool:
         return isinstance(value, str) and not missing_text(want, value)
     if isinstance(want, dict) and isinstance(value, dict):
         return item_matches(want, value)
-    return want == value
+    return same(want, value)
 
 
 def missing_text(rules: dict[str, Any], text: str) -> list[str]:
@@ -210,8 +230,8 @@ def missing_text(rules: dict[str, Any], text: str) -> list[str]:
 KEYBOARD = str.maketrans({"\u2018": "'", "\u2019": "'", "\u2010": "-", "\u2011": "-", "\u2013": "-", "\u200b": None})
 
 
-# *3pm* or __3pm__, but not the underscores in order_id
-EMPHASIS = re.compile(r"(?<![\w*])(\*|_{1,2})(?=\S)(.+?)(?<=\S)\1(?![\w*])")
+# *3pm* or __3pm__, but not the underscores in order_id. Without a limit, a long reply with many of these takes minutes
+EMPHASIS = re.compile(r"(?<![\w*])(\*|_{1,2})(?=\S)(.{1,300}?)(?<=\S)\1(?![\w*])")
 
 
 def says(text: str, phrase: str) -> bool:
@@ -225,29 +245,39 @@ def finds(text: str, phrase: str) -> bool:
     words = r"\s+".join(re.escape(w) for w in phrase.split())
     starts = r"(?<!\w)" if re.match(r"\w", words) else ""       # a phrase such as $40 may follow a letter, as in US$40
     ends = r"(?!\w)" if re.search(r"\w$", words) else ""
-    found = re.finditer(f"{starts}{words}{ends}", text, re.IGNORECASE)
-    return any(not cuts_a_number(text, m.start(), m.end()) for m in found)
+    numbers = None      # only once, because a long reply can have thousands of both
+    for m in re.finditer(f"{starts}{words}{ends}", text, re.IGNORECASE):
+        numbers = numbers or Numbers(text)
+        if not numbers.cut_by(m.start(), m.end()):
+            return True
+    return False
 
 
 NUMBER = re.compile(r"\d{1,3}(,\d{3})+(\.\d+)?|\d+\.\d+")
 TIME = re.compile(r"(?<![\d:])\d{1,2}(?::\d\d){1,2}(?![\d:])")
 
 
-def cuts_a_number(text: str, start: int, end: int) -> bool:
-    """Whether a phrase begins or ends in the middle of a number or a time.
+class Numbers:
+    """Where the numbers and the times in a text are."""
 
-    The 200 in 4,200 and in 200.75 does, and so does the 10 in 10:30. The 200 in 200.00 and the 10 in 10:00 do not.
-    """
-    for m in TIME.finditer(text):
-        first, last = m.span()
-        if (first < start < last or first < end < last) and not (start <= first and re.fullmatch("(:00)+", text[end:last])):
-            return True
-    for m in re.finditer(r"\d[\d.,]*", text):
-        number, first, last = m[0].rstrip(".,"), m.start(), m.start() + len(m[0].rstrip(".,"))
-        if NUMBER.fullmatch(number) and (first < start < last or first < end < last) \
-                and not (start <= first and re.fullmatch(r"\.0+", text[end:last])):
-            return True
-    return False
+    def __init__(self, text: str):
+        self.text = text
+        numbers = ((m.start(), m.start() + len(n)) for m in re.finditer(r"\d[\d.,]*", text) if NUMBER.fullmatch(n := m[0].rstrip(".,")))
+        self.kinds = [([m.span() for m in TIME.finditer(text)], "(:00)+"), (list(numbers), r"\.0+")]
+
+    def cut_by(self, start: int, end: int) -> bool:
+        """Whether a phrase begins or ends in the middle of a number or a time.
+
+        The 200 in 4,200 and in 200.75 does, and so does the 10 in 10:30. The 200 in 200.00 and the 10 in 10:00 do not.
+        """
+        for spans, nothing in self.kinds:
+            for edge in (start, end):
+                before = bisect_left(spans, (edge,)) - 1        # the last one that starts before this edge
+                if before >= 0 and edge < spans[before][1]:
+                    first, last = spans[before]
+                    if not (start <= first and re.fullmatch(nothing, self.text[end:last])):
+                        return True
+        return False
 
 
 def as_list(value: Any) -> list:

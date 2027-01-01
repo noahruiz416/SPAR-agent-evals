@@ -40,6 +40,25 @@ def test_the_benchmark_does_not_start_if_the_shell_could_read_the_key(tmp_path):
     assert KEY not in done.stdout + done.stderr
 
 
+def test_a_refused_request_is_an_error_and_not_a_failure_of_the_model(tmp_path):
+    (tmp_path / "TASK.md").write_text("Do it", encoding="utf-8")
+    codes = []
+    for status in (401, None):      # a bad key, and a model that used all of its steps
+        (tmp_path / "answer.json").write_text("{}", encoding="utf-8")
+        done = subprocess.run([sys.executable, "-c", f"""
+import runpy, sys
+import claude_agent_sdk as sdk
+async def query(prompt, options):
+    yield sdk.ResultMessage(subtype="success", duration_ms=1, duration_api_ms=1, is_error=True, num_turns=1, session_id="s",
+                            total_cost_usd=0, usage={{}}, result="no", api_error_status={status})
+sdk.query = query
+sys.argv = ["run_model.py", "--shell-can-read-key"]
+runpy.run_path({str(SCOUT / "benchmarks" / "run_model.py")!r}, run_name="__main__")
+"""], cwd=tmp_path, env={**os.environ, "BENCH_USAGE": str(tmp_path / "usage.json")}, capture_output=True, text=True, timeout=120)
+        codes.append((done.returncode, (tmp_path / "answer.json").exists()))
+    assert codes == [(127, False), (1, True)], done.stderr
+
+
 def test_git_ignores_keys_and_private_files():
     for name in (".env", ".env.local", "chats.jsonl", "evals/reports/a.json", "benchmarks/results/a.logs.json"):
         assert subprocess.run(["git", "check-ignore", "-q", name], cwd=SCOUT).returncode == 0, name

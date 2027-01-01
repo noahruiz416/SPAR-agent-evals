@@ -80,7 +80,7 @@ If a tool can change a part that is not in the setup, that part starts as an emp
   - For a mapping, list the entries and the fields that are different: `orders: {A17: {status: cancelled}}`. `null` means that the entry is removed. For a new entry, list all its fields.
   - For a list, write the items that are new or different: `calendar: [{who: Sam, when: Thu 15:00}]`. The first field is the name of the item, and the new item replaces the old one with the same name. If two items have the same name, or to only remove an item, use `calendar: {added: [...], removed: [...]}`.
   - `any` accepts every value of a field, or every change to a part.
-  - `contains` and `contains_any` in an item look for text in the fields that you did not name.
+  - `contains` and `contains_any` in an item look for text in the fields that you did not name. If the item replaces one that has several other text fields, name the field: `{who: Sam, when: {contains: "15:00"}}`.
 - `path` has rules for tool calls that must always or never happen: `{call: x}`, `{never: x}` and `{before: x, call: y}`. There are many good ways to do a task, so use few of these.
 - `turns` has what must be true after one message, and not only at the end: `[{message: 1, status: waiting_for_approval, answer: {contains: $40}}]`. Messages are counted from 1 through all conversations. It can also have `changed`. Without `changed`, no data can change before that message is answered. Use this for an agent that must ask before it acts.
 

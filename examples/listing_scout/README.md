@@ -80,9 +80,14 @@ sudo apt-get install -y bubblewrap socat
 uv tool install git+https://github.com/noahruiz416/BOUT-agent-benchmarking
 
 printf "API key: "; read -rs ANTHROPIC_API_KEY; export ANTHROPIC_API_KEY
-agent-bench run --quick --name haiku --max-cost 1 --out benchmarks/results/haiku.json --keep benchmarks/trials \
-    --agent "$PWD/.venv/bin/python $PWD/benchmarks/run_model.py --model haiku"
+for model in haiku sonnet; do
+    agent-bench run --quick --name $model --max-cost 1 --out benchmarks/results/$model.json --keep benchmarks/trials \
+        --agent "$PWD/.venv/bin/python $PWD/benchmarks/run_model.py --model $model"
+done
+agent-bench report benchmarks/results/haiku.json benchmarks/results/sonnet.json
 ```
+
+The saved results cost 2 cents for `haiku` and 22 cents for `sonnet`. They are from version 2 of the tasks, and the current version is 3. `report` can't compare them with a new run, so run both models again. If the API refuses a request, for example because of a limit, the trial is an error and not a failure of the model. To run only these trials again, use the same command with `--resume`.
 
 Some containers do not let the sandbox start. We did not test it in Docker. If you accept that the model can read the key, add `--shell-can-read-key` after the name of the script.
 

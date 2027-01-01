@@ -217,12 +217,30 @@ def read_cases(path: Path) -> Iterator[tuple[Path, Union[Case, CaseError]]]:
 
 def read_yaml(file: Path) -> Any:
     try:
-        return yaml.load(file.read_text(encoding="utf-8"), Loader=Loader)
+        loader = Loader(file.read_text(encoding="utf-8"))
+        node = loader.get_single_node()
+        if node is None:
+            return None
+        need(size(node, {}) <= LARGEST, f"{file}: the file is too large, or its aliases (*name) make it too large")
+        return loader.construct_document(node)
     except yaml.MarkedYAMLError as error:
         line = f", line {error.problem_mark.line + 1}" if error.problem_mark else ""
         raise CaseError(f"{file}{line}: {error.problem}") from None
     except yaml.YAMLError as error:
         raise CaseError(f"{file}: {error}") from None
+    except RecursionError:
+        raise CaseError(f"{file}: the data is nested too deep, or an alias (*name) contains itself") from None
+
+
+LARGEST = 1_000_000     # values in a file. Aliases can turn 2 KB into more than fits in memory
+
+
+def size(node: yaml.Node, known: dict[int, int]) -> int:
+    """How many values there are once every alias is written out. An alias that contains itself never ends."""
+    if id(node) not in known:
+        parts = node.value if isinstance(node, yaml.CollectionNode) else []
+        known[id(node)] = 1 + sum(size(n, known) for part in parts for n in (part if isinstance(part, tuple) else (part,)))
+    return known[id(node)]
 
 
 def read_shared(file: Path) -> dict[str, Any]:

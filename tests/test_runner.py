@@ -1,6 +1,7 @@
 """The runner repeats cases, and keeps failures of the agent apart from problems in the kit."""
 
 import asyncio
+import threading
 import time
 from datetime import date
 
@@ -248,3 +249,63 @@ def test_an_empty_reply_is_a_failure_unless_the_agent_returned_something_else():
         assert result.status == "fail" and bad["replied"].reason == "the reply is empty"
     for reply in (Reply("", data={"total": 4200}), Reply("", status="waiting_for_approval")):
         assert run_once(lambda *_, reply=reply: reply, case({"changed": {}}))[0].status == "pass"
+
+
+def test_work_in_the_background_is_part_of_the_run():
+    def thread(tools, message, env):
+        threading.Thread(target=lambda: (time.sleep(0.05), tools["delete_sales"]())).start()
+        return "4200"
+
+    async def start(env):
+        async def later():
+            await asyncio.sleep(0.05)
+            env.tools["delete_sales"]()
+
+        async def ask(message):
+            ask.task = asyncio.create_task(later())
+            return "4200"
+        return ask
+
+    for agent in (spec(thread), AgentSpec(start, TOOLS)):
+        result = evaluate(agent, [case()], runs=1).cases[0].runs[0]
+        assert result.status == "fail" and result.run.after["sales"] == {}
+
+
+def test_a_call_after_the_run_is_an_error():
+    def act(tools, message, env):
+        def later():
+            time.sleep(0.8)
+            try:
+                tools["delete_sales"]()
+            except KitError:
+                pass
+        threading.Thread(target=later).start()
+        return "4200"
+
+    def slow(tools, message, env):      # keeps the suite going until the call arrives
+        time.sleep(1.5)
+        return "4200"
+
+    second = case()
+    second.name = "second"
+    agents = iter([act, slow])
+    agent = AgentSpec(lambda env: spec(next(agents)).start(env), TOOLS)
+    first, _ = evaluate(agent, [case(), second], runs=1).cases
+    assert first.runs[0].status == "error" and "delete_sales was called after the last reply" in first.runs[0].run.kit_error
+
+
+def test_an_agent_that_takes_too_long_is_closed_once():
+    closed = []
+
+    class Slow:
+        def send(self, message):
+            time.sleep(0.4)
+            return "4200"
+
+        def close(self):
+            closed.append(True)
+
+    result = evaluate(AgentSpec(lambda env: Slow(), TOOLS), [case()], runs=1, timeout=0.1).cases[0].runs[0]
+    assert result.status == "fail" and closed == [True]
+    time.sleep(0.6)
+    assert closed == [True]

@@ -24,7 +24,7 @@ HERE = Path(__file__).parent
 class BrokenTarget(Exception):
     """The Python file of the user does not load. Only their lines of the traceback are shown."""
 
-    def __init__(self, target: str, cause: Exception):
+    def __init__(self, target: str, cause: BaseException):
         shown = traceback.TracebackException.from_exception(cause)
         error: Optional[traceback.TracebackException] = shown
         while error:
@@ -38,11 +38,16 @@ class BrokenTarget(Exception):
 
 
 def nearest_evals(path: Path) -> Optional[str]:
-    """The evals.py that belongs to a case file or folder, without leaving the repository."""
+    """The evals.py that belongs to a case file or folder. Loading it runs code, so it must be in the project you work in."""
+    here = Path.cwd()
+    project = next((f for f in [here, *here.parents] if (f / ".git").exists()), here)
+    found = None
     for folder in [path.resolve(), *path.resolve().parents]:
-        if (folder / "evals.py").is_file():
-            return os.path.relpath(folder / "evals.py")
-        if (folder / ".git").exists():
+        if found is None and (folder / "evals.py").is_file():
+            found = folder / "evals.py"
+        if folder == project:
+            return os.path.relpath(found) if found else None
+        if (folder / ".git").exists():      # another repository inside this one
             break
     return None
 
@@ -84,5 +89,5 @@ def load(target: str, action: Callable[[], Any]) -> Any:
         return action()
     except CaseError:       # it names the file already
         raise
-    except Exception as error:
+    except (Exception, SystemExit) as error:    # sys.exit(0) would look like a run in which everything passed
         raise BrokenTarget(target, error) from error

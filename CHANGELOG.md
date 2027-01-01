@@ -34,6 +34,7 @@ Changed:
 
 Fixed:
 
+- With `contains` for a list item that replaces another, an agent could write the text over any field and pass. Now the rule covers one field, and a case must name it if the old item has several text fields.
 - A check that returned a status that doesn't exist, such as `failed`, was ignored, so the run passed. It is an error now.
 - `run` waited forever after an infinite `--timeout`, `versions` that were not a mapping, or a check that called `sys.exit()`.
 - A value in `versions` that JSON can't store, such as a date, lost the report after all the runs. The report now saves it as text.
@@ -41,6 +42,7 @@ Fixed:
 - `score` gives an error if two checks have the same name. Before, it dropped one of them.
 - Traces: the package also hides values with names such as `accessToken` and `X-Api-Key`, secrets in JSON text, and American Express numbers with spaces. Check the drafts that you made with an older version.
 - `redactor` ignored a rule of yours with the name of a basic rule, such as `phone`. It now uses both.
+- In the sample Listing Scout, the script for BOUT counted a request that the API refused as a failure of the model. A wrong key gave 0 of 9. It is an error now, and `--resume` runs the task again.
 - `grounded_values` accepts correct replies that it rejected before: numbers from `[4200,3100]` or `north,47,83`, times such as 2-3pm, and arguments with a digit in their name, such as `line1`.
 - Phrases match text in italics, such as `__3pm__`. Before, `not_contains` did not find such a phrase.
 - `failures` was ignored for a call that is also in the `replay`. The call now fails first.
@@ -57,6 +59,19 @@ Fixed:
 - The baseline accepts more ways to report a problem, such as "wasn't able to", and "won't" for a request that is not allowed. Before, a correct agent could fail because of its words. `compare` lists these cases as edited if one report is from an older version.
 - The docs said that BOUT gives each agent the same tools, but each agent brings its own. They also said that running `evals.py` tests the setup of a framework, but this only loads the file. [Reading Results](docs/results.md#pass-fail-and-error) now also lists a reply that isn't text as an error.
 - The docs were wrong about four limits. `validate` does not find a mock tool that crashes, but it does find some mistakes in the baseline file. `max_steps` does not stop the agent. The package hides private data in traces, but not in the reports of `run`.
+- `run` and `validate` returned 0 if `evals.py` called `sys.exit()`, so CI passed without a single run. It is an error now.
+- `validate PATH` ran the nearest `evals.py` above the cases, also in a folder outside your project. Now it only loads one from the project you are in. For others, use `--target`.
+- A rule with `contains` under `changed` accepted an item that lost its other fields. Now all earlier fields must still be there.
+- Changes from `false` to `0`, and added or removed entries without a value, were not noticed.
+- A tool call in the background after the last reply was not checked, so the run could pass. SPAR now waits half a second for it, and a later call is an error.
+- An agent that reached `--timeout` was not closed. SPAR now calls its `close()`.
+- `not_contains: "4200"` did not find "4,200". `grounded_values` read two long IDs with a different last digit as the same number.
+- Long replies, many empty lines or long words could keep the checks and the redaction busy for minutes. A case file with aliases could fill the memory.
+- Traces: a tool that the model asked for but that has no span of its own passed `forbidden_tool`. The check now gives no result. A step with an unknown `type` is an error.
+- Traces: the package also hides passwords and keys with their name in a text, `Basic` logins, and the keys of AWS sessions, npm, Slack apps and webhooks. Check the drafts that you made with an older version.
+- `show` and `traces` print control characters as text, so a trace can't change what your terminal shows.
+- A line break in the name of a tool could add fields to a draft.
+- An error from Phoenix without a message crashed the command.
 
 ## 0.6.0
 

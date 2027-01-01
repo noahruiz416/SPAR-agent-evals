@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import uuid
 from dataclasses import asdict, dataclass, field
@@ -194,6 +195,14 @@ def line(c: CaseResult, width: int = 0) -> str:
     return f"{c.case.name:{width}}   {status}   {c.case.severity}"
 
 
+CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]")
+
+
+def printable(text: str) -> str:
+    """Text from a user or a model can have codes that change or hide what a terminal shows."""
+    return CONTROL.sub(lambda m: f"\\x{ord(m[0]):02x}", text.replace("\r\n", "\n"))
+
+
 def transcript(run: Run, limit: int = 500) -> str:
     """The whole run as text: what the user said, what the agent called and what it replied."""
     several = len({s.agent for s in run.steps()}) > 1
@@ -212,7 +221,7 @@ def transcript(run: Run, limit: int = 500) -> str:
                 lines.append(f"Agent:  no reply{f', because {turn.error}' if turn.error else ' was logged'}")
     if run.kit_error:
         lines.append(f"Kit error: {run.kit_error}")
-    return "\n".join(lines)
+    return printable("\n".join(lines))
 
 
 def describe_step(step: Step, limit: int) -> str:

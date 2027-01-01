@@ -87,7 +87,10 @@ def path(case: Case, run: Run) -> Result:
     return Result("pass") if applied else Result("n/a", "none of the calls in the rules were made")
 
 
-BULLET = re.compile(r"^\s*(?:[-*\u2022]|\d+[.)])\s+\S", re.MULTILINE)
+BULLET = re.compile(r"^[^\S\n]*(?:[-*\u2022]|\d+[.)])\s+\S", re.MULTILINE)
+
+
+THOUSANDS = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")
 
 
 def answer(case: Case, run: Run) -> Result:
@@ -104,7 +107,8 @@ def wrong_text(rules: dict[str, Any], text: str) -> Optional[str]:
     missing = changes.missing_text(rules, text)
     if missing:
         return f"does not say {', '.join(missing)}: {text!r}"
-    extra = [p for p in changes.as_list(rules.get("not_contains", [])) if changes.says(text, p)]
+    plain = THOUSANDS.sub("", text)     # 4200 must not be there as 4,200 either
+    extra = [p for p in changes.as_list(rules.get("not_contains", [])) if changes.says(text, p) or changes.says(plain, p)]
     if extra:
         return f"says {', '.join(extra)}, which it should not: {text!r}"
     bullets = len(BULLET.findall(text))
@@ -221,7 +225,7 @@ def read_values(text: str) -> list[tuple[str, set[str]]]:
         if not 1 <= hour <= 12:
             return match[0]
         afternoon = (match[3].lower() == "p") == (hour % 12 <= end)
-        found.append((match[0], {f"{hour % 12 + 12 * afternoon:02}:00", str(float(hour))}))
+        found.append((match[0], {f"{hour % 12 + 12 * afternoon:02}:00", str(hour)}))
         return " "
 
     def take(match: re.Match) -> str:
@@ -235,8 +239,15 @@ def read_values(text: str) -> list[tuple[str, set[str]]]:
 
     rest = TIME.sub(take, RANGE.sub(take_start, PLACEHOLDER.sub(" ", text)))
     for match in NUMBER.finditer(rest):
-        found.append((match[0], {str(float(match[0].replace(",", "")))}))
+        found.append((match[0], {plain_number(match[0])}))
     return found
+
+
+def plain_number(written: str) -> str:
+    """1,200.50 is 1200.5. A float would read two long IDs that differ in the last digit as the same number."""
+    whole, _, rest = written.replace(",", "").partition(".")
+    rest = rest.rstrip("0")
+    return (whole.lstrip("0") or "0") + (f".{rest}" if rest else "")
 
 
 def values(text: str) -> set[str]:

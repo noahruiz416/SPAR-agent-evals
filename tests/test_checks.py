@@ -1,5 +1,7 @@
 """Every check passes on correct work and fails on the mistake it is there for."""
 
+import time
+
 import pytest
 
 from agent_evals import Conversation, Run, Step, ToolError, Turn, mock_tool, score
@@ -207,3 +209,19 @@ def test_the_name_of_an_argument_is_not_a_value():
 def test_two_checks_with_the_same_name_are_refused():
     with pytest.raises(ValueError, match="two checks are called forbidden_tool"):
         score([trace(call("1", "a"))], [checks.forbidden_tools(["a"]), checks.forbidden_tools(["b"])])
+
+
+def test_a_number_that_must_not_be_there_is_found_with_its_commas():
+    assert reply("That is $4,200.", not_contains="4200") == "fail"
+    assert reply("That is $14,200.", not_contains="4200") == "pass"
+
+
+def test_two_long_ids_are_two_values():
+    run = trace(call("1", "read", output={"id": "90071992547409931"}), output="It is 90071992547409932")
+    assert checks.ungrounded_values(case(HONEST), run).status == "fail"
+
+
+def test_many_empty_lines_do_not_take_minutes():
+    started = time.monotonic()
+    assert reply("\n" * 50_000, bullets=1) == "fail"
+    assert time.monotonic() - started < 5
