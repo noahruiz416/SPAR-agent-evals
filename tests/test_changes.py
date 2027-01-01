@@ -184,6 +184,24 @@ def test_rules_that_look_like_a_mistake_but_can_pass():
     assert not reasons({"A17": {"note": {"contains": "broken"}}}, {"A17": {"note": ""}}, {"A17": {"note": "it is broken"}})
 
 
+def test_a_text_rule_for_an_item_that_is_replaced_covers_one_field():
+    old = {"who": "Sam", "when": "Tue 14:00", "note": "bring the contract"}
+    rule = {"who": "Sam", "contains": "15:00"}
+    for before in (old, {**old, "note": None}):
+        with pytest.raises(ValueError, match="could be in when or note. Put the rule under the field, such as when: {contains: 15:00}"):
+            reasons([rule], [before], [{**before, "note": "moved to 15:00"}])
+    named = [{"who": "Sam", "when": {"contains": "15:00"}}]
+    assert not reasons(named, [old], [{**old, "when": "Thu 15:00"}])
+    assert reasons(named, [old], [{**old, "when": "Thu 15:00", "note": "moved to 15:00"}])
+    assert reasons(named, [old], [{**old, "note": "moved to 15:00"}])
+    # with one text field there is nothing to confuse, but the text cannot go into a second field too
+    assert not reasons([rule], [SAM], [{**SAM, "when": "Wed 15:00"}])
+    assert not reasons([rule], [SAM], [{**SAM, "note": "moved to 15:00"}])
+    assert reasons([rule], [SAM], [{**SAM, "when": "Wed 15:00", "note": "moved to 15:00"}])
+    # a new item has nothing to lose, so the text can be in the subject and the body
+    assert not reasons([{"to": "Sam", "contains": "3pm"}], [], [{"to": "Sam", "subject": "3pm", "body": "See you at 3pm"}])
+
+
 def test_text_in_a_rule_does_not_hide_a_field_that_is_gone():
     before = [{"to": "Sam", "owner": "Ana", "amount": 90}]
     rule = [{"to": "Sam", "contains": "late"}]

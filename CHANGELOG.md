@@ -34,6 +34,7 @@ Changed:
 
 Fixed:
 
+- With `contains` for a list item that replaces another, an agent could write the text over any field and pass. Now the rule covers one field, and a case must name it if the old item has several text fields.
 - A check that returned a status that doesn't exist, such as `failed`, was ignored, so the run passed. It is an error now.
 - `run` waited forever after an infinite `--timeout`, `versions` that were not a mapping, or a check that called `sys.exit()`.
 - A value in `versions` that JSON can't store, such as a date, lost the report after all the runs. The report now saves it as text.

@@ -163,7 +163,7 @@ def replaces(part: str, item: Any, old: list) -> Optional[dict]:
 
 
 def check_replaced(part: str, expected: list, replaced: list[Optional[dict]]) -> None:
-    """Two mistakes that no agent could pass. Without this, they would look like a failure of the agent."""
+    """Mistakes in the case. Without this, they would look like a failure of the agent, or let one pass."""
     seen: list[dict] = []
     for item, old in zip(expected, replaced):
         if old is None:
@@ -172,6 +172,11 @@ def check_replaced(part: str, expected: list, replaced: list[Optional[dict]]) ->
             raise ValueError(f"changed: {part} has two items that replace {show(old)}, so list what is added and removed instead")
         if {**old, **item} == old and ANY not in item.values():
             raise ValueError(f"changed: {part} lists {show(item)}, which is the same in the setup. List only what is new or different")
+        rules = {k: v for k, v in item.items() if k in TEXT_RULES}
+        texts = [k for k, v in old.items() if k not in item and (v is None or isinstance(v, str))]
+        if rules and len(texts) > 1:        # the agent could write the text over the wrong one
+            raise ValueError(f"changed: {part} has a text rule for {show(old)}, and the text could be in {' or '.join(texts)}. "
+                             f"Put the rule under the field, such as {texts[0]}: {show(rules)}")
         seen.append(old)
 
 
@@ -195,6 +200,8 @@ def item_matches(want: Any, item: Any, was: Optional[dict] = None) -> bool:
         covered = [k for k, v in rest.items() if isinstance(v, str) and matches(rules, v)]
         if not covered:
             return False
+        if was is not None and sum(k not in was or not same(was[k], rest[k]) for k in covered) > 1:
+            return False        # the rule is for one field, so a second one cannot change with it
         rest = {k: v for k, v in rest.items() if k not in covered}
     was = {k: v for k, v in (was or {}).items() if k not in fields}
     return all(k in was and same(was[k], v) for k, v in rest.items()) and set(was) <= set(item)
