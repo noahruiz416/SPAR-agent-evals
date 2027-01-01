@@ -10,6 +10,8 @@ These notes give the reasons for the design of the package. They are for people 
 - `Turn.state` has data only for the messages that the case lists under `turns`. If the package saved the state after every message, reports would be much larger. Most cases do not use this data.
 - One event loop runs the full conversation, because async clients often keep a connection open.
 - Async mock tools run to the end in one step. They cannot wait, because a tool that waits is usually a call to a real service.
+- After the last reply, the run waits up to half a second for threads and tasks that the agent left behind. Without this, a tool call after the reply would not be checked. A later call is refused and is an error, because the checks already ran.
+- If a run reaches `--timeout`, the package calls `close()` from another thread and waits up to 5 seconds. An agent that hangs can have processes that only `close()` stops.
 - A run with a cost limit stops at the first run with an unknown cost. It keeps the results that it has.
 - The package checks `--out` before the first run. Otherwise, you could pay for all the runs and then find out that the path is wrong.
 - `save` writes a new file and then swaps it with the old one. If the disk is full, the earlier report is still there. A pipe, such as `/dev/stdout`, gets the text directly.
@@ -31,6 +33,7 @@ These notes give the reasons for the design of the package. They are for people 
 - A report doesn't save the examples, and `compare` ignores them. They don't change what the agent gets, so a case with a new example is still the same case.
 - An example with a tool or an argument that doesn't exist is a problem. It would fail, but not because of the mistake that it shows.
 - `validate` calls the checks of a user only if the built-in checks pass, because a check can call a model.
+- `validate` loads the nearest `evals.py` only if it is in your project, because loading it runs its code. Otherwise, checking a folder of cases from somebody else would run their code.
 - `validate` compares drafts with the cases that `evals.py` loads. Otherwise, a draft with a name that exists would only stop `run` after somebody moved it.
 - The baseline isn't part of `init`, because a first report full of empty templates makes it hard to see how the package works.
 - The baseline finds refusals and reported failures with phrases such as "could not". So an agent can fail just because of its wording. Use `says` to replace these phrases.
