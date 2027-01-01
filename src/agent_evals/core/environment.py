@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Optional, Union
 
 from .cases import Case, CaseError
-from .changes import diff, problems
+from .changes import diff, problems, same
 from .run_record import Conversation, Step, StepType, Turn
 
 
@@ -114,6 +114,7 @@ class Environment:
         self._turns_to_keep = {t["message"] for t in case.expected.get("turns", [])}
         self._closed = False
         self._kit_error: Optional[str] = None
+        self._late: list[str] = []      # tools that were called after the run
         self._lock = threading.RLock()      # agents may call tools from several threads
 
     # what an adapter uses
@@ -207,6 +208,8 @@ class Environment:
 
     def _call(self, agent: str, name: str, args: tuple, kwargs: dict) -> Any:
         with self._lock:
+            if self._closed:
+                self._late.append(name)
             tool = self._tools.get(name)
             bound, problem = None, None
             if tool:
@@ -276,7 +279,7 @@ class Environment:
                                   "of the data, the setup of the case has to include it") from error
             raise self._break(f"mock tool {tool.name} broke ({where}): {describe(error)}") from error
         changed = {part: diff(self._state.get(part), state.get(part))
-                   for part in {**self._state, **state} if self._state.get(part) != state.get(part)}
+                   for part in {**self._state, **state} if not same(self._state.get(part), state.get(part))}
         surprise = sorted(set(changed) - set(tool.changes))
         if surprise:
             raise self._break(f"mock tool {tool.name} changed {', '.join(surprise)}, which is not in its changes")

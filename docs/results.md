@@ -22,6 +22,7 @@ A failure is a mistake of the agent. An error is a problem in the test, which sa
 | The run reached `--timeout` while the agent was answering. The limit is for the full run, with all its messages | `FAIL` |
 | Your code raised `KitError`, for example because the model provider is down | `ERROR` |
 | `start()` or `close()` crashed, or the run reached `--timeout` in one of them | `ERROR` |
+| The agent called a tool in the background more than half a second after its last reply, while other runs were still going | `ERROR` |
 | A mock tool or a check of your own crashed, or a check returned a status that doesn't exist | `ERROR` |
 | The agent returned something other than text or a valid `Reply`, such as `None` | `ERROR` |
 | Your code reported a token count or cost that isn't a real amount, such as a negative number | `ERROR` |
@@ -115,7 +116,7 @@ Cases that are variations of each other, such as the ones from the [baseline](ba
 | A change to the prompt, the model or the tools | `agent-evals run --out evals/reports/after.json`, then `compare` with a report of the old version | Calls your model |
 | Before a release | The same, with more runs | Calls your model |
 
-- `validate` loads `evals.py` and plays the [examples](writing-cases.md#test-the-case-itself) in the cases, so install the packages of your product. It doesn't call `start`, so it needs no API key unless your code asks for one when it loads. If `evals.py` loads a folder that doesn't exist or has no cases, this is a problem, because `run` stops. If you only check `evals/drafts/`, it is a note. If `evals.py` doesn't load, `validate` prints a message and only checks the form of the cases. To make this an error, add `--target evals/evals.py`.
+- `validate` loads `evals.py` and plays the [examples](writing-cases.md#test-the-case-itself) in the cases, so install the packages of your product. It doesn't call `start`, so it needs no API key unless your code asks for one when it loads. If `evals.py` loads a folder that doesn't exist or has no cases, this is a problem, because `run` stops. If you only check `evals/drafts/`, it is a note. If `evals.py` doesn't load, `validate` prints a message and only checks the form of the cases. To make this an error, add `--target evals/evals.py`. Loading `evals.py` runs its code. Without `--target`, `validate` only loads it from the project you are in, which is the Git repository or else the current folder.
 - Git ignores `evals/reports/`, so a CI job doesn't have the old report. Store the report of `main` as a private artifact, or run both versions in the job.
 - To block a merge if a case broke, use `agent-evals compare OLD NEW --fail-if-broke`. It returns 1 if a case under `Broke` exists, and 2 if a report is incomplete or has a broken test. Without this option, `compare` returns 0.
 - `--fail-if-broke` allows cases that already failed before. It doesn't notice a case that somebody edited or deleted, so check those lists in the review. One failed run is enough for `Broke`, so it can also [block a change because of noise](#is-it-a-real-improvement).

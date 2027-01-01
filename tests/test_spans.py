@@ -119,3 +119,24 @@ def test_from_a_phoenix_trace_to_a_case_that_runs(tmp_path):
     one = load_cases(out)
     assert evaluate(spec(lambda tools, *_: str(tools["read_sales"](quarter="Q3")), tools=[]), one, runs=1).passed
     assert not evaluate(spec(lambda *_: "They were 9999.", tools=[]), one, runs=1).passed
+
+
+def test_a_call_without_its_own_span_gives_no_verdict(tmp_path):
+    asked = {"message": {"role": "assistant", "tool_calls": [
+        {"tool_call": {"id": "c1", "function": {"name": "delete_account", "arguments": "{}"}}}]}}
+    found = [{"name": "m", "span_kind": "LLM", "parent_id": None, "context": {"trace_id": "t", "span_id": "1"}, "status_code": "OK",
+              "start_time": "2026-12-28T10:00:00Z",
+              "attributes": {"input": {"value": "Hi"}, "output": {"value": "Done"}, "llm": {"output_messages": [asked]}}}]
+    file = tmp_path / "spans.json"
+    file.write_text(json.dumps(found))
+    run, = FileSource(file).fetch()
+    assert "tool_calls" in run.missing and checks.forbidden_tools(["delete_account"])(None, run).status == "n/a"
+
+
+def test_an_error_without_a_message_has_its_name():
+    class Silent(FakePhoenix):
+        def get_spans(self, **_):
+            raise TimeoutError
+
+    with pytest.raises(ValueError, match="TimeoutError"):
+        PhoenixSource("shop", Silent([])).fetch()

@@ -1,6 +1,7 @@
 """Traces from files can be scored, are cleaned first, and can become a case."""
 
 import json
+import time
 
 import pytest
 
@@ -325,3 +326,40 @@ def test_messages_that_are_data_are_read_as_text(tmp_path, capsys):
     assert next(iter(FileSource(lines(tmp_path, [run], "run.jsonl")).fetch())).conversations[0].turns[0].output == "4200"
     assert main(["traces", str(file)]) == 0 and "broke" not in capsys.readouterr().out
     assert main(["traces", str(file), "--id", "a"]) == 0 and 'Agent:  {"total": 4200}' in capsys.readouterr().out
+
+
+def test_an_unknown_type_of_step_is_named(tmp_path):
+    record = {"session_id": "a", "input": "hi", "output": "x", "steps": [{"type": "tool", "name": "delete_account"}]}
+    with pytest.raises(ValueError, match="'tool' is not a type of step"):
+        FileSource(lines(tmp_path, [record])).fetch()
+
+
+@pytest.mark.parametrize("text", [
+    "PASS" + "WORD=hunter2x", "API" + "_KEY='hunter2x'", "?access_" + "token=hunter2x", "pass" + "word: hunter2x",
+    "Authoriz" + "ation: Basic aHVudGVyMng6eA==", "AS" + "IA" + "ABCDEFGHIJKLMNOP", "gh" + "u_" + "a" * 36, "np" + "m_" + "a" * 36,
+    "wh" + "sec_" + "a" * 32, "xa" + "pp-1-" + "a" * 30])
+def test_more_kinds_of_secrets_are_hidden(tmp_path, text):
+    assert "[secret 1]" in (shown := cleaned(tmp_path, text))
+    assert not any(part in shown for part in ("hunter2x", "aHVudGVy", "ABCDEFGH", "aaaa"))
+
+
+@pytest.mark.parametrize("name", ["pwd", "passphrase", "credentials", "awsCredentials"])
+def test_more_names_of_secrets(tmp_path, name):
+    assert cleaned(tmp_path, {name: "k-123"}) == {name: "[secret 1]"}
+
+
+@pytest.mark.parametrize("text", ["Your password: ask Sam", "tokens = 5 and max_tokens=100", "if token == x", "a secret: be kind"])
+def test_text_about_secrets_stays(tmp_path, text):
+    assert cleaned(tmp_path, text) == text
+
+
+def test_a_long_word_does_not_take_minutes(tmp_path):
+    started = time.monotonic()
+    assert cleaned(tmp_path, "a" * 200_000) == "a" * 200_000
+    assert time.monotonic() - started < 10
+
+
+def test_a_name_in_a_trace_stays_in_its_comment(tmp_path):
+    record = {"session_id": "a", "input": "hi", "output": "x", "steps": [{"name": "t\nsetup: {evil: 1}", "input": {}, "output": 1}]}
+    text = draft(FileSource(lines(tmp_path, [record])).fetch()[0])
+    assert not any(line.startswith("setup: {evil") for line in text.splitlines())

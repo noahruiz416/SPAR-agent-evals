@@ -63,7 +63,7 @@ class PhoenixSource(Source):
         try:
             return self.client.spans.get_spans(project_identifier=self.project, limit=limit, timeout=60, **which)
         except Exception as error:      # the client has no error of its own, and lets those of httpx through
-            raise ValueError(f"could not read the project {self.project!r} from Phoenix: {str(error).splitlines()[0]}") from error
+            raise ValueError(f"could not read the project {self.project!r} from Phoenix: {(str(error).splitlines() or [type(error).__name__])[0]}") from error
 
 
 def connect() -> Any:

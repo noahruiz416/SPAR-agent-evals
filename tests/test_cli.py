@@ -1,5 +1,6 @@
 """The exit codes and output that CI depends on."""
 
+import json
 import os
 import shutil
 import subprocess
@@ -217,6 +218,7 @@ def test_validate_never_skips_the_agent_quietly(tmp_path, monkeypatch, capsys):
     draft.write_text((folder / "cases" / "order_arrives.yaml").read_text().replace("call: find_order", "call: track"))
     assert main(["validate", "evals/support/drafts"]) == 1
     assert "path names track" in capsys.readouterr().out                # from the nearest evals.py
+    (tmp_path / ".git").mkdir()         # above the current folder, it only looks inside the same repository
     monkeypatch.chdir(draft.parent)
     assert main(["validate", "."]) == 1 and "path names track" in capsys.readouterr().out
     monkeypatch.chdir(tmp_path)
@@ -231,7 +233,6 @@ def test_validate_never_skips_the_agent_quietly(tmp_path, monkeypatch, capsys):
     (folder / "evals.py").write_text("assert False")
     assert main(["validate", "evals/support/cases"]) == 0 and "AssertionError" in capsys.readouterr().err
     (folder / "evals.py").unlink()
-    (tmp_path / ".git").mkdir()
     assert main(["validate", "evals/support/cases"]) == 0 and "there is no evals.py" in capsys.readouterr().err
 
 
@@ -300,7 +301,8 @@ def test_cases_can_be_drafted_if_git_did_not_keep_the_empty_folder(tmp_path, cap
     assert main(["prompt", "--target", str(evals / "evals.py")]) == 2       # a missing file is still a mistake
 
 
-def test_validate_notices_that_run_would_find_no_cases(tmp_path, capsys):
+def test_validate_notices_that_run_would_find_no_cases(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
     evals = tmp_path / "evals"
     assert main(["init", str(evals)]) == 0
     code = (evals / "evals.py").read_text()
@@ -324,3 +326,33 @@ def test_a_check_without_a_list_is_named(tmp_path, capsys):
     assert main(["run", file]) == 2
     err = capsys.readouterr().err
     assert f"error: checks in {file} must be a list" in err and "Traceback" not in err
+
+
+@pytest.mark.parametrize("command", ["run", "validate"])
+def test_a_target_that_exits_does_not_look_like_a_pass(tmp_path, command):
+    file = Path(target(tmp_path, "return '4200'").partition(":")[0])
+    file.write_text("import sys\nsys.exit(0)\n")
+    args = [str(file)] if command == "run" else [str(tmp_path), "--target", str(file)]
+    assert main([command, *args]) == 2
+
+
+def test_validate_does_not_run_code_from_another_project(tmp_path, monkeypatch, capsys):
+    mine, other = tmp_path / "mine", tmp_path / "other"
+    (mine / ".git").mkdir(parents=True)
+    monkeypatch.chdir(tmp_path)
+    for folder in (other, mine / "vendor"):
+        assert main(["init", str(folder)]) == 0
+        (folder / "evals.py").write_text(f"open({str(tmp_path / 'ran')!r}, 'w')")
+    (mine / "vendor" / ".git").mkdir()
+    monkeypatch.chdir(mine)
+    for folder in (other, mine / "vendor"):
+        assert main(["validate", str(folder / "cases")]) == 0 and "in the project you are in" in capsys.readouterr().err
+    assert not (tmp_path / "ran").exists()
+
+
+def test_a_trace_cannot_control_the_terminal(tmp_path, capsys):
+    log = tmp_path / "log.jsonl"
+    log.write_text(json.dumps({"session_id": "a\x1b[2J", "input": "hi \x1b]0;x\x07\u202e", "output": "a\nb\rc\x9b2J", "steps": []}))
+    assert main(["traces", str(log)]) == 0 and main(["traces", str(log), "--id", "a\x1b[2J"]) == 0
+    shown = capsys.readouterr().out
+    assert not set(shown) & set("\x1b\x07\r\x9b\u202e") and "\\x1b[2J" in shown and "a\n        b" in shown

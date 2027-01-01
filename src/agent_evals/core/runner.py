@@ -92,10 +92,11 @@ def evaluate(agent: AgentSpec, suite: Union[Suite, Iterable[Case]], runs: int = 
     jobs = deque((case, attempt) for attempt in range(1, runs + 1) for case in given)
     done: queue.Queue = queue.Queue()
     active, spent, stopped = 0, 0.0, None
+    late: dict[str, list[str]] = {}     # run to the tools that were called after it ended
 
     def work(case: Case, attempt: int) -> None:
         try:
-            result = score_run(case, run_case(agent, case, attempt, timeout), all_checks[case.name])
+            result = score_run(case, run_case(agent, case, attempt, timeout, late), all_checks[case.name])
         except BaseException as error:      # a bug in the kit. Without a result, evaluate would wait forever
             broken = f"the kit broke: {describe(error)}"
             result = RunResult(Run(f"{case.name}-{attempt}", "test", [], case.name, attempt, versions=dict(agent.versions),
@@ -123,13 +124,24 @@ def evaluate(agent: AgentSpec, suite: Union[Suite, Iterable[Case]], runs: int = 
                     stopped = f"the cost limit of ${max_cost:g} was reached"
     except KeyboardInterrupt:       # what was already paid for is worth keeping
         stopped = "it was stopped by hand"
+    for result in (r for found in results.values() for r in found):
+        names = late.get(result.run.id)
+        if names and not result.run.kit_error:      # the checks did not see these calls, so a pass means nothing
+            result.run.kit_error = (f"{', '.join(dict.fromkeys(names))} was called after the last reply, so the checks missed it. "
+                                    "The agent must wait for its own background work")
+            result.checks = {"kit": Result("error", result.run.kit_error)}
     return Report([CaseResult(c, sorted(results[c.name], key=lambda r: r.run.attempt)) for c in given],
                   dict(given.skipped), dict(given.unfilled), suite_version=given.version,
                   runs=runs, stopped=stopped)
 
 
-def run_case(agent: AgentSpec, case: Case, attempt: int = 1, timeout: float = 300) -> Run:
-    """One attempt at one case, in a fresh environment."""
+GRACE = 0.5     # seconds for work that the agent left in the background when it replied
+CLOSING = 5     # seconds to close an agent that ran out of time
+
+
+def run_case(agent: AgentSpec, case: Case, attempt: int = 1, timeout: float = 300,
+             after: Optional[dict[str, list[str]]] = None) -> Run:
+    """One attempt at one case, in a fresh environment. `after` gets the tools that are called once the run is over."""
     run = Run(f"{case.name}-{attempt}", "test", [], case.name, attempt, versions=dict(agent.versions))
     try:
         env = Environment(case, agent.tools, agent.forbidden)
@@ -138,12 +150,20 @@ def run_case(agent: AgentSpec, case: Case, attempt: int = 1, timeout: float = 30
         return run
     # python cannot stop a thread, so one that runs out of time is cut off from the environment instead
     started = time.monotonic()
-    worker = threading.Thread(target=converse, args=(agent, case, env), daemon=True)
+    others, held = set(threading.enumerate()), Held()
+    worker = threading.Thread(target=converse, args=(agent, case, env, held), daemon=True)
     worker.start()
     worker.join(timeout)
     late = worker.is_alive()
     run.seconds = round(time.monotonic() - started, 3)
-    env._close()
+    if late:
+        env._close()
+        held.give_up()
+    else:
+        wait_for_threads(others)
+        env._close()
+        if after is not None:
+            after[run.id] = env._late
     run.conversations = copy.deepcopy(env._conversations)
     run.before, run.after = env._before, copy.deepcopy(env._state)
     run.kit_error = env._kit_error
@@ -156,20 +176,28 @@ def run_case(agent: AgentSpec, case: Case, attempt: int = 1, timeout: float = 30
     return run
 
 
-def converse(agent: AgentSpec, case: Case, env: Environment) -> None:
+def wait_for_threads(others: set[threading.Thread]) -> None:
+    """A thread that the agent started can still call a tool. Threads of other runs only make this a little slower."""
+    end = time.monotonic() + GRACE
+    while time.monotonic() < end and set(threading.enumerate()) - others:
+        time.sleep(0.01)
+
+
+def converse(agent: AgentSpec, case: Case, env: Environment, held: Held) -> None:
     """Hold every conversation in the case. Memory carries over because it is part of the environment."""
     try:
         for messages in case.input:
             env._start_conversation()
             loop = Loop()
             session = loop.wait(agent.start(env))
+            held.hold(session, loop)
             ask = getattr(session, "send", session)
             if not callable(ask):
                 raise TypeError("start must return a function that takes a message, or an object with send()")
             going = all(send(ask, message, env, loop) for message in messages)
             try:
                 try:
-                    loop.wait(getattr(session, "close", lambda: None)())
+                    loop.wait(held.close())
                 finally:
                     loop.close()
             except BaseException:
@@ -179,6 +207,40 @@ def converse(agent: AgentSpec, case: Case, env: Environment) -> None:
                 return
     except BaseException as error:      # a crash outside of a reply is in the connection, not in the agent
         env._break(f"could not start or close the agent: {describe(error)}")
+
+
+class Held:
+    """The open session of a run. Either the run closes it, or `give_up` does when the time is over. Never both."""
+
+    def __init__(self) -> None:
+        self.sessions: list[tuple[Any, Loop]] = []
+
+    def hold(self, session: Any, loop: Loop) -> None:
+        self.sessions = [(session, loop)]
+
+    def close(self) -> Any:
+        try:
+            session, _ = self.sessions.pop()
+        except IndexError:
+            return None
+        return getattr(session, "close", lambda: None)()
+
+    def give_up(self) -> None:
+        """An agent can have processes of its own, which would go on after the run."""
+        for _, loop in self.sessions[-1:]:
+            closer = threading.Thread(target=self._close_from_outside, args=(loop.loop,), daemon=True)
+            closer.start()
+            closer.join(CLOSING)
+
+    def _close_from_outside(self, loop: Optional[asyncio.AbstractEventLoop]) -> None:
+        try:
+            closing = self.close()
+            if inspect.iscoroutine(closing) and loop and loop.is_running():     # its connections belong to that loop
+                asyncio.run_coroutine_threadsafe(closing, loop).result(CLOSING)
+            else:
+                Loop().wait(closing)
+        except BaseException:       # the run already failed, and that is what the report says
+            pass
 
 
 class Loop:
@@ -196,6 +258,8 @@ class Loop:
     def close(self) -> None:
         if self.loop:
             left = asyncio.all_tasks(self.loop)
+            if left:
+                _, left = self.loop.run_until_complete(asyncio.wait(left, timeout=GRACE))
             for task in left:
                 task.cancel()
             if left:

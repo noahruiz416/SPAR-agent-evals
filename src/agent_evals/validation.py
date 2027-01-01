@@ -72,7 +72,7 @@ def validate(path: Path, named: Optional[str] = None) -> Validation:
                 else:
                     found.add(text)
         else:
-            reason = f"there is no evals.py above {path}. Name it with --target"
+            reason = f"there is no evals.py above {path} in the project you are in. Name it with --target"
     except CaseError as error:      # in one of the cases that evals.py loads, which can be one of these
         unreadable = str(error)
     except BrokenTarget as error:

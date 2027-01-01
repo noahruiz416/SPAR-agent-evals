@@ -47,10 +47,10 @@ def draft(run: Run) -> str:
     setup: dict[str, Any] = {}
     started = start_of(run)
     calls = run.tool_calls()
-    id = "" if is_public_id(run.id) else " ".join(run.id.split())
-    notes = NOTES.format(id=f"the trace {id}" if id else "a trace", tool=calls[0].name if calls else "name_of_a_tool")
+    id = "" if is_public_id(run.id) else one_line(run.id)
+    notes = NOTES.format(id=f"the trace {id}" if id else "a trace", tool=one_line(calls[0].name) if calls else "name_of_a_tool")
     if run.source == "test":
-        notes += (f"#   5. Copy `now` from the setup of the case{f' {run.case_id}' if run.case_id else ''}. The report only has the "
+        notes += (f"#   5. Copy `now` from the setup of the case{f' {one_line(run.case_id)}' if run.case_id else ''}. The report only has the "
                   "real time of the run.\n")
     elif started:
         setup["now"] = started.strftime("%Y-%m-%d %H:%M")
@@ -83,6 +83,11 @@ def draft(run: Run) -> str:
             "setup": setup, "input": [[t.input for t in c.turns] for c in run.conversations], "expected": None,
             **({"examples": [example]} if example else {})}
     return notes + "\n" + yaml.dump(case, Dumper=Dumper, sort_keys=False, allow_unicode=True, width=100)
+
+
+def one_line(text: str) -> str:
+    """For a comment. After a line break, the rest would be part of the case."""
+    return " ".join(str(text).split())
 
 
 def as_example(run: Run) -> Optional[dict[str, Any]]:

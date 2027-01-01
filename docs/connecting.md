@@ -114,6 +114,10 @@ def start(env):
 
 If something has to be closed after the conversation, return an object instead of a function. It needs the methods `send(message)` and `close()`.
 
+If the run reaches `--timeout`, SPAR calls `close()` from another thread while `send()` may still be running, and waits up to 5 seconds for it. Use this to stop processes that your agent started.
+
+Wait for background work before you return the reply. SPAR gives threads and tasks that are still running half a second, so that the checks see what they do. Then the run is over, and their calls are refused.
+
 ## Errors
 
 ### Errors from Tools

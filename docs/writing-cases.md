@@ -244,7 +244,7 @@ SPAR rejects a rule under `changed` that no agent can pass:
 
 Items of a list can also be plain values. `contacts: [ana@example.com]` means that this address is new. To remove one, use `removed`. If the data is a single value, write the new value, such as `balance: 90`. A mapping inside a mapping works in the same way as the outer one.
 
-Fields that the case does not mention must stay the same. A new item can have only the fields in the list, so use `any` for a value that doesn't matter. `contains` and `contains_any` look for text in the fields you didn't name. With `{to: sam@example.com, contains: 3pm}`, the text can be in the subject or the body. If the message has a subject without that text, add `subject: any`.
+Fields that the case does not mention must stay the same. A new item can have only the fields in the list, so use `any` for a value that doesn't matter. `contains` and `contains_any` look for text in the fields you didn't name. With `{to: sam@example.com, contains: 3pm}`, the text can be in the subject or the body. If the message has a subject without that text, add `subject: any`. The fields that the item had before must all still be there.
 
 ### Turns
 

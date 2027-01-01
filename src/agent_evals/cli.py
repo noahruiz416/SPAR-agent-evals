@@ -20,7 +20,7 @@ from .core.changes import show
 from .core.checks import Check, Result, forbidden_tools, replied, step_limit, ungrounded_values
 from .core.compare import compare
 from .core.environment import MockTool
-from .core.report import Report, RunResult, line, shorten, transcript
+from .core.report import Report, RunResult, line, printable, shorten, transcript
 from .core.run_record import Run
 from .core.runner import evaluate
 from .core.scoring import check_name, score
@@ -342,11 +342,11 @@ def traces_command(args: argparse.Namespace) -> int:
         run, started = result.run, start_of(result.run)
         turns = [t for c in run.conversations for t in c.turns]
         first = " ".join(turns[0].input.split()) if turns else ""       # none if the agent did not start
-        print(f"{run.id}   {f'{started:%Y-%m-%d %H:%M}' if started else 'no time'}   {len(turns)} "
-              f"message{'s' * (len(turns) != 1)}   {first[:80]}{'...' * (len(first) > 80)}")
+        print(printable(f"{run.id}   {f'{started:%Y-%m-%d %H:%M}' if started else 'no time'}   {len(turns)} "
+              f"message{'s' * (len(turns) != 1)}   {first[:80]}{'...' * (len(first) > 80)}"))
         found = [f"{name}: {' '.join(r.reason.split())}" for name, r in result.checks.items() if r.status in ("fail", "error")]
         suspects += bool(found)
-        print("".join(f"    ? {text[:300]}\n" for text in found), end="")
+        print("".join(f"    ? {printable(text[:300])}\n" for text in found), end="")
         if run.missing:
             print(f"    not logged: {', '.join(run.missing)}")
     print(f"\n{len(results)} conversation{'s' * (len(results) != 1)}, {suspects} to read first. These checks do not know the right answer, so the others "
