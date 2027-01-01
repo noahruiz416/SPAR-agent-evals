@@ -42,6 +42,7 @@ Fixed:
 - `score` gives an error if two checks have the same name. Before, it dropped one of them.
 - Traces: the package also hides values with names such as `accessToken` and `X-Api-Key`, secrets in JSON text, and American Express numbers with spaces. Check the drafts that you made with an older version.
 - `redactor` ignored a rule of yours with the name of a basic rule, such as `phone`. It now uses both.
+- In the sample Listing Scout, the script for BOUT counted a request that the API refused as a failure of the model. A wrong key gave 0 of 9. It is an error now, and `--resume` runs the task again.
 - `grounded_values` accepts correct replies that it rejected before: numbers from `[4200,3100]` or `north,47,83`, times such as 2-3pm, and arguments with a digit in their name, such as `line1`.
 - Phrases match text in italics, such as `__3pm__`. Before, `not_contains` did not find such a phrase.
 - `failures` was ignored for a call that is also in the `replay`. The call now fails first.

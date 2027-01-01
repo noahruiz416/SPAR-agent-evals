@@ -14,7 +14,7 @@ We ran everything on 29 December 2026 with the `haiku` and `sonnet` models of Cl
 
 ## Choose a Model
 
-We started with the quick run of BOUT, which has nine easy office tasks. Each model gets one try at each task.
+We started with the quick run of BOUT, which has nine easy office tasks. We used version 2 of the tasks, and the current version is 3. Each model gets one try at each task.
 
 | Model | Tasks passed | 95% CI | Cost per success | Median time |
 | --- | --- | --- | --- | --- |
